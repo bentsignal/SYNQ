@@ -3,9 +3,14 @@ import type { ReactNode } from "react";
 
 import "./globals.css";
 
+// The link preview image is `opengraph-image.jpg` beside this file: the README's header,
+// padded to 1200×630.
 export const metadata = {
+  metadataBase: new URL("https://synq.cc"),
   title: { default: "SYNQ", template: "%s · SYNQ" },
   icons: { icon: "/icon.png", apple: "/icon.png" },
+  openGraph: { siteName: "SYNQ", type: "website" },
+  twitter: { card: "summary_large_image" },
 } satisfies Metadata;
 
 export const viewport = {

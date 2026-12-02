@@ -96,6 +96,7 @@ const automation = {
     void Promise.all([Audio.getState(), Audio.getQueue()]).then(
       ([state, queue]) =>
         (results.last = {
+          equalizers: queue.tracks.map((track) => track.equalizer ?? null),
           queue: queue.tracks.map((track) => track.id),
           state,
         }),

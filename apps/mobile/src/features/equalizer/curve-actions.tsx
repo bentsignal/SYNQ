@@ -26,14 +26,15 @@ import { SymbolIcon } from "~/components/symbol-icon";
 import { clipboardAvailable, copyText } from "~/lib/clipboard";
 import { selectionTick } from "~/lib/haptics";
 import { FLAT, presetNamed } from "./curves";
-import { savedPresetFor } from "./preset-picker";
 import {
   deletePreset,
+  keepSharedPreset,
+  savedPresetFor,
   savedPresetNamed,
   savePreset,
   useSavedPresets,
 } from "./saved-presets";
-import { curveFromText, curveText } from "./share";
+import { curveText, sharedFromText } from "./share";
 
 /** How long Copy reads "Copied" after a tap. */
 const COPIED_MS = 1500;
@@ -113,15 +114,17 @@ function askToDelete({ id, name }: { id: string; name: string }) {
 
 /**
  * Save's name prompt: a SwiftUI alert, which (unlike React Native's) takes a
- * placeholder. `asked` counts the times it opened, so each starts empty.
+ * placeholder. `asked` counts the times it opened, so each opens empty.
  */
 function NamePrompt({
   asked,
+  open,
   onClose,
   onSave,
   children,
 }: {
   asked: number;
+  open: boolean;
   onClose: () => void;
   onSave: (name: string) => void;
   children: ReactNode;
@@ -130,7 +133,7 @@ function NamePrompt({
   return (
     <SwiftUIAlert
       title="Save Preset"
-      isPresented={asked > 0}
+      isPresented={open}
       onIsPresentedChange={(shown) => {
         if (!shown) onClose();
       }}
@@ -179,9 +182,8 @@ export function CurveActions({
   const size = usePillSize();
   const saved = savedPresetFor(useSavedPresets(), curve);
   const [copied, setCopied] = useState(false);
-  /** How many times Save asked for a name; 0 while it isn't asking. */
-  const [asked, setAsked] = useState(0);
-  const [prompts, setPrompts] = useState(0);
+  /** Whether Save is asking for a name, and how many times it has. */
+  const [naming, setNaming] = useState({ asked: 0, open: false });
   function copy() {
     setCopied(true);
     selectionTick();
@@ -192,22 +194,23 @@ export function CurveActions({
     });
   }
   function paste(data: PasteEventPayload) {
-    const pasted = data.type === "text" ? curveFromText(data.text) : null;
-    if (pasted === null) {
+    const shared = data.type === "text" ? sharedFromText(data.text) : null;
+    if (shared === null) {
       Alert.alert("No Equalizer to Paste", "Copy one in SYNQ first.");
       return;
     }
+    if (shared.name !== null) keepSharedPreset(shared.name, shared.curve);
     selectionTick();
-    onChange(pasted);
+    onChange(shared.curve);
   }
   function askName() {
-    setPrompts(prompts + 1);
-    setAsked(prompts + 1);
+    setNaming({ asked: naming.asked + 1, open: true });
   }
   return (
     <NamePrompt
-      asked={asked}
-      onClose={() => setAsked(0)}
+      asked={naming.asked}
+      open={naming.open}
+      onClose={() => setNaming({ ...naming, open: false })}
       onSave={(name) => saveAs(name, curve)}
     >
       <HStack>

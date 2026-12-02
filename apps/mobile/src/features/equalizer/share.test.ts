@@ -2,7 +2,11 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 
 import { PRESETS } from "./curves.ts";
-import { curveFromText, curveText } from "./share.ts";
+import { curveText, sharedFromText, uniqueName } from "./share.ts";
+
+function curveFromText(text: string) {
+  return sharedFromText(text)?.curve ?? null;
+}
 
 const CUSTOM = {
   gainsDb: [6, 5, 4, 2, -4, 6.5, 0, 4, 0, -12],
@@ -47,4 +51,32 @@ void test("values past the sliders' range are clamped and rounded", () => {
   assert.ok(curve);
   assert.equal(curve.preampDb, 12);
   assert.deepEqual(curve.gainsDb.slice(0, 2), [-12, 1.5]);
+});
+
+void test("a shared curve brings its preset's name", () => {
+  const text = curveText(CUSTOM, "Late Night");
+  assert.equal(text.split("\n")[0], "SYNQ Equalizer: Late Night");
+  assert.deepEqual(sharedFromText(text), { curve: CUSTOM, name: "Late Night" });
+  assert.equal(sharedFromText(curveText(CUSTOM))?.name, null);
+  assert.equal(
+    sharedFromText(`Try this!\n${curveText(CUSTOM, "Mine")}\nSo good`)?.name,
+    "Mine",
+  );
+});
+
+void test("a name is never read as a value", () => {
+  const text = curveText(CUSTOM, "Pre 9 · 32 +12");
+  assert.deepEqual(sharedFromText(text), {
+    curve: CUSTOM,
+    name: "Pre 9 · 32 +12",
+  });
+});
+
+void test("a pasted name is numbered past the ones taken", () => {
+  assert.equal(uniqueName("Late Night", []), "Late Night");
+  assert.equal(uniqueName("Late Night", ["late night"]), "Late Night 2");
+  assert.equal(
+    uniqueName("Late Night", ["Late Night", "Late Night 2"]),
+    "Late Night 3",
+  );
 });

@@ -7,7 +7,7 @@ const LABELS = ["Pre", ...BAND_LABELS] as const;
 
 /**
  * A curve as text to send someone, readable on its own and pasted back
- * whole by `curveFromText`:
+ * whole, with its preset's name, by `sharedFromText`:
  *
  *     SYNQ Equalizer: Bass Boost
  *     Pre −3 · 32 +6 · 64 +5 · 125 +4 · 250 +2 · 500 0 · 1K 0 · …
@@ -36,10 +36,36 @@ function valueOf(text: string, label: string) {
   return Number.isFinite(value) ? roundDb(value) : undefined;
 }
 
-/** The curve in text `curveText` wrote, or null when it isn't one. */
-export function curveFromText(text: string) {
-  const values = LABELS.map((label) => valueOf(text, label));
+/** The longest preset name a paste keeps. */
+const NAME_LIMIT = 40;
+
+/** The title line's preset name ("SYNQ Equalizer: Late Night"), if any. */
+const TITLE_LINE = new RegExp(`^.*${TITLE}[ \\t]*:?(.*)$`, "im");
+
+/**
+ * The curve in text `curveText` wrote, with the preset name its title
+ * gives, or null when the text isn't a whole curve. The values are read
+ * past the title, so a name can't be mistaken for one.
+ */
+export function sharedFromText(text: string) {
+  const title = TITLE_LINE.exec(text);
+  const body = title === null ? text : text.replace(title[0], "");
+  const values = LABELS.map((label) => valueOf(body, label));
   if (values.some((value) => value === undefined)) return null;
   const [preampDb = 0, ...gainsDb] = values.map((value) => value ?? 0);
-  return { gainsDb, preampDb } satisfies EqualizerCurve;
+  const name = title?.[1]?.trim().slice(0, NAME_LIMIT).trim() ?? "";
+  return {
+    curve: { gainsDb, preampDb } satisfies EqualizerCurve,
+    name: name === "" ? null : name,
+  };
+}
+
+/** `name`, numbered past the names already `taken` (case aside): "Name 2". */
+export function uniqueName(name: string, taken: readonly string[]) {
+  const used = new Set(taken.map((each) => each.toLocaleLowerCase()));
+  let candidate = name;
+  for (let number = 2; used.has(candidate.toLocaleLowerCase()); number++) {
+    candidate = `${name} ${String(number)}`;
+  }
+  return candidate;
 }

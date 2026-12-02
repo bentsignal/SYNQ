@@ -4,6 +4,8 @@ import type { EqualizerCurve } from "@synq/db";
 import { equalizerCurveFrom } from "@synq/db";
 
 import { readJson, writeJson } from "~/lib/kv";
+import { presetNamed, sameCurve } from "./curves";
+import { uniqueName } from "./share";
 
 const STORAGE_KEY = "synq.equalizer.presets";
 
@@ -77,4 +79,29 @@ export function savePreset(name: string, curve: EqualizerCurve) {
 
 export function deletePreset(id: string) {
   write(current.filter((preset) => preset.id !== id));
+}
+
+/**
+ * Keeps a curve someone sent, under the name they gave it, so it's in the
+ * menu to try (and Delete is at hand). Not when it's already saved, or is
+ * the built-in preset it's named for; a name in use gets a number.
+ */
+export function keepSharedPreset(name: string, curve: EqualizerCurve) {
+  if (presetNamed(curve) === name) return;
+  if (current.some((preset) => sameCurve(preset.curve, curve))) return;
+  savePreset(
+    uniqueName(
+      name,
+      current.map((preset) => preset.name),
+    ),
+    curve,
+  );
+}
+
+/** The saved preset a curve is, if it's one. */
+export function savedPresetFor(
+  saved: readonly SavedPreset[],
+  curve: EqualizerCurve,
+) {
+  return saved.find((preset) => sameCurve(preset.curve, curve));
 }

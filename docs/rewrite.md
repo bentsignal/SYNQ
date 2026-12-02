@@ -514,7 +514,10 @@ Copy and Paste under the sliders share a curve as text (`share.ts`): a title
 naming the preset, if it is one, and each value by its label
 (`Pre −3 · 32 +6 · … · 16K 0`), so it reads fine in a message. Paste finds the
 eleven labels anywhere in the clipboard's text and saves the curve, as Custom
-for an album or song. The clipboard is `expo-clipboard`, loaded optionally.
+for an album or song. A title naming a preset also saves the curve to My
+Presets under that name, so a friend's preset is there to keep or Delete: not
+when it's a built-in preset under its own name or a curve already saved, and
+a name in use gets a number ("Late Night 2"). The clipboard is `expo-clipboard`, loaded optionally.
 Paste is iOS's paste control (`UIPasteControl`), so text copied in another app
 pastes in one tap, without iOS asking to allow it.
 

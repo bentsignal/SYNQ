@@ -3,9 +3,8 @@ import { pickerStyle, tag } from "@expo/ui/swift-ui/modifiers";
 
 import type { EqualizerCurve } from "@synq/db";
 
-import type { SavedPreset } from "./saved-presets";
 import { PRESETS, sameCurve } from "./curves";
-import { useSavedPresets } from "./saved-presets";
+import { savedPresetFor, useSavedPresets } from "./saved-presets";
 
 /** Not a preset: the picker's choice for a curve someone shaped by hand. */
 const CUSTOM = "";
@@ -23,14 +22,6 @@ function byName(a: { name: string }, b: { name: string }) {
 }
 
 const BUILT_IN = [...PRESETS].sort(byName);
-
-/** The saved preset a curve is, if it's one. */
-export function savedPresetFor(
-  saved: readonly SavedPreset[],
-  curve: EqualizerCurve,
-) {
-  return saved.find((preset) => sameCurve(preset.curve, curve));
-}
 
 /**
  * The preset menu: the presets someone saved, then the built-in ones, each

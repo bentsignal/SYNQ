@@ -122,12 +122,12 @@ async function unzipSongs(zip: ImportSource, songs: readonly ZipSong[]) {
       "The zip may be damaged.",
     );
   });
-  const staged = new Array<ImportSource>();
-  for (const [index, song] of songs.entries()) {
-    staged.push(
-      await stageSong(extracted, song, `${zip.key}-${String(index)}`),
-    );
-  }
+  // Renames within the cache, so they can all go at once.
+  const staged = await Promise.all(
+    songs.map((song, index) =>
+      stageSong(extracted, song, `${zip.key}-${String(index)}`),
+    ),
+  );
   // What's left is what the zip held besides songs.
   deleteQuietly(extracted);
   return staged;
@@ -167,6 +167,15 @@ async function importZip(zip: ImportSource, listing: Listing) {
   changeIncoming(-count);
 }
 
+/** One picked file: a zip's songs, or the file as it is. */
+async function importSource(
+  source: ImportSource,
+  listing: Promise<Listing> | undefined,
+) {
+  if (listing === undefined) addImportSources([source]);
+  else await importZip(source, await listing);
+}
+
 /**
  * Imports what Import Files picked: songs and videos as they are, and the
  * songs inside zips, in the order they were picked. The batch counts every
@@ -191,11 +200,12 @@ export function importPicked(sources: readonly ImportSource[]) {
           0,
         ),
       );
-      for (const source of sources) {
-        const listing = listings.get(source.key);
-        if (listing === undefined) addImportSources([source]);
-        else await importZip(source, await listing);
-      }
+      // In the order picked: each zip waits for the one before it.
+      await sources.reduce(
+        (previous, source) =>
+          previous.then(() => importSource(source, listings.get(source.key))),
+        Promise.resolve(),
+      );
     })
     .catch(() => {
       // Nothing more is coming from this pick, and the next counts afresh.

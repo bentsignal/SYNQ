@@ -16,6 +16,7 @@ import {
 } from "@synq/db";
 import { documentFile, fileIn } from "@synq/db/expo";
 
+import type { ZipSubject } from "./write-manifest";
 import type { SongTags } from "~/features/media/song-tags";
 import { pathOf, withZipProgress } from "~/features/backup/backup";
 import {
@@ -24,13 +25,7 @@ import {
 } from "~/features/import/bookkeeping";
 import { failed } from "~/features/library/actions";
 import { libraryDb } from "~/features/library/database";
-import { applyPatches, withFileSource } from "~/features/media/file-source";
 import { synqMedia } from "~/features/media/native";
-import {
-  matchesExtension,
-  planRetag,
-  sniffAudio,
-} from "~/features/media/retag";
 import { queryClient } from "~/lib/query-client";
 import {
   cleanName,
@@ -39,6 +34,8 @@ import {
   trackFileName,
 } from "./file-names";
 import { beginExport } from "./progress";
+import { writeManifest } from "./write-manifest";
+import { writeTagged } from "./write-tagged";
 
 /** The part of an export's progress that is copying; zipping is the rest. */
 const COPY_SHARE = 0.5;
@@ -111,57 +108,6 @@ function coverFile(song: SongListItem) {
   if (song.artwork === null) return null;
   const file = documentFile(artworkPath(song.artwork, "full"));
   return file.exists ? file : null;
-}
-
-/** AVFoundation's passthrough remux, for the M4A files `planRetag` leaves out. */
-async function writeMp4Natively(
-  source: File,
-  destination: File,
-  tags: SongTags,
-  cover: File | null,
-) {
-  await synqMedia().tagMp4(
-    source.uri,
-    destination.uri,
-    {
-      album: tags.album,
-      artist: tags.artists.length > 0 ? tags.artists.join(", ") : null,
-      title: tags.title === "" ? null : tags.title,
-      track: tags.track,
-      year: tags.year,
-    },
-    cover?.uri ?? null,
-  );
-  return true;
-}
-
-/**
- * Writes `tags` into `destination`, a copy of `source`, in the file's own
- * tag format. False when it has none SYNQ can write.
- */
-async function writeTagged(
-  source: File,
-  destination: File,
-  tags: SongTags,
-  cover: File | null,
-) {
-  const { format, plan } = withFileSource(source, (bytes) => ({
-    format: sniffAudio(bytes, source.name),
-    plan: planRetag(bytes, source.name, tags),
-  }));
-  if (plan === null) {
-    return format === "mp4" && matchesExtension(format, source.name)
-      ? writeMp4Natively(source, destination, tags, cover)
-      : false;
-  }
-  await synqMedia().spliceFile(
-    source.uri,
-    destination.uri,
-    plan.skip,
-    plan.head,
-  );
-  applyPatches(destination, plan.patches);
-  return true;
 }
 
 /** Writes a tagged copy of `song` into `folder` as `name`; returns the copy. */
@@ -257,34 +203,38 @@ async function exportJob(
 }
 
 /**
- * Shares songs as one zip named `name`, in the order given. Copying is one
- * half of the progress and zipping the other: audio doesn't compress, so
- * both move every byte once. Resolves once the share sheet closes, or as
- * soon as it can after the person cancels; rejects when nothing could be
- * exported.
+ * Shares songs as one zip named after `subject`, in the order given, with
+ * its manifest (`export-manifest.ts`). Copying is half the progress and
+ * zipping the other: audio doesn't compress, so both move every byte once.
+ * Resolves once the share sheet closes, or soon after a cancel; rejects
+ * when nothing could be exported.
  */
 async function shareZip(
   songs: readonly SongListItem[],
-  name: string,
+  subject: ZipSubject,
   fileName: (song: SongListItem, index: number) => string,
 ) {
+  const { name } = subject;
   if (songs.length === 0) throw new Error("Nothing to export.");
   await exportJob(name, songs.length, async (job) => {
     requireRoomFor(songs);
     const folder = freshFolder();
     const exported = new Array<number>();
+    const fileNames = new Array<string>();
     for (const [index, song] of songs.entries()) {
       if (job.cancelled()) return;
       job.update(index, (index / songs.length) * COPY_SHARE);
       try {
-        await exportCopy(song, folder, fileName(song, index));
+        const copy = await exportCopy(song, folder, fileName(song, index));
         exported.push(song.id);
+        fileNames.push(copy.name);
       } catch {
         // A song whose file is gone is left out.
       }
       await nextTurn();
     }
     if (exported.length === 0) throw new Error("No songs could be exported.");
+    writeManifest(folder, subject, fileNames);
     job.update(songs.length, COPY_SHARE);
     const archive = fileIn(EXPORT_DIRECTORY, `${cleanName(name)}.zip`);
     // Audio doesn't compress; storing keeps a big album quick.
@@ -302,6 +252,12 @@ async function shareZip(
     });
     recordExported(exported);
   });
+}
+
+/** "03 Title.mp3", numbered by place among `count` songs. */
+function numbered(count: number) {
+  return (song: SongListItem, index: number) =>
+    trackFileName(song.title, songFile(song).name, index, count);
 }
 
 /** Shares one song as its own file, under the name it was imported with. */
@@ -329,8 +285,10 @@ export async function exportSongs(songIds: readonly number[]) {
   }
   const number = getBookkeeping().exportNumber + 1;
   updateBookkeeping({ exportNumber: number });
-  await shareZip(songs, `SYNQ Export ${String(number)}`, (song, index) =>
-    trackFileName(song.title, songFile(song).name, index, songs.length),
+  await shareZip(
+    songs,
+    { kind: "songs", name: `SYNQ Export ${String(number)}` },
+    numbered(songs.length),
   );
 }
 
@@ -339,8 +297,14 @@ export async function exportPlaylist(playlistId: number) {
   const db = libraryDb();
   const playlist = getPlaylist(db, playlistId);
   const songs = listPlaylistSongs(db, playlistId);
-  await shareZip(songs, playlist?.name ?? "Playlist", (song, index) =>
-    trackFileName(song.title, songFile(song).name, index, songs.length),
+  await shareZip(
+    songs,
+    {
+      cover: playlist?.artwork,
+      kind: "playlist",
+      name: playlist?.name ?? "Playlist",
+    },
+    numbered(songs.length),
   );
 }
 
@@ -349,8 +313,10 @@ export async function exportAlbum(albumId: number) {
   const db = libraryDb();
   const album = getAlbum(db, albumId);
   const songs = listAlbumTracks(db, albumId);
-  await shareZip(songs, album?.name ?? "Album", (song, index) =>
-    trackFileName(song.title, songFile(song).name, index, songs.length),
+  await shareZip(
+    songs,
+    { kind: "album", name: album?.name ?? "Album" },
+    numbered(songs.length),
   );
 }
 
@@ -360,7 +326,7 @@ export async function exportArtist(artistId: number) {
   const artist = getArtist(db, artistId);
   await shareZip(
     getArtistDetail(db, artistId)?.songs ?? [],
-    artist?.name ?? "Artist",
+    { kind: "artist", name: artist?.name ?? "Artist" },
     (song) => titleFileName(song.title, songFile(song).name),
   );
 }

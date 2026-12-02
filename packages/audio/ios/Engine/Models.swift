@@ -9,6 +9,8 @@ public struct Track: Equatable, Sendable {
   public var album: String?
   public var artworkURL: URL?
   public var durationMs: Double?
+  /// Applied while it plays; nil is flat.
+  public var equalizer: Equalizer?
 
   public init(
     id: String,
@@ -17,7 +19,8 @@ public struct Track: Equatable, Sendable {
     artist: String,
     album: String? = nil,
     artworkURL: URL? = nil,
-    durationMs: Double? = nil
+    durationMs: Double? = nil,
+    equalizer: Equalizer? = nil
   ) {
     self.id = id
     self.url = url
@@ -26,6 +29,7 @@ public struct Track: Equatable, Sendable {
     self.album = album
     self.artworkURL = artworkURL
     self.durationMs = durationMs
+    self.equalizer = equalizer
   }
 }
 

@@ -3,6 +3,8 @@ import type { ArtworkRef, ArtworkSize, SongListItem } from "@synq/db";
 import { artworkPath } from "@synq/db";
 import { documentFile } from "@synq/db/expo";
 
+import { nativeEqualizerFor, sameEqualizer } from "~/features/equalizer/playback";
+
 import type { QueueEntry } from "./queue-model";
 
 /** How a song's artists read in the player, the lock screen, and rows. */
@@ -63,6 +65,7 @@ export function trackFor(entry: QueueEntry, song: SongListItem) {
     artist: artistLine(song),
     artworkUrl: artworkFileUri(song.artwork),
     durationMs: song.durationMs > 0 ? song.durationMs : undefined,
+    equalizer: nativeEqualizerFor(song),
     id: entry.key,
     title: song.title,
     // A song without a file still gets a URL: native reports it missing
@@ -71,7 +74,7 @@ export function trackFor(entry: QueueEntry, song: SongListItem) {
   } satisfies Track;
 }
 
-/** Whether native needs the queue again because what it shows changed. */
+/** Whether native needs the queue again because what it shows or plays with changed. */
 export function sameTrack(a: Track, b: Track) {
   return (
     a.id === b.id &&
@@ -80,6 +83,7 @@ export function sameTrack(a: Track, b: Track) {
     a.artist === b.artist &&
     a.album === b.album &&
     a.artworkUrl === b.artworkUrl &&
-    a.durationMs === b.durationMs
+    a.durationMs === b.durationMs &&
+    sameEqualizer(a.equalizer, b.equalizer)
   );
 }

@@ -33,6 +33,7 @@ void test("migrations apply through drizzle's expo-sqlite migrator and are re-ru
   assert.deepEqual(tables, [
     "__drizzle_migrations",
     "album_artists",
+    "album_equalizers",
     "album_songs",
     "albums",
     "artists",
@@ -40,6 +41,7 @@ void test("migrations apply through drizzle's expo-sqlite migrator and are re-ru
     "playlist_songs",
     "playlists",
     "song_artists",
+    "song_equalizers",
     "songs",
   ]);
   assert.equal(
@@ -88,6 +90,45 @@ void test("0003 keeps one album per song: the first with a cover, else the first
     db.run(
       sql`INSERT INTO album_songs (album_id, song_id, track, position) VALUES (4, 1, NULL, 1)`,
     ),
+  );
+  client.closeSync();
+});
+
+void test("0004 adds equalizer choices and leaves a library from before it as it was", async () => {
+  const before = libraryMigrations.journal.entries.filter(
+    (entry) => entry.tag < "0004",
+  );
+  const { db, client } = await openTestLibraryDb(":memory:", {
+    ...libraryMigrations,
+    journal: { ...libraryMigrations.journal, entries: before },
+  });
+  const { migrate } = await import("drizzle-orm/expo-sqlite/migrator");
+  db.run(sql`INSERT INTO albums (id, name, added_at) VALUES (1, 'A', 0)`);
+  db.run(sql`INSERT INTO songs (id, title, file_path, added_at) VALUES
+    (1, 'one', 'library/1/one.mp3', 0), (2, 'two', 'library/2/two.m4a', 0)`);
+  db.run(sql`INSERT INTO album_songs (album_id, song_id, track, position) VALUES (1, 1, 1, 0)`);
+  function dump() {
+    return {
+      albumSongs: db.all(sql`SELECT * FROM album_songs`),
+      albums: db.all(sql`SELECT * FROM albums`),
+      songs: db.all(sql`SELECT * FROM songs`),
+    };
+  }
+  const library = dump();
+
+  await migrate(db, libraryMigrations);
+
+  assert.deepEqual(dump(), library);
+  // Everything follows its album, and albums the global equalizer.
+  assert.deepEqual(db.all(sql`SELECT * FROM song_equalizers`), []);
+  assert.deepEqual(db.all(sql`SELECT * FROM album_equalizers`), []);
+  db.run(sql`INSERT INTO song_equalizers (song_id, mode, curve) VALUES (1, 'custom', NULL)`);
+  db.run(sql`INSERT INTO album_equalizers (album_id, mode, curve) VALUES (1, 'off', NULL)`);
+  assert.throws(() =>
+    db.run(sql`INSERT INTO song_equalizers (song_id, mode) VALUES (2, 'loud')`),
+  );
+  assert.throws(() =>
+    db.run(sql`INSERT INTO album_equalizers (album_id, mode) VALUES (1, 'album')`),
   );
   client.closeSync();
 });

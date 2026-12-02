@@ -1,12 +1,14 @@
 import type {
   Album,
   albumArtists,
+  AlbumEqualizerRow,
   albumSongs,
   Artist,
   Playlist,
   PlaylistSong,
   Song,
   songArtists,
+  SongEqualizerRow,
 } from "../schema.ts";
 
 /** Every row of a library, read once: the current one, or a backup's. */
@@ -19,6 +21,8 @@ export interface LibrarySnapshot {
   albumSongs: (typeof albumSongs.$inferSelect)[];
   albumArtists: (typeof albumArtists.$inferSelect)[];
   playlistSongs: PlaylistSong[];
+  songEqualizers: SongEqualizerRow[];
+  albumEqualizers: AlbumEqualizerRow[];
 }
 
 /** Paths are relative to the backup's root or to `Documents/`. */

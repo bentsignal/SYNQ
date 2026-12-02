@@ -9,6 +9,24 @@ export interface Track {
   /** Absolute local file URL of the cover shown on the lock screen. */
   artworkUrl?: string;
   durationMs?: number;
+  /** Applied while it plays; null or left out is flat. */
+  equalizer?: Equalizer | null;
+}
+
+/**
+ * A ten-band graphic equalizer setting, in decibels: one gain per band of
+ * `EQUALIZER_FREQUENCIES`, and a preamp. Native clamps each to ±12.
+ */
+export interface Equalizer {
+  preampDb: number;
+  gainsDb: readonly number[];
+}
+
+/** A change to the equalizer of the queue's tracks with this id. */
+export interface EqualizerUpdate {
+  id: string;
+  /** Null is flat. */
+  equalizer: Equalizer | null;
 }
 
 export type RepeatMode = "off" | "all" | "one";

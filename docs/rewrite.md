@@ -170,6 +170,8 @@ columns and names):
 - `playlist_songs`: `id`, `playlist_id`, `song_id`, `position` (REAL, so a
   move writes one row), unique `(playlist_id, song_id)`.
 - `legacy_import`: one row recording when and what was imported from 2.5.2.
+- `song_equalizers`, `album_equalizers`: `song_id` / `album_id`, `mode`,
+  `curve` (JSON, nullable). See Equalizer.
 
 Durations are **milliseconds** everywhere in 3.0 (2.5.2 stored seconds).
 
@@ -462,9 +464,43 @@ owns policy (what to queue, shuffle order, persistence).
 - JavaScript API (async functions + events): `setQueue(tracks, {startIndex,
   positionMs, play})`, `insert(tracks, index)`, `remove(indices)`,
   `move(from, to)`, `play`, `pause`, `toggle`, `seekTo(ms)`, `next`,
-  `previous`, `skipTo(index)`, `setRepeatMode`, `getState`, and events `state` (status, index, track id), `progress`
+  `previous`, `skipTo(index)`, `setRepeatMode`, `setEqualizers(updates)`
+  (each track also carries its `equalizer`), `getState`, and events `state` (status, index, track id), `progress`
   (position/duration about twice a second while playing, only when
   subscribed), `queue` (native changed the queue), `error`.
+
+### Equalizer
+
+A ten-band graphic equalizer (32 Hz to 16 kHz, an octave apart) and a
+preamp, each ±12 dB in half-decibel steps (Shawn, December 2026). It's set at
+three levels, and a song plays with exactly one curve:
+
+- **Global** (Settings → Playback → Equalizer): a preference in the kv store
+  (`synq.equalizer`), not a row, with a switch. Off, nothing is equalized
+  anywhere, whatever albums and songs say, so it compares with and without in
+  a tap. On by default, with a flat curve.
+- **Album** (the album's menu → Equalizer): Global (default), Custom, or Off.
+- **Song** (the song's menu, the player's too → Equalizer): Album (default),
+  Global, Custom, or Off. A song with no album follows Global and isn't
+  offered Album.
+
+No row means the default, so a library from before 0004 follows Global
+throughout. A row keeps its `curve` while another mode is on, so Custom comes
+back as it was. Choosing Custom with no curve of its own starts from the one
+playing, and moving a slider or choosing a preset in Album or Global mode
+switches to Custom. Off is flat. Deleting a song or album takes its choice;
+restoring a backup brings the backup's choices for songs and albums with none
+here, like any other blank.
+
+The sliders are heard as they move: the app previews the curve to native a few
+dozen times a second and saves it when the slider is let go. Native applies it
+with an `MTAudioProcessingTap` on every item (`EqualizerTap.swift`): ten
+peaking biquads per channel and the preamp, picked up at the start of the next
+audio buffer, so the playing and preloaded tracks change without a gap. Every
+item gets the tap before it plays, even with no equalizer (it then passes audio
+through untouched), because setting an audio mix on an item as it starts can
+stall it. The presets that boost lower the preamp, so a loud master doesn't
+clip. Builds without the native side hide every way in.
 
 ## UI direction
 

@@ -15,6 +15,8 @@ import {
   accessibilityLabel,
 } from "@expo/ui/swift-ui/modifiers";
 
+import { supportsEqualizer } from "@synq/audio";
+
 import type { ThemeId } from "~/features/preferences/themes";
 import { SymbolIcon } from "~/components/symbol-icon";
 import { setPreference, usePreference } from "~/features/preferences/store";
@@ -113,9 +115,17 @@ export function AppearanceSection() {
 }
 
 export function PlaybackSection() {
+  const router = useRouter();
   const haptics = usePreference("haptics");
   return (
     <FieldGroup.Section title="Playback">
+      {supportsEqualizer && (
+        <Row
+          icon="slider.vertical.3"
+          label="Equalizer"
+          onPress={() => router.push("/settings/equalizer")}
+        />
+      )}
       <Switch
         label="Haptics"
         value={haptics}

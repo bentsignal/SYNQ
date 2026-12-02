@@ -10,7 +10,9 @@ export type LibraryTable =
   | "album_songs"
   | "album_artists"
   | "playlists"
-  | "playlist_songs";
+  | "playlist_songs"
+  | "song_equalizers"
+  | "album_equalizers";
 
 /**
  * What reads of songs, albums, and artists depend on: every table but the

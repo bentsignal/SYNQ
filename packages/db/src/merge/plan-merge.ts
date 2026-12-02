@@ -143,6 +143,34 @@ function joinRows(options: JoinRowsOptions) {
   };
 }
 
+/**
+ * The backup's equalizer choices, in the library's ids, for songs and albums
+ * with no choice of their own here: like every other blank, the library's
+ * own wins.
+ */
+function carriedEqualizers(
+  { backup, current }: { backup: LibrarySnapshot; current: LibrarySnapshot },
+  songTargets: ReadonlyMap<number, number>,
+  albumTargets: ReadonlyMap<number, number>,
+) {
+  const albumsSet = new Set(current.albumEqualizers.map((row) => row.albumId));
+  const songsSet = new Set(current.songEqualizers.map((row) => row.songId));
+  return {
+    albumEqualizers: backup.albumEqualizers.flatMap((row) => {
+      const albumId = albumTargets.get(row.albumId);
+      return albumId === undefined || albumsSet.has(albumId)
+        ? []
+        : [{ ...row, albumId }];
+    }),
+    songEqualizers: backup.songEqualizers.flatMap((row) => {
+      const songId = songTargets.get(row.songId);
+      return songId === undefined || songsSet.has(songId)
+        ? []
+        : [{ ...row, songId }];
+    }),
+  };
+}
+
 export function planMerge(options: PlanOptions) {
   const { backup, current, fs, matches, sequences } = options;
   const files = new PlanFiles(fs, lastIds(current, sequences));
@@ -202,6 +230,7 @@ export function planMerge(options: PlanOptions) {
       memberships,
       songTargets: song.targets,
     }),
+    ...carriedEqualizers(options, song.targets, album.targets),
     addedFiles: files.addedFiles,
     albumArtists: appendedAlbumArtists(
       albumArtistRows,
@@ -248,6 +277,8 @@ export function isEmptyPlan(plan: MergePlan) {
     plan.albumSongs,
     plan.albumArtists,
     plan.playlistAppends,
+    plan.songEqualizers,
+    plan.albumEqualizers,
     plan.moves,
     fill.artwork,
     fill.audio,

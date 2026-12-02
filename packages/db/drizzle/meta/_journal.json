@@ -29,6 +29,13 @@
       "when": 1793917389322,
       "tag": "0003_one_album_per_song",
       "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "6",
+      "when": 1796225051968,
+      "tag": "0004_equalizers",
+      "breakpoints": true
     }
   ]
 }

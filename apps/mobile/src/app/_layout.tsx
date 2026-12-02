@@ -69,6 +69,15 @@ const TOOLBAR_SHEET = {
  */
 const EDIT_SHEET = { presentation: "modal" } as const;
 
+/**
+ * A song's or album's equalizer, over whatever opened it (the player too):
+ * tall enough for the sliders, growing to full.
+ */
+const EQUALIZER_SHEET = {
+  ...TOOLBAR_SHEET,
+  sheetAllowedDetents: [0.75, 1],
+};
+
 /** The tabs, with the library's sheets over them (docs/ui.md → Editing). */
 function RootStack() {
   const { height } = useWindowDimensions();
@@ -108,6 +117,14 @@ function RootStack() {
       <Stack.Screen name="edit-album/[id]" options={EDIT_SHEET} />
       <Stack.Screen name="edit-artist/[id]" options={EDIT_SHEET} />
       <Stack.Screen name="edit-song/[id]" options={EDIT_SHEET} />
+      <Stack.Screen
+        name="song-equalizer/[id]"
+        options={{ ...EQUALIZER_SHEET, title: "Equalizer" }}
+      />
+      <Stack.Screen
+        name="album-equalizer/[id]"
+        options={{ ...EQUALIZER_SHEET, title: "Equalizer" }}
+      />
       <Stack.Screen
         name="player"
         // A sheet over the tabs, closed with a swipe down.

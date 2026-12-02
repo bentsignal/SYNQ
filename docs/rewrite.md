@@ -502,6 +502,14 @@ through untouched), because setting an audio mix on an item as it starts can
 stall it. The presets that boost lower the preamp, so a loud master doesn't
 clip. Builds without the native side hide every way in.
 
+Copy and Paste under the sliders share a curve as text (`share.ts`): a title
+naming the preset, if it is one, and each value by its label
+(`Pre −3 · 32 +6 · … · 16K 0`), so it reads fine in a message. Paste finds the
+eleven labels anywhere in the clipboard's text and saves the curve, as Custom
+for an album or song. The clipboard is `expo-clipboard`, loaded optionally.
+Paste is iOS's paste control (`UIPasteControl`), so text copied in another app
+pastes in one tap, without iOS asking to allow it.
+
 ## UI direction
 
 Native first, then SYNQ's tone on top:

@@ -15,6 +15,7 @@ import { CATALOG_TABLES, getAlbum, getSongItems } from "@synq/db";
 
 import { NativeHost } from "~/components/native-host";
 import { useLibraryQuery } from "~/features/library/queries";
+import { clipboardAvailable } from "~/lib/clipboard";
 import {
   saveAlbumEqualizer,
   saveGlobalCurve,
@@ -28,6 +29,7 @@ import {
   songChoice,
   useEqualizerChoices,
 } from "./choices";
+import { CopyPasteRow } from "./copy-paste-row";
 import { CurveEditor } from "./curve-editor";
 import { presetNamed, PRESETS } from "./curves";
 import { setGlobalEqualizer, useGlobalEqualizer } from "./global";
@@ -96,6 +98,7 @@ function CurveSection({
           </Text>
         ))}
       </Picker>
+      {clipboardAvailable && <CopyPasteRow curve={curve} onPaste={onSave} />}
     </Section>
   );
 }

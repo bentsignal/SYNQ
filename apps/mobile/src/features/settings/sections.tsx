@@ -1,14 +1,7 @@
 import { Linking, View } from "react-native";
 import * as Application from "expo-application";
 import { useRouter } from "expo-router";
-import {
-  Button,
-  FieldGroup,
-  RNHostView,
-  Switch,
-  Text,
-  Row as UIRow,
-} from "@expo/ui";
+import { Button, FieldGroup, RNHostView, Text, Row as UIRow } from "@expo/ui";
 import {
   accessibilityAddTraits,
   accessibilityElement,
@@ -23,7 +16,7 @@ import { setPreference, usePreference } from "~/features/preferences/store";
 import { THEMES } from "~/features/preferences/themes";
 import { contactSupport } from "~/features/support/contact-support";
 import { selectionTick } from "~/lib/haptics";
-import { Row, SECONDARY_LABEL } from "./form";
+import { Row, SECONDARY_LABEL, SwitchRow } from "./form";
 import { useAppIcon } from "./use-app-icon";
 
 const LINKS = {
@@ -126,7 +119,8 @@ export function PlaybackSection() {
           onPress={() => router.push("/settings/equalizer")}
         />
       )}
-      <Switch
+      <SwitchRow
+        icon="iphone.radiowaves.left.and.right"
         label="Haptics"
         value={haptics}
         onValueChange={(on) => setPreference("haptics", on)}

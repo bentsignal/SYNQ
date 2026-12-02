@@ -23,6 +23,9 @@ export const PICKER_TYPES = [
   "audio/x-wav",
 ];
 
+/** Zips, whose songs import (`zip-import.ts`): an export of an album or playlist. */
+export const ZIP_PICKER_TYPES = ["application/zip"];
+
 /** Videos whose sound SYNQ imports, as an M4A file (`extractAudio`). */
 export const VIDEO_EXTENSIONS = ["3gp", "m4v", "mov", "mp4"];
 

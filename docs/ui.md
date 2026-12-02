@@ -370,8 +370,21 @@ no sound fails in the batch's report. Builds without the native side hide
 Import from Video and take audio only, except Wi-Fi Transfer, whose page
 is built in: a video sent to one fails in the report.
 
-- **Files**: Import Files opens the document picker (audio and video
-  types, multiple) directly, with no sheet.
+- **Files**: Import Files opens the document picker (audio, video, and zip
+  types, multiple) directly, with no sheet. A zip's songs import with the
+  rest (`zip-import.ts`), so an album or playlist someone exported from SYNQ
+  goes into another library in one pick, its tracks in their numbered order.
+  The songs are found from the zip's table of contents, in the order Import
+  Folder would take them unzipped, and counted into the batch from the
+  start; then it's unzipped into the cache and its songs handed to the queue,
+  and the zip and anything else it held are deleted. A playlist's zip makes
+  the playlist again from its manifest (`zip-playlist.ts`): its songs import
+  in the playlist's order, the playlist comes with the first one into the
+  library (named "Road Trip 2" if "Road Trip" is taken), each after it is
+  added as it lands, and the cover follows. The playlist is extra: if
+  anything about it fails, the songs still import. A SYNQ backup is
+  pointed to Restore from Backup instead, and a zip with nothing to import,
+  password-protected songs, or more than the free space says so.
 - **Video**: Import from Video opens the photo picker (`pick-videos.ts`),
   showing only videos, several at once, and needing no permission. The
   picked videos are copied into the cache and handed to the queue, which
@@ -462,6 +475,13 @@ is built in: a video sent to one fails in the report.
   the top (`Exporting Album Name`, `3 of 14`, a progress bar, and `xmark`
   to cancel); the app stays usable underneath. One export runs at a time,
   and its temporary files go when the sheet closes.
+
+  **A zip carries a manifest** in a hidden `.synq` folder beside the songs
+  (`export-manifest.ts`): what it is (playlist, album, artist, or songs),
+  its name, its songs' file names in order, and a playlist's cover. Anywhere
+  else it's ignored and the songs are just files; importing the zip into
+  SYNQ uses it to make the playlist again. Albums don't need it: their
+  songs' tags already rebuild them.
 
 - **Download** ([download-servers.md](download-servers.md)): a sheet with the
   server (a picker when there's more than one, starting on the default), a link

@@ -22,7 +22,15 @@ export type { ImportState } from "./queue";
 
 /** The app's one import queue (`queue.ts`), joined to the rest of the app. */
 installImportQueue({
-  add: importSong,
+  add: async (source, read) => {
+    const songId = await importSong(source, read);
+    try {
+      source.onImported?.(songId);
+    } catch {
+      // The song is in; what it was also for (a playlist) never fails it.
+    }
+    return songId;
+  },
   clearStaging: clearImportStaging,
   discard: discardSource,
   onFinished: ({ appeared, failed, isImporting, received }) => {

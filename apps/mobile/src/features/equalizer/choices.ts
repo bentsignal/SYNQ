@@ -57,7 +57,8 @@ export function useEqualizerChoices<Selected>(
   return useLibraryQuery({ key: KEY, read: readChoices, reads: READS, select });
 }
 
-const QUERY_KEY = ["library", ...KEY];
+/** The full query key, for seeding the cache in tests. */
+export const EQUALIZER_CHOICES_QUERY = ["library", ...KEY];
 
 let observer: QueryObserver<EqualizerChoices> | undefined;
 
@@ -80,7 +81,7 @@ export function watchEqualizerChoices(onChange: () => void) {
 
 export function currentEqualizerChoices() {
   return (
-    queryClient.getQueryData<EqualizerChoices>(QUERY_KEY) ??
+    queryClient.getQueryData<EqualizerChoices>(EQUALIZER_CHOICES_QUERY) ??
     ensureObserver().getCurrentResult().data ??
     readChoices(libraryDb())
   );
@@ -91,7 +92,7 @@ export function currentEqualizerChoices() {
  * before the preview it was playing is dropped.
  */
 export function refreshEqualizerChoices() {
-  queryClient.setQueryData(QUERY_KEY, readChoices(libraryDb()));
+  queryClient.setQueryData(EQUALIZER_CHOICES_QUERY, readChoices(libraryDb()));
 }
 
 /**

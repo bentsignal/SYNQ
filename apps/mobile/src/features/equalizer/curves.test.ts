@@ -37,7 +37,11 @@ void test("a song follows its album, and the album the global curve, by default"
 
 void test("a song with no album follows the global curve", () => {
   assert.deepEqual(
-    resolveSong({ album: null, global: GLOBAL, song: { curve: null, mode: "album" } }),
+    resolveSong({
+      album: null,
+      global: GLOBAL,
+      song: { curve: null, mode: "album" },
+    }),
     { curve: GLOBAL, source: "global" },
   );
 });
@@ -45,11 +49,19 @@ void test("a song with no album follows the global curve", () => {
 void test("a song's own choice wins over its album's", () => {
   const album = { curve: ALBUM, mode: "custom" } as const;
   assert.deepEqual(
-    resolveSong({ album, global: GLOBAL, song: { curve: SONG, mode: "custom" } }),
+    resolveSong({
+      album,
+      global: GLOBAL,
+      song: { curve: SONG, mode: "custom" },
+    }),
     { curve: SONG, source: "song" },
   );
   assert.deepEqual(
-    resolveSong({ album, global: GLOBAL, song: { curve: SONG, mode: "global" } }),
+    resolveSong({
+      album,
+      global: GLOBAL,
+      song: { curve: SONG, mode: "global" },
+    }),
     { curve: GLOBAL, source: "global" },
   );
   assert.deepEqual(

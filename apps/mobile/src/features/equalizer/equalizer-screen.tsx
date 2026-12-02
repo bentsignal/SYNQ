@@ -29,7 +29,7 @@ import {
   useEqualizerChoices,
 } from "./choices";
 import { CurveEditor } from "./curve-editor";
-import { PRESETS, presetNamed } from "./curves";
+import { presetNamed, PRESETS } from "./curves";
 import { setGlobalEqualizer, useGlobalEqualizer } from "./global";
 
 const MODE_LABELS = {
@@ -136,7 +136,9 @@ export function GlobalEqualizerScreen() {
       <EnabledSection />
       <CurveSection
         curve={curve}
-        onPreview={(next) => setEqualizerPreview({ curve: next, kind: "global" })}
+        onPreview={(next) =>
+          setEqualizerPreview({ curve: next, kind: "global" })
+        }
         onSave={saveGlobalCurve}
       />
     </EqualizerList>
@@ -181,7 +183,11 @@ export function AlbumEqualizerScreen({ albumId }: { albumId: number }) {
       <CurveSection
         curve={resolved.curve}
         onPreview={(curve) =>
-          setEqualizerPreview({ albumId, kind: "album", setting: custom(curve) })
+          setEqualizerPreview({
+            albumId,
+            kind: "album",
+            setting: custom(curve),
+          })
         }
         onSave={(curve) => saveAlbumEqualizer(albumId, custom(curve))}
       />

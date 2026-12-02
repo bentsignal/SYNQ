@@ -106,7 +106,9 @@ void test("0004 adds equalizer choices and leaves a library from before it as it
   db.run(sql`INSERT INTO albums (id, name, added_at) VALUES (1, 'A', 0)`);
   db.run(sql`INSERT INTO songs (id, title, file_path, added_at) VALUES
     (1, 'one', 'library/1/one.mp3', 0), (2, 'two', 'library/2/two.m4a', 0)`);
-  db.run(sql`INSERT INTO album_songs (album_id, song_id, track, position) VALUES (1, 1, 1, 0)`);
+  db.run(
+    sql`INSERT INTO album_songs (album_id, song_id, track, position) VALUES (1, 1, 1, 0)`,
+  );
   function dump() {
     return {
       albumSongs: db.all(sql`SELECT * FROM album_songs`),
@@ -122,13 +124,19 @@ void test("0004 adds equalizer choices and leaves a library from before it as it
   // Everything follows its album, and albums the global equalizer.
   assert.deepEqual(db.all(sql`SELECT * FROM song_equalizers`), []);
   assert.deepEqual(db.all(sql`SELECT * FROM album_equalizers`), []);
-  db.run(sql`INSERT INTO song_equalizers (song_id, mode, curve) VALUES (1, 'custom', NULL)`);
-  db.run(sql`INSERT INTO album_equalizers (album_id, mode, curve) VALUES (1, 'off', NULL)`);
+  db.run(
+    sql`INSERT INTO song_equalizers (song_id, mode, curve) VALUES (1, 'custom', NULL)`,
+  );
+  db.run(
+    sql`INSERT INTO album_equalizers (album_id, mode, curve) VALUES (1, 'off', NULL)`,
+  );
   assert.throws(() =>
     db.run(sql`INSERT INTO song_equalizers (song_id, mode) VALUES (2, 'loud')`),
   );
   assert.throws(() =>
-    db.run(sql`INSERT INTO album_equalizers (album_id, mode) VALUES (1, 'album')`),
+    db.run(
+      sql`INSERT INTO album_equalizers (album_id, mode) VALUES (1, 'album')`,
+    ),
   );
   client.closeSync();
 });

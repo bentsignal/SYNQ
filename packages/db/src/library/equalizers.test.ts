@@ -20,7 +20,9 @@ const BASS = { gainsDb: [6, 5, 3, 0, 0, 0, 0, 0, 0, 0], preampDb: -4 };
 let db: LibraryDb;
 beforeEach(async () => {
   ({ db } = await openTestLibraryDb());
-  db.run(sql`INSERT INTO songs (id, title, added_at) VALUES (1, 'one', 0), (2, 'two', 0)`);
+  db.run(
+    sql`INSERT INTO songs (id, title, added_at) VALUES (1, 'one', 0), (2, 'two', 0)`,
+  );
   db.run(sql`INSERT INTO albums (id, name, added_at) VALUES (1, 'A', 0)`);
 });
 
@@ -54,8 +56,14 @@ void test("the default with no curve leaves no row", () => {
 });
 
 void test("a song or album that has gone is skipped, and deleting one takes its choice", () => {
-  assert.deepEqual(setSongEqualizer(db, 99, { curve: BASS, mode: "custom" }).changed, []);
-  assert.deepEqual(setAlbumEqualizer(db, 99, { curve: BASS, mode: "custom" }).changed, []);
+  assert.deepEqual(
+    setSongEqualizer(db, 99, { curve: BASS, mode: "custom" }).changed,
+    [],
+  );
+  assert.deepEqual(
+    setAlbumEqualizer(db, 99, { curve: BASS, mode: "custom" }).changed,
+    [],
+  );
 
   setSongEqualizer(db, 2, { curve: BASS, mode: "custom" });
   setAlbumEqualizer(db, 1, { curve: null, mode: "off" });

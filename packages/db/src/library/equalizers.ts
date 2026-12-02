@@ -12,7 +12,6 @@ import type {
   EqualizerCurve,
   SongEqualizerMode,
 } from "../schema.ts";
-import { written } from "./changes.ts";
 import {
   albumEqualizerModes,
   albumEqualizers,
@@ -21,6 +20,7 @@ import {
   songEqualizers,
   songs,
 } from "../schema.ts";
+import { written } from "./changes.ts";
 
 export type { AlbumEqualizerMode, EqualizerCurve, SongEqualizerMode };
 export { albumEqualizerModes, songEqualizerModes };

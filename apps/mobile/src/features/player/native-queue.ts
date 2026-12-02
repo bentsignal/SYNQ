@@ -3,13 +3,13 @@ import * as Audio from "@synq/audio";
 
 import type { QueueEntry } from "./queue-model";
 import type { PlayerSongs } from "./songs";
-import { currentIndex } from "./queue-model";
-import { cachedSongs } from "./songs";
-import { getPlayerState } from "./store";
 import {
   nativeEqualizerFor,
   sameEqualizer,
 } from "~/features/equalizer/playback";
+import { currentIndex } from "./queue-model";
+import { cachedSongs } from "./songs";
+import { getPlayerState } from "./store";
 import { trackFor } from "./tracks";
 
 /** What native was last given, by entry key, to tell when metadata changed. */

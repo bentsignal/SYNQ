@@ -1,7 +1,7 @@
 import { router } from "expo-router";
 
-import { supportsEqualizer } from "@synq/audio";
 import type { SongListItem } from "@synq/db";
+import { supportsEqualizer } from "@synq/audio";
 
 import type { MenuAction, MenuGroups, MenuItem } from "~/components/menu";
 import { exportFailed, exportSongs } from "~/features/export/export";

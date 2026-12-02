@@ -3,9 +3,11 @@ import type { ArtworkRef, ArtworkSize, SongListItem } from "@synq/db";
 import { artworkPath } from "@synq/db";
 import { documentFile } from "@synq/db/expo";
 
-import { nativeEqualizerFor, sameEqualizer } from "~/features/equalizer/playback";
-
 import type { QueueEntry } from "./queue-model";
+import {
+  nativeEqualizerFor,
+  sameEqualizer,
+} from "~/features/equalizer/playback";
 
 /** How a song's artists read in the player, the lock screen, and rows. */
 export function artistLine(song: Pick<SongListItem, "artists">) {

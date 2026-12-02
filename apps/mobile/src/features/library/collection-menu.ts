@@ -1,12 +1,12 @@
 import { router } from "expo-router";
 
-import { supportsEqualizer } from "@synq/audio";
 import type {
   AlbumListItem,
   ArtistListItem,
   PlaylistListItem,
   SongListItem,
 } from "@synq/db";
+import { supportsEqualizer } from "@synq/audio";
 import { getArtistDetail, listAlbumTracks, listPlaylistSongs } from "@synq/db";
 
 import type { MenuAction, MenuGroups, MenuItem } from "~/components/menu";

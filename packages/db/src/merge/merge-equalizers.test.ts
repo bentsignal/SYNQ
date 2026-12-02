@@ -28,8 +28,14 @@ void test("a new song and album keep their choices, in their new ids", async () 
 
   assert.deepEqual(getSongEqualizer(current.db, 1).mode, "album");
   assert.deepEqual(getAlbumEqualizer(current.db, 1).mode, "global");
-  assert.deepEqual(getSongEqualizer(current.db, 2), { curve: BASS, mode: "custom" });
-  assert.deepEqual(getAlbumEqualizer(current.db, 2), { curve: null, mode: "off" });
+  assert.deepEqual(getSongEqualizer(current.db, 2), {
+    curve: BASS,
+    mode: "custom",
+  });
+  assert.deepEqual(getAlbumEqualizer(current.db, 2), {
+    curve: null,
+    mode: "off",
+  });
 });
 
 void test("the library's own choice wins over the backup's", async () => {
@@ -42,7 +48,10 @@ void test("the library's own choice wins over the backup's", async () => {
 
   await merge(current, backup);
 
-  assert.deepEqual(getSongEqualizer(current.db, 5), { curve: VOCAL, mode: "custom" });
+  assert.deepEqual(getSongEqualizer(current.db, 5), {
+    curve: VOCAL,
+    mode: "custom",
+  });
 });
 
 void test("a song the library has without a choice takes the backup's", async () => {
@@ -54,5 +63,8 @@ void test("a song the library has without a choice takes the backup's", async ()
 
   await merge(current, backup);
 
-  assert.deepEqual(getSongEqualizer(current.db, 5), { curve: BASS, mode: "custom" });
+  assert.deepEqual(getSongEqualizer(current.db, 5), {
+    curve: BASS,
+    mode: "custom",
+  });
 });

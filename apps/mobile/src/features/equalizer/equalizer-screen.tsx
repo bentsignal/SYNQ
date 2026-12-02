@@ -15,7 +15,6 @@ import { CATALOG_TABLES, getAlbum, getSongItems } from "@synq/db";
 
 import { NativeHost } from "~/components/native-host";
 import { useLibraryQuery } from "~/features/library/queries";
-import { clipboardAvailable } from "~/lib/clipboard";
 import {
   saveAlbumEqualizer,
   saveGlobalCurve,
@@ -29,10 +28,10 @@ import {
   songChoice,
   useEqualizerChoices,
 } from "./choices";
-import { CopyPasteRow } from "./copy-paste-row";
+import { CurveActions } from "./curve-actions";
 import { CurveEditor } from "./curve-editor";
-import { presetNamed, PRESETS } from "./curves";
 import { setGlobalEqualizer, useGlobalEqualizer } from "./global";
+import { PresetPicker } from "./preset-picker";
 
 const MODE_LABELS = {
   album: "Album",
@@ -40,9 +39,6 @@ const MODE_LABELS = {
   global: "Global",
   off: "Off",
 } as const satisfies Record<SongEqualizerMode, string>;
-
-/** Not a preset: the picker's choice for a curve someone shaped by hand. */
-const CUSTOM_PRESET = "";
 
 /** A grouped SwiftUI form on the app's background, filling its screen. */
 function EqualizerList({ children }: { children: ReactNode }) {
@@ -66,7 +62,7 @@ function EnabledSection() {
   );
 }
 
-/** The sliders and a preset to start from. Moving either one saves `curve`. */
+/** The sliders, a preset to start from, and what to do with the curve. */
 function CurveSection({
   curve,
   onPreview,
@@ -76,29 +72,11 @@ function CurveSection({
   onPreview: (curve: EqualizerCurve) => void;
   onSave: (curve: EqualizerCurve) => void;
 }) {
-  const preset = presetNamed(curve) ?? CUSTOM_PRESET;
   return (
     <Section>
       <CurveEditor curve={curve} onPreview={onPreview} onCommit={onSave} />
-      <Picker
-        label="Preset"
-        selection={preset}
-        onSelectionChange={(name: string) => {
-          const chosen = PRESETS.find((candidate) => candidate.name === name);
-          if (chosen !== undefined) onSave(chosen.curve);
-        }}
-        modifiers={[pickerStyle("menu")]}
-      >
-        {preset === CUSTOM_PRESET && (
-          <Text modifiers={[tag(CUSTOM_PRESET)]}>Custom</Text>
-        )}
-        {PRESETS.map(({ name }) => (
-          <Text key={name} modifiers={[tag(name)]}>
-            {name}
-          </Text>
-        ))}
-      </Picker>
-      {clipboardAvailable && <CopyPasteRow curve={curve} onPaste={onSave} />}
+      <PresetPicker curve={curve} onChoose={onSave} />
+      <CurveActions curve={curve} onChange={onSave} />
     </Section>
   );
 }

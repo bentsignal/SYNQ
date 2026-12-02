@@ -502,6 +502,14 @@ through untouched), because setting an audio mix on an item as it starts can
 stall it. The presets that boost lower the preamp, so a loud master doesn't
 clip. Builds without the native side hide every way in.
 
+The preset menu lists saved presets (My Presets), then the built-in ones,
+each alphabetical. A curve shaped by hand reads Custom, and becomes a preset
+only through Save, which asks for a name (replacing a saved preset by that
+name, if asked). Saved presets are a preference (`synq.equalizer.presets` in
+the kv store, `saved-presets.ts`), shared by every equalizer screen and, like
+other preferences, not in backups. On a saved preset, Save becomes Delete,
+which leaves the curve playing as Custom. Reset sets the curve flat.
+
 Copy and Paste under the sliders share a curve as text (`share.ts`): a title
 naming the preset, if it is one, and each value by its label
 (`Pre −3 · 32 +6 · … · 16K 0`), so it reads fine in a message. Paste finds the

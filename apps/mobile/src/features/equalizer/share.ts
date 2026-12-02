@@ -12,8 +12,10 @@ const LABELS = ["Pre", ...BAND_LABELS] as const;
  *     SYNQ Equalizer: Bass Boost
  *     Pre −3 · 32 +6 · 64 +5 · 125 +4 · 250 +2 · 500 0 · 1K 0 · …
  */
-export function curveText(curve: EqualizerCurve) {
-  const preset = presetNamed(curve);
+export function curveText(
+  curve: EqualizerCurve,
+  preset: string | undefined = presetNamed(curve),
+) {
   const values = [curve.preampDb, ...curve.gainsDb];
   const bands = LABELS.map(
     (label, column) => `${label} ${formatDb(values[column] ?? 0)}`,

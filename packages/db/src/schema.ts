@@ -210,6 +210,62 @@ export const playlistSongs = sqliteTable(
   ],
 );
 
+/**
+ * An equalizer curve in decibels: a preamp and one gain per band of the
+ * player's ten (32 Hz to 16 kHz), each within ±12. Read through
+ * `equalizerCurveFrom`, which repairs a damaged one.
+ */
+export interface EqualizerCurve {
+  preampDb: number;
+  gainsDb: number[];
+}
+
+export const songEqualizerModes = ["album", "global", "custom", "off"] as const;
+export type SongEqualizerMode = (typeof songEqualizerModes)[number];
+
+export const albumEqualizerModes = ["global", "custom", "off"] as const;
+export type AlbumEqualizerMode = (typeof albumEqualizerModes)[number];
+
+/**
+ * A song's equalizer (docs/rewrite.md → Equalizer). No row means `album`: it
+ * follows its album's. `curve` is its own, kept while another mode is on so
+ * Custom comes back as it was; null until it has one.
+ */
+export const songEqualizers = sqliteTable(
+  "song_equalizers",
+  {
+    songId: integer("song_id")
+      .primaryKey()
+      .references(() => songs.id, { onDelete: "cascade" }),
+    mode: text("mode", { enum: songEqualizerModes }).notNull(),
+    curve: text("curve", { mode: "json" }).$type<EqualizerCurve>(),
+  },
+  (t) => [
+    check(
+      "song_equalizers_mode_check",
+      sql`${t.mode} IN ('album', 'global', 'custom', 'off')`,
+    ),
+  ],
+);
+
+/** An album's equalizer. No row means `global`; `curve` as for songs. */
+export const albumEqualizers = sqliteTable(
+  "album_equalizers",
+  {
+    albumId: integer("album_id")
+      .primaryKey()
+      .references(() => albums.id, { onDelete: "cascade" }),
+    mode: text("mode", { enum: albumEqualizerModes }).notNull(),
+    curve: text("curve", { mode: "json" }).$type<EqualizerCurve>(),
+  },
+  (t) => [
+    check(
+      "album_equalizers_mode_check",
+      sql`${t.mode} IN ('global', 'custom', 'off')`,
+    ),
+  ],
+);
+
 /** Where an import came from: the 2.5.2 install being upgraded, or a 2.5.2 backup zip. */
 export type LegacyImportSource = "install" | "backup";
 
@@ -253,3 +309,5 @@ export type Album = typeof albums.$inferSelect;
 export type Playlist = typeof playlists.$inferSelect;
 export type PlaylistSong = typeof playlistSongs.$inferSelect;
 export type LegacyImportRow = typeof legacyImport.$inferSelect;
+export type SongEqualizerRow = typeof songEqualizers.$inferSelect;
+export type AlbumEqualizerRow = typeof albumEqualizers.$inferSelect;

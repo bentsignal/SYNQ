@@ -131,8 +131,11 @@ public final class AudioEngine {
 
     if keep {
       if let current, current.key == key, current.track != tracks[start] {
+        var shown = tracks[start]
+        shown.equalizer = current.track.equalizer
+        let showsSomethingNew = shown != current.track
         current.track = tracks[start]
-        publishNowPlayingItem()
+        if showsSomethingNew { publishNowPlayingItem() }
       }
       if let positionMs { _ = seekCurrent(to: positionMs) }
       if let play { setPlayWhenReady(play) }
@@ -205,6 +208,15 @@ public final class AudioEngine {
     nowPlaying.updateQueue(index: currentIndex, count: queue.count)
     emitQueue()
     emitState()
+  }
+
+  /// Changes the equalizer of the tracks with these ids (nil is flat). The
+  /// current and preloaded items change at once, without a gap.
+  public func setEqualizers(_ equalizers: [String: Equalizer?]) {
+    guard queue.setEqualizers(equalizers) else { return }
+    for slot in [current, upcoming].compactMap({ $0 }) {
+      if let track = queue.entry(for: slot.key)?.track { slot.track = track }
+    }
   }
 
   // MARK: - Transport

@@ -21,7 +21,10 @@ type Track = {
   album?: string;
   artworkUrl?: string; // absolute file:// URL, shown on the lock screen
   durationMs?: number; // used until the file reports its own duration
+  equalizer?: Equalizer | null; // applied while it plays; null is flat
 };
+
+type Equalizer = { preampDb: number; gainsDb: number[] }; // ten bands, ±12 dB
 
 setQueue(tracks: Track[], options?: { startIndex?: number; positionMs?: number; play?: boolean }): Promise<void>
 insert(tracks: Track[], index?: number): Promise<void> // default: the end
@@ -35,6 +38,9 @@ next(): Promise<boolean>
 previous(): Promise<boolean>
 skipTo(index: number): Promise<boolean>
 setRepeatMode(mode: "off" | "all" | "one"): Promise<void>
+setEqualizers(updates: { id: string; equalizer: Equalizer | null }[]): Promise<void>
+supportsEqualizer: boolean // false in binaries built before the equalizer
+EQUALIZER_FREQUENCIES // [32, 64, 125, ..., 16000] Hz
 getState(): Promise<PlaybackState>
 getQueue(): Promise<{ tracks: Track[]; index: number | null }>
 addListener(event, listener): { remove(): void }
@@ -111,6 +117,17 @@ type PlaybackState = {
   play, pause, toggle, next, previous, and change position are handled
   natively; interval skips are disabled.
 
+- **Equalizer.** Every item has an `MTAudioProcessingTap` (`EqualizerTap.swift`)
+  running ten peaking biquads (one octave wide) per channel and a preamp, on
+  32-bit float audio. With no equalizer it passes audio through untouched. The
+  tap is attached before the item plays, even with no equalizer, because
+  setting an audio mix on an item just as it starts playing can stall it; a
+  change only updates the processor, which picks it up at the start of its next
+  buffer (a try-lock, so the audio thread never waits) and ramps the preamp
+  across that buffer. `setEqualizers` updates the queue's tracks by id and the
+  current and preloaded items at once; `setQueue` with the playing track
+  updates its equalizer too.
+
 ## What the app must do
 
 1. Add the plugin to the app config: `plugins: ["@synq/audio"]` (adds
@@ -164,6 +181,8 @@ ios/
     PlaybackQueue.swift   value type: entries with stable keys, next/previous rules
     Slot.swift            one AVPlayerItem + its scoped KVO and end/failure observers
     NowPlaying.swift      MPNowPlayingInfoCenter + off-main artwork loading
+    Equalizer.swift       the setting and the biquad math
+    EqualizerTap.swift    the audio tap and its real-time processor
     RemoteCommands.swift  MPRemoteCommandCenter
     AudioSession.swift    AVAudioSession (iOS only)
     MainThread.swift

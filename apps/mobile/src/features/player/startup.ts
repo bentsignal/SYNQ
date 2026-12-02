@@ -6,6 +6,11 @@ import * as Audio from "@synq/audio";
 
 import type { PlayerSongs } from "./songs";
 import { onLibraryErased } from "~/features/backup/backup";
+import {
+  subscribeEqualizerPreview,
+  watchEqualizerChoices,
+} from "~/features/equalizer/choices";
+import { subscribeGlobalEqualizer } from "~/features/equalizer/global";
 import { queryClient } from "~/lib/query-client";
 import {
   prefetchAroundCurrent,
@@ -13,7 +18,7 @@ import {
 } from "./artwork-prefetch";
 import { clearQueue, forgetSongs } from "./commands";
 import { reportPlaybackError } from "./errors";
-import { pushedTrack, resyncNative } from "./native-queue";
+import { pushedTrack, pushEqualizers, resyncNative } from "./native-queue";
 import {
   noteNativeState,
   persist,
@@ -101,6 +106,9 @@ function startPlayer() {
   // Restoring only adds to the library, so the queue plays on through it.
   onLibraryErased(clearQueue);
   subscribePlayer(prefetchAroundCurrent);
+  watchEqualizerChoices(pushEqualizers);
+  subscribeGlobalEqualizer(pushEqualizers);
+  subscribeEqualizerPreview(pushEqualizers);
   AppState.addEventListener("change", (next) => {
     if (next === "active") prefetchAroundCurrent();
     else saveFromNative();

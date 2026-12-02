@@ -1,6 +1,7 @@
 import { router } from "expo-router";
 
 import type { SongListItem } from "@synq/db";
+import { supportsEqualizer } from "@synq/audio";
 
 import type { MenuAction, MenuGroups, MenuItem } from "~/components/menu";
 import { exportFailed, exportSongs } from "~/features/export/export";
@@ -141,6 +142,20 @@ export function songMenu(song: SongListItem, place: SongMenuPlace) {
           pathname: "/edit-song/[id]",
         }),
     },
+    ...(supportsEqualizer
+      ? [
+          {
+            icon: "slider.vertical.3",
+            key: "equalizer",
+            label: "Equalizer",
+            onPress: () =>
+              router.push({
+                params: { id: String(song.id) },
+                pathname: "/song-equalizer/[id]",
+              }),
+          } satisfies MenuAction,
+        ]
+      : []),
     {
       icon: "square.and.arrow.up",
       key: "share",

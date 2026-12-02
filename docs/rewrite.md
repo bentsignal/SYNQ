@@ -28,6 +28,11 @@ that makes them.
 - **iOS only.** SYNQ has only ever shipped on iOS. Don't write Android code
   or `.android.tsx` files; keep native modules' JS API platform-neutral so
   Android can be added later.
+- **iOS 26 and later** (`expo-build-properties` in `app.config.ts`). The
+  app is designed for Liquid Glass only, so nothing checks for an older
+  iOS. That's every iPhone iOS 26 runs on: iPhone 11 and later, and the
+  iPhone SE (2nd and 3rd generation), the smallest at 375 × 667 pt. People
+  on an iPhone XS or XR keep the last 2.x the App Store offers them.
 - Feature parity with 2.5.2 (see "Feature checklist"), minus Premium and
   the ad (see "Free").
 
@@ -170,6 +175,8 @@ columns and names):
 - `playlist_songs`: `id`, `playlist_id`, `song_id`, `position` (REAL, so a
   move writes one row), unique `(playlist_id, song_id)`.
 - `legacy_import`: one row recording when and what was imported from 2.5.2.
+- `song_equalizers`, `album_equalizers`: `song_id` / `album_id`, `mode`,
+  `curve` (JSON, nullable). See Equalizer.
 
 Durations are **milliseconds** everywhere in 3.0 (2.5.2 stored seconds).
 
@@ -462,9 +469,62 @@ owns policy (what to queue, shuffle order, persistence).
 - JavaScript API (async functions + events): `setQueue(tracks, {startIndex,
   positionMs, play})`, `insert(tracks, index)`, `remove(indices)`,
   `move(from, to)`, `play`, `pause`, `toggle`, `seekTo(ms)`, `next`,
-  `previous`, `skipTo(index)`, `setRepeatMode`, `getState`, and events `state` (status, index, track id), `progress`
+  `previous`, `skipTo(index)`, `setRepeatMode`, `setEqualizers(updates)`
+  (each track also carries its `equalizer`), `getState`, and events `state` (status, index, track id), `progress`
   (position/duration about twice a second while playing, only when
   subscribed), `queue` (native changed the queue), `error`.
+
+### Equalizer
+
+A ten-band graphic equalizer (32 Hz to 16 kHz, an octave apart) and a
+preamp, each ±12 dB in half-decibel steps (Shawn, December 2026). It's set at
+three levels, and a song plays with exactly one curve:
+
+- **Global** (Settings → Playback → Equalizer): a preference in the kv store
+  (`synq.equalizer`), not a row, with a switch. Off, nothing is equalized
+  anywhere, whatever albums and songs say, so it compares with and without in
+  a tap. On by default, with a flat curve.
+- **Album** (the album's menu → Equalizer): Global (default), Custom, or Off.
+- **Song** (the song's menu, the player's too → Equalizer): Album (default),
+  Global, Custom, or Off. A song with no album follows Global and isn't
+  offered Album.
+
+No row means the default, so a library from before 0004 follows Global
+throughout. A row keeps its `curve` while another mode is on, so Custom comes
+back as it was. Choosing Custom with no curve of its own starts from the one
+playing, and moving a slider or choosing a preset in Album or Global mode
+switches to Custom. Off is flat. Deleting a song or album takes its choice;
+restoring a backup brings the backup's choices for songs and albums with none
+here, like any other blank.
+
+The sliders are heard as they move: the app previews the curve to native a few
+dozen times a second and saves it when the slider is let go. Native applies it
+with an `MTAudioProcessingTap` on every item (`EqualizerTap.swift`): ten
+peaking biquads per channel and the preamp, picked up at the start of the next
+audio buffer, so the playing and preloaded tracks change without a gap. Every
+item gets the tap before it plays, even with no equalizer (it then passes audio
+through untouched), because setting an audio mix on an item as it starts can
+stall it. The presets that boost lower the preamp, so a loud master doesn't
+clip. Builds without the native side hide every way in.
+
+The preset menu lists saved presets (My Presets), then the built-in ones,
+each alphabetical. A curve shaped by hand reads Custom, and becomes a preset
+only through Save, which asks for a name (replacing a saved preset by that
+name, if asked). Saved presets are a preference (`synq.equalizer.presets` in
+the kv store, `saved-presets.ts`), shared by every equalizer screen and, like
+other preferences, not in backups. On a saved preset, Save becomes Delete,
+which leaves the curve playing as Custom. Reset sets the curve flat.
+
+Copy and Paste under the sliders share a curve as text (`share.ts`): a title
+naming the preset, if it is one, and each value by its label
+(`Pre −3 · 32 +6 · … · 16K 0`), so it reads fine in a message. Paste finds the
+eleven labels anywhere in the clipboard's text and saves the curve, as Custom
+for an album or song. A title naming a preset also saves the curve to My
+Presets under that name, so a friend's preset is there to keep or Delete: not
+when it's a built-in preset under its own name or a curve already saved, and
+a name in use gets a number ("Late Night 2"). The clipboard is `expo-clipboard`, loaded optionally.
+Paste is iOS's paste control (`UIPasteControl`), so text copied in another app
+pastes in one tap, without iOS asking to allow it.
 
 ## UI direction
 

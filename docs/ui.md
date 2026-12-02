@@ -45,7 +45,8 @@ numbers.
 - **Song menu** (the ellipsis and the context menu, one data definition):
   Play Next, Add to Queue, Add to Playlist…, Add to Liked / Remove from Liked,
   Pin / Unpin, Go to Album (not on an album page), Go to Artist (a Go to
-  Artists submenu listing each by name when there are several), Edit Info, Share (export with tags), Remove
+  Artists submenu listing each by name when there are several), Edit Info,
+  Equalizer (see docs/rewrite.md → Equalizer), Share (export with tags), Remove
   from Playlist (inside a user playlist), Delete from Library (destructive,
   confirmed with an alert: cancel first, destructive second). Run list
   changes after the menu closes (Vera's `afterMenuCloses`).
@@ -83,7 +84,8 @@ numbers.
   press on a playlist, album, or artist, wherever one appears (lists,
   search, an artist's album cards), and the `ellipsis` on its own page,
   from one definition in the song menu's order: Play, Shuffle; Play Next,
-  Add to Queue; Add to Playlist…, Pin; Go to Artist; Edit, Export; Delete. Its
+  Add to Queue; Add to Playlist…, Pin; Go to Artist; Edit, Equalizer (albums
+  only), Export; Delete. Its
   page leaves out Play and Shuffle (they're buttons there) and Go to
   Artist (the header links to them). A collection with no songs offers
   only Pin, Edit, and Delete. Liked Songs has no Delete. Deleting an album with

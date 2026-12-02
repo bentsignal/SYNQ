@@ -6,6 +6,7 @@ import { measureRenders } from "reassure";
 
 import type { SongListItem } from "@synq/db";
 
+import { EQUALIZER_CHOICES_QUERY } from "~/features/equalizer/choices";
 import { SongRow } from "~/features/library/song-row";
 import { setPlayerState } from "~/features/player/store";
 import { queryClient } from "~/lib/query-client";
@@ -29,6 +30,14 @@ function song(id: number) {
 }
 
 const SONGS = Array.from({ length: 14 }, (_, index) => song(index + 1));
+
+// The player reads the equalizer choices when it starts; none are set.
+beforeEach(() => {
+  queryClient.setQueryData(EQUALIZER_CHOICES_QUERY, {
+    albums: new Map(),
+    songs: new Map(),
+  });
+});
 
 test("a screenful of song rows renders", async () => {
   queryClient.setQueryData(["library", "liked-ids"], [2, 5]);

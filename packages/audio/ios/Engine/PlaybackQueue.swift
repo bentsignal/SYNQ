@@ -41,6 +41,20 @@ struct PlaybackQueue {
 
   func contains(_ key: EntryKey) -> Bool { positions[key] != nil }
 
+  /// Sets the equalizer of every entry whose track id is in `equalizers`.
+  /// Returns whether anything changed.
+  @discardableResult
+  mutating func setEqualizers(_ equalizers: [String: Equalizer?]) -> Bool {
+    var changed = false
+    for index in entries.indices {
+      guard let equalizer = equalizers[entries[index].track.id],
+            entries[index].track.equalizer != equalizer else { continue }
+      entries[index].track.equalizer = equalizer
+      changed = true
+    }
+    return changed
+  }
+
   /// Replaces every entry. When `reusing` is given, the entry at `index` takes
   /// that key, so an item already playing for it stays matched.
   mutating func replace(with tracks: [Track], reusing key: EntryKey? = nil, at index: Int = 0) {

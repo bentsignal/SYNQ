@@ -6,6 +6,7 @@ import type {
   PlaylistListItem,
   SongListItem,
 } from "@synq/db";
+import { supportsEqualizer } from "@synq/audio";
 import { getArtistDetail, listAlbumTracks, listPlaylistSongs } from "@synq/db";
 
 import type { MenuAction, MenuGroups, MenuItem } from "~/components/menu";
@@ -47,6 +48,19 @@ function idsOf(songs: readonly SongListItem[]) {
   return songs.map((song) => song.id);
 }
 
+/** Equalizer, for a collection that has one, in a build that can play it. */
+function equalizerItem(open: (() => void) | undefined) {
+  if (open === undefined || !supportsEqualizer) return [];
+  return [
+    {
+      icon: "slider.vertical.3",
+      key: "equalizer",
+      label: "Equalizer",
+      onPress: open,
+    } satisfies MenuAction,
+  ];
+}
+
 /**
  * The actions every song collection shares, in the song menu's order
  * (docs/ui.md → Collection menu): play, queue, keep, go, edit, delete.
@@ -60,6 +74,7 @@ function collectionMenu({
   source,
   go = [],
   edit,
+  equalizer,
   share,
   remove,
   pin,
@@ -70,6 +85,8 @@ function collectionMenu({
   source: PlaybackSource;
   go?: readonly MenuItem[];
   edit: () => void;
+  /** Opens the collection's equalizer, for those that have one (albums). */
+  equalizer?: () => void;
   share: () => void;
   remove?: MenuAction;
   pin: MenuAction;
@@ -123,6 +140,7 @@ function collectionMenu({
   const keep = (hasSongs ? [addToPlaylist, pin] : [pin]) satisfies MenuItem[];
   const manage = [
     { icon: "pencil", key: "edit", label: "Edit", onPress: edit },
+    ...equalizerItem(equalizer),
     ...(hasSongs
       ? [
           {
@@ -156,6 +174,11 @@ export function albumMenu(
       router.push({
         params: { id: String(album.id) },
         pathname: "/edit-album/[id]",
+      }),
+    equalizer: () =>
+      router.push({
+        params: { id: String(album.id) },
+        pathname: "/album-equalizer/[id]",
       }),
     go: goToArtists(artists, place),
     pin: pinAction({ id: album.id, kind: "album" }, album.pinnedAt),

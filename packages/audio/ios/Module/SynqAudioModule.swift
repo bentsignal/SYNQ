@@ -11,6 +11,17 @@ struct TrackRecord: Record {
   @Field var album: String?
   @Field var artworkUrl: String?
   @Field var durationMs: Double?
+  @Field var equalizer: EqualizerRecord?
+}
+
+struct EqualizerRecord: Record {
+  @Field var preampDb: Double = 0
+  @Field var gainsDb: [Double] = []
+}
+
+struct EqualizerUpdateRecord: Record {
+  @Field var id: String = ""
+  @Field var equalizer: EqualizerRecord?
 }
 
 struct SetQueueOptions: Record {
@@ -63,6 +74,15 @@ public final class SynqAudioModule: Module {
 
     AsyncFunction("move") { (from: Int, to: Int) in
       self.onMain { $0.move(from: from, to: to) }
+    }.runOnQueue(.main)
+
+    AsyncFunction("setEqualizers") { (updates: [EqualizerUpdateRecord]) in
+      var equalizers: [String: Equalizer?] = [:]
+      for update in updates {
+        // `updateValue`, since assigning nil through the subscript would drop the key.
+        equalizers.updateValue(update.equalizer.map(Self.equalizer(from:)), forKey: update.id)
+      }
+      self.onMain { $0.setEqualizers(equalizers) }
     }.runOnQueue(.main)
 
     AsyncFunction("play") {
@@ -166,8 +186,13 @@ public final class SynqAudioModule: Module {
       artist: record.artist,
       album: record.album,
       artworkURL: record.artworkUrl.flatMap(fileURL),
-      durationMs: record.durationMs
+      durationMs: record.durationMs,
+      equalizer: record.equalizer.map(equalizer(from:))
     )
+  }
+
+  private static func equalizer(from record: EqualizerRecord) -> Equalizer {
+    Equalizer(preampDb: record.preampDb, gainsDb: record.gainsDb)
   }
 
   /// Accepts `file://` URLs and absolute paths.
@@ -184,6 +209,7 @@ public final class SynqAudioModule: Module {
       "album": track.album,
       "artworkUrl": track.artworkURL?.absoluteString,
       "durationMs": track.durationMs,
+      "equalizer": track.equalizer.map { ["preampDb": $0.preampDb, "gainsDb": $0.gainsDb] },
     ]
   }
 

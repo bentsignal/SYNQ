@@ -5,6 +5,7 @@ import { NativeModule, requireNativeModule } from "expo";
 import type {
   AudioEventName,
   AudioEvents,
+  EqualizerUpdate,
   PlaybackState,
   Progress,
   RepeatMode,
@@ -34,9 +35,31 @@ declare class SynqAudioModule extends NativeModule<AudioEvents> {
   setRepeatMode(mode: RepeatMode): Promise<void>;
   getState(): Promise<PlaybackState>;
   getQueue(): Promise<{ tracks: Track[]; index: number | null }>;
+  /** Missing in binaries built before the equalizer. */
+  setEqualizers?(updates: readonly EqualizerUpdate[]): Promise<void>;
 }
 
 const native = requireNativeModule<SynqAudioModule>("SynqAudio");
+
+/** Each equalizer band's center, in hertz. */
+export const EQUALIZER_FREQUENCIES = [
+  32, 64, 125, 250, 500, 1000, 2000, 4000, 8000, 16000,
+] as const;
+
+/** What a band or the preamp can be set to, in decibels. */
+export const EQUALIZER_RANGE_DB = 12;
+
+/** Whether this binary's native side can equalize (built with it). */
+export const supportsEqualizer = typeof native.setEqualizers === "function";
+
+/**
+ * Changes the equalizer of queued tracks by id, without a gap: the playing
+ * and preloaded tracks change at once. Does nothing where unsupported.
+ */
+export function setEqualizers(updates: readonly EqualizerUpdate[]) {
+  if (updates.length === 0) return Promise.resolve();
+  return native.setEqualizers?.(updates) ?? Promise.resolve();
+}
 
 /**
  * Replaces the queue. If the track at `startIndex` is the one playing (same

@@ -182,6 +182,35 @@ function insertJoins(db: LibraryDb, plan: MergePlan) {
   );
 }
 
+function insertEqualizers(db: LibraryDb, plan: MergePlan) {
+  insertRows(
+    db,
+    {
+      columns: ["song_id", "mode", "curve"],
+      table: "song_equalizers",
+      where: [isIn(0, "songs")],
+    },
+    plan.songEqualizers.map((r) => [
+      r.songId,
+      r.mode,
+      r.curve === null ? null : JSON.stringify(r.curve),
+    ]),
+  );
+  insertRows(
+    db,
+    {
+      columns: ["album_id", "mode", "curve"],
+      table: "album_equalizers",
+      where: [isIn(0, "albums")],
+    },
+    plan.albumEqualizers.map((r) => [
+      r.albumId,
+      r.mode,
+      r.curve === null ? null : JSON.stringify(r.curve),
+    ]),
+  );
+}
+
 /** Appends after each playlist's last song, keeping the order given. */
 function appendToPlaylists(db: LibraryDb, plan: MergePlan, now: number) {
   for (const { playlistId, songIds } of plan.playlistAppends) {
@@ -290,6 +319,7 @@ export function commitMerge(
     insertAlbumsAndArtists(tx, plan);
     insertSongsAndPlaylists(tx, plan);
     insertJoins(tx, plan);
+    insertEqualizers(tx, plan);
     appendToPlaylists(tx, plan, now);
     fillBlanks(tx, plan, now);
     // Tells a later launch this merge committed (see `MergeJournal`). Part of

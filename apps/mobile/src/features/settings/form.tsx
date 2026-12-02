@@ -1,6 +1,6 @@
 import type { SymbolViewProps } from "expo-symbols";
 import type { ComponentProps, ReactNode } from "react";
-import { FieldGroup, Host, ListItem, Text } from "@expo/ui";
+import { FieldGroup, Host, ListItem, Switch, Text } from "@expo/ui";
 import { scrollContentBackground } from "@expo/ui/swift-ui/modifiers";
 import { useCSSVariable } from "uniwind";
 
@@ -96,6 +96,30 @@ export function Row({
       }
       supportingText={detail}
       onPress={onPress}
+    >
+      <Text>{label}</Text>
+    </ListItem>
+  );
+}
+
+/** A form row with an accent symbol and a switch, like `Row`. */
+export function SwitchRow({
+  icon,
+  label,
+  value,
+  onValueChange,
+}: {
+  icon: SymbolViewProps["name"];
+  label: string;
+  value: boolean;
+  onValueChange: (value: boolean) => void;
+}) {
+  return (
+    <ListItem
+      leading={
+        <SymbolIcon name={icon} size={19} tintColorClassName="accent-accent" />
+      }
+      trailing={<Switch value={value} onValueChange={onValueChange} />}
     >
       <Text>{label}</Text>
     </ListItem>

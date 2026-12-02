@@ -93,6 +93,9 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
     },
   },
   plugins: [
+    // iOS 26 and later: the app is built for Liquid Glass only. Same iPhones
+    // as iOS 26 itself (iPhone 11 and later, SE 2nd generation and later).
+    ["expo-build-properties", { ios: { deploymentTarget: "26.0" } }],
     // Adopts the UIScene life cycle the iOS 27 SDK requires; remove with SDK 58.
     "./plugins/with-ios-scene-lifecycle.cjs",
     ["./plugins/with-alternate-icons.cjs", { icons: ALTERNATE_ICONS }],

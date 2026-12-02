@@ -5,12 +5,14 @@ import type { LibrarySnapshot } from "./types.ts";
 import { libraryMigrations } from "../migrations.ts";
 import {
   albumArtists,
+  albumEqualizers,
   albums,
   albumSongs,
   artists,
   playlists,
   playlistSongs,
   songArtists,
+  songEqualizers,
   songs,
 } from "../schema.ts";
 
@@ -28,6 +30,8 @@ export function readLibrarySnapshot(db: LibraryDb) {
       .from(playlistSongs)
       .orderBy(playlistSongs.playlistId, playlistSongs.position)
       .all(),
+    songEqualizers: db.select().from(songEqualizers).all(),
+    albumEqualizers: db.select().from(albumEqualizers).all(),
   } satisfies LibrarySnapshot;
 }
 

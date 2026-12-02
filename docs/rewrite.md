@@ -28,6 +28,11 @@ that makes them.
 - **iOS only.** SYNQ has only ever shipped on iOS. Don't write Android code
   or `.android.tsx` files; keep native modules' JS API platform-neutral so
   Android can be added later.
+- **iOS 26 and later** (`expo-build-properties` in `app.config.ts`). The
+  app is designed for Liquid Glass only, so nothing checks for an older
+  iOS. That's every iPhone iOS 26 runs on: iPhone 11 and later, and the
+  iPhone SE (2nd and 3rd generation), the smallest at 375 × 667 pt. People
+  on an iPhone XS or XR keep the last 2.x the App Store offers them.
 - Feature parity with 2.5.2 (see "Feature checklist"), minus Premium and
   the ad (see "Free").
 

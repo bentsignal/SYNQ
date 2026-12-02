@@ -29,6 +29,8 @@ export interface ImportSource {
   /** A file in the app's cache, which the import moves into the library. */
   uri: string;
   mimeType: string | null;
+  /** Called with the song's id once it's in the library. */
+  onImported?: (songId: number) => void;
 }
 
 /** A source read and ready to import. */

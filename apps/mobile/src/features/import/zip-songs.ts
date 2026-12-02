@@ -1,5 +1,6 @@
 import type { FolderEntry } from "./folder-songs.ts";
 import { backupKind } from "../backup/manifest.ts";
+import { manifestFolder } from "../export/export-manifest.ts";
 import { fileExtension } from "./clean-tags.ts";
 import { findFolderSongs } from "./folder-songs.ts";
 
@@ -95,7 +96,8 @@ export function planZipImport(
   entries: readonly ZipContentsEntry[],
   imports: (name: string) => boolean,
 ) {
-  if (backupKind(entries.map((entry) => entry.path)) !== null) {
+  const paths = entries.map((entry) => entry.path);
+  if (backupKind(paths) !== null) {
     return { kind: "backup" as const };
   }
   const { songs } = findFolderSongs(
@@ -108,6 +110,8 @@ export function planZipImport(
   }
   return {
     kind: "songs" as const,
+    /** Where SYNQ's export manifest is, if the zip has one. */
+    manifestFolder: manifestFolder(paths),
     songs: songs.map(
       ({ file, name }): ZipSong => ({
         name,

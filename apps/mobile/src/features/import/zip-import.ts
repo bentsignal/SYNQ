@@ -7,9 +7,16 @@ import { fileIn } from "@synq/db/expo";
 import type { ImportSource } from "./pipeline";
 import type { ZipSong } from "./zip-songs";
 import { pathOf } from "~/features/backup/backup";
+import {
+  EXPORT_FOLDER,
+  EXPORT_MANIFEST,
+  exportManifestFrom,
+  inManifestOrder,
+} from "~/features/export/export-manifest";
 import { videoImportAvailable } from "~/features/media/native";
 import { audioExtension, fileExtension, isVideo } from "./clean-tags";
 import { addImportSources, setIncoming } from "./session";
+import { playlistFromZip } from "./zip-playlist";
 import { isZip, planZipImport } from "./zip-songs";
 
 /**
@@ -87,7 +94,14 @@ async function zipSongs(zip: ImportSource) {
         : "SYNQ imports MP3, M4A, AAC, FLAC, and WAV files.",
     );
   }
-  return plan.songs;
+  return plan;
+}
+
+/** What a listed zip holds to import. */
+interface ZipContents {
+  songs: readonly ZipSong[];
+  /** Where its export manifest is, if it has one (`manifestFolder`). */
+  manifestFolder: string | null;
 }
 
 /** Moves an unzipped song out, named by its key, ready for the queue. */
@@ -104,9 +118,70 @@ async function stageSong(extracted: Directory, song: ZipSong, key: string) {
   return { key, mimeType: null, name: song.name, uri: staged.uri };
 }
 
+/** The export manifest in an unzipped zip, or null if it has none it can read. */
+function readManifest(extracted: Directory, folder: string | null) {
+  if (folder === null) return null;
+  try {
+    const prefix = folder === "" ? "" : `${folder}/`;
+    const file = fileIn(
+      extracted,
+      `${prefix}${EXPORT_FOLDER}/${EXPORT_MANIFEST}`,
+    );
+    return exportManifestFrom(JSON.parse(file.textSync()));
+  } catch {
+    return null;
+  }
+}
+
+/** Moves a playlist's cover out of the unzipped folder; null if it can't. */
+async function stageCover(cover: File, zip: ImportSource) {
+  const staged = new File(STAGING, `${zip.key}-cover.jpg`);
+  return Promise.resolve()
+    .then(() => cover.move(staged))
+    .then(
+      () => staged,
+      () => null,
+    );
+}
+
+/**
+ * A playlist export's songs in its order, each but the unlisted ones
+ * joining the playlist as it imports (`playlistFromZip`). Its cover is
+ * moved out of the unzipped folder first. Any other zip's songs as they are.
+ */
+async function withPlaylist(
+  zip: ImportSource,
+  extracted: Directory,
+  contents: ZipContents,
+) {
+  const manifest = readManifest(extracted, contents.manifestFolder);
+  if (manifest?.kind !== "playlist" || contents.manifestFolder === null) {
+    return { listed: 0, onImported: undefined, songs: contents.songs };
+  }
+  const prefix =
+    contents.manifestFolder === "" ? "" : `${contents.manifestFolder}/`;
+  const cover =
+    manifest.cover === null
+      ? null
+      : await stageCover(
+          fileIn(extracted, `${prefix}${EXPORT_FOLDER}/${manifest.cover}`),
+          zip,
+        );
+  const ordered = inManifestOrder(
+    contents.songs,
+    manifest,
+    contents.manifestFolder,
+  );
+  return {
+    listed: ordered.listed,
+    onImported: playlistFromZip(manifest.name, cover),
+    songs: ordered.songs,
+  };
+}
+
 /** Unzips a zip and moves its songs out, ready for the queue. */
-async function unzipSongs(zip: ImportSource, songs: readonly ZipSong[]) {
-  const bytes = songs.reduce((total, song) => total + song.size, 0);
+async function unzipSongs(zip: ImportSource, contents: ZipContents) {
+  const bytes = contents.songs.reduce((total, song) => total + song.size, 0);
   if (Paths.availableDiskSpace < bytes) {
     throw new ZipImportError(
       `Couldn't Import “${zip.name}”`,
@@ -122,11 +197,22 @@ async function unzipSongs(zip: ImportSource, songs: readonly ZipSong[]) {
       "The zip may be damaged.",
     );
   });
+  // The playlist is extra: anything wrong with it, and the songs import alone.
+  const { listed, onImported, songs } = await withPlaylist(
+    zip,
+    extracted,
+    contents,
+  ).catch(() => ({ listed: 0, onImported: undefined, songs: contents.songs }));
   // Renames within the cache, so they can all go at once.
   const staged = await Promise.all(
-    songs.map((song, index) =>
-      stageSong(extracted, song, `${zip.key}-${String(index)}`),
-    ),
+    songs.map(async (song, index) => {
+      const source = await stageSong(
+        extracted,
+        song,
+        `${zip.key}-${String(index)}`,
+      );
+      return index < listed ? { ...source, onImported } : source;
+    }),
   );
   // What's left is what the zip held besides songs.
   deleteQuietly(extracted);
@@ -134,11 +220,11 @@ async function unzipSongs(zip: ImportSource, songs: readonly ZipSong[]) {
 }
 
 /** A zip's table of contents read, or why it can't import. */
-type Listing = { songs: readonly ZipSong[] } | { error: unknown };
+type Listing = { contents: ZipContents } | { error: unknown };
 
 function listZip(zip: ImportSource) {
   return zipSongs(zip).then(
-    (songs): Listing => ({ songs }),
+    (contents): Listing => ({ contents }),
     (error: unknown): Listing => ({ error }),
   );
 }
@@ -146,7 +232,7 @@ function listZip(zip: ImportSource) {
 /** Unzips a listed zip, failing with why it couldn't be listed. */
 async function unzipListed(zip: ImportSource, listing: Listing) {
   if ("error" in listing) throw listing.error;
-  return unzipSongs(zip, listing.songs);
+  return unzipSongs(zip, listing.contents);
 }
 
 function reportFailure(zip: ImportSource, error: unknown) {
@@ -159,7 +245,7 @@ function reportFailure(zip: ImportSource, error: unknown) {
 
 /** Imports one picked zip's songs; says why when it can't. Never rejects. */
 async function importZip(zip: ImportSource, listing: Listing) {
-  const count = "songs" in listing ? listing.songs.length : 0;
+  const count = "contents" in listing ? listing.contents.songs.length : 0;
   await unzipListed(zip, listing).then(addImportSources, (error: unknown) => {
     reportFailure(zip, error);
   });
@@ -196,7 +282,7 @@ export function importPicked(sources: readonly ImportSource[]) {
       changeIncoming(
         listed.reduce(
           (total, listing) =>
-            total + ("songs" in listing ? listing.songs.length : 0),
+            total + ("contents" in listing ? listing.contents.songs.length : 0),
           0,
         ),
       );

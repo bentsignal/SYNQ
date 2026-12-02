@@ -43,6 +43,7 @@ void describe("planZipImport", () => {
     const plan = planZipImport([file("Album/01 Song.mp3")], isAudio);
     assert.deepEqual(plan, {
       kind: "songs",
+      manifestFolder: null,
       songs: [{ name: "01 Song.mp3", path: "Album/01 Song.mp3", size: 17 }],
     });
   });
@@ -86,6 +87,16 @@ void describe("planZipImport", () => {
     assert.deepEqual(songPaths([file("/./Album/01 Song.mp3")]), [
       "Album/01 Song.mp3",
     ]);
+  });
+
+  void test("finds an export's manifest, which isn't a song", () => {
+    const plan = planZipImport(
+      [file("01 Song.mp3"), file(".synq/export.json"), file(".synq/cover.jpg")],
+      isAudio,
+    );
+    assert.equal(plan.kind, "songs");
+    assert.equal(plan.manifestFolder, "");
+    assert.equal(plan.songs.length, 1);
   });
 
   void test("a zip with nothing to import has no songs", () => {

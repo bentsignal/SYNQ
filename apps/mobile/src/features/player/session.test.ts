@@ -11,12 +11,14 @@ import {
   unshuffleQueue,
 } from "./queue-model.ts";
 import {
+  decodeExternalPlay,
   decodeSession,
   EMPTY_SESSION,
   encodeSession,
   queueFromSession,
   restoredPosition,
   sessionFromLegacy,
+  withEntryKeys,
 } from "./session.ts";
 
 const REST = {
@@ -212,4 +214,50 @@ void test("with no 2.5.2 session, its preferences still apply", () => {
   assert.equal(session.shuffle, true);
   assert.deepEqual(session.songIds, []);
   assert.equal(session.index, -1);
+});
+
+void test("withEntryKeys takes native's keys for the same songs", () => {
+  const queue = buildQueue([7, 8, 9], { shuffle: true, startIndex: 1 });
+  const keys = queue.entries.map((entry) => `${entry.songId}.S${entry.songId}`);
+  const rekeyed = withEntryKeys(queue, keys);
+  assert.deepEqual(
+    rekeyed.entries.map((entry) => entry.key),
+    keys,
+  );
+  assert.equal(rekeyed.currentKey, "8.S8");
+  assert.deepEqual(rekeyed.original, ["7.S7", "8.S8", "9.S9"]);
+});
+
+void test("withEntryKeys keeps the queue when the keys don't line up", () => {
+  const queue = buildQueue([7, 8], { shuffle: false, startIndex: 0 });
+  assert.equal(withEntryKeys(queue, ["7.S1"]), queue);
+  assert.equal(withEntryKeys(queue, ["8.S1", "7.S2"]), queue);
+});
+
+void test("decodeExternalPlay reads native's handoff", () => {
+  const handoff = decodeExternalPlay(
+    JSON.stringify({
+      chosenSongId: 8,
+      keys: ["7.S1", "8.S2"],
+      resumed: false,
+      session: {
+        index: 1,
+        original: null,
+        positionMs: 0,
+        queued: [],
+        repeat: "all",
+        shuffle: false,
+        songIds: [7, 8],
+        source: { kind: "library" },
+      },
+    }),
+  );
+  assert.ok(handoff !== null);
+  assert.deepEqual(handoff.keys, ["7.S1", "8.S2"]);
+  assert.equal(handoff.chosenSongId, 8);
+  assert.equal(handoff.resumed, false);
+  assert.equal(handoff.session.repeat, "all");
+  assert.deepEqual(handoff.session.source, { kind: "library" });
+  assert.equal(decodeExternalPlay("not json"), null);
+  assert.equal(decodeExternalPlay(JSON.stringify({ keys: [] })), null);
 });

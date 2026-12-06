@@ -98,6 +98,8 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
     ["expo-build-properties", { ios: { deploymentTarget: "26.0" } }],
     // Adopts the UIScene life cycle the iOS 27 SDK requires; remove with SDK 58.
     "./plugins/with-ios-scene-lifecycle.cjs",
+    // Siri plays the library, even with the app closed (modules/synq-siri).
+    "./plugins/with-siri.cjs",
     ["./plugins/with-alternate-icons.cjs", { icons: ALTERNATE_ICONS }],
     // Strips the prebuilt frameworks' symbol tables from Release builds.
     "./plugins/with-stripped-frameworks.cjs",

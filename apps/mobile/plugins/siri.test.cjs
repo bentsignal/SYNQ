@@ -1,0 +1,33 @@
+const assert = require("node:assert/strict");
+const { test } = require("node:test");
+const { addSiriToAppDelegate } = require("./with-siri.cjs");
+
+const TEMPLATE = `internal import Expo
+import React
+
+@main
+class AppDelegate: ExpoAppDelegate {
+  var window: UIWindow?
+
+  // Linking API
+  public override func application() {}
+}
+`;
+
+test("adds the Siri intent methods to the AppDelegate, once", () => {
+  const once = addSiriToAppDelegate(TEMPLATE);
+  assert.match(once, /import Expo\nimport Intents\nimport SynqSiri\n/);
+  assert.match(once, /handlerFor intent: INIntent/);
+  assert.match(once, /handle intent: INIntent/);
+  assert.ok(
+    once.indexOf("SiriIntents.handle(") < once.indexOf("// Linking API"),
+  );
+  assert.equal(addSiriToAppDelegate(once), once);
+});
+
+test("fails loudly when the AppDelegate template changes", () => {
+  assert.throws(
+    () => addSiriToAppDelegate("class AppDelegate {}"),
+    /with-siri/,
+  );
+});

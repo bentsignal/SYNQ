@@ -100,6 +100,8 @@ export type AudioEvents = {
   progress: (progress: Progress) => void;
   queue: (change: QueueChange) => void;
   error: (error: PlaybackError) => void;
+  /** Native code (Siri) played a queue of its own; take it with `takeExternalPlay()`. */
+  external: () => void;
 };
 
 export type AudioEventName = keyof AudioEvents;

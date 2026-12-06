@@ -11,7 +11,7 @@ import type {
 
 import type { Queue, QueueEntry } from "./queue-model";
 import type { PlaybackSource } from "./types";
-import { currentIndex, EMPTY_QUEUE, nextKey } from "./queue-model.ts";
+import { currentIndex, EMPTY_QUEUE, nextKey, songIdOf } from "./queue-model.ts";
 
 export interface StoredSession {
   readonly songIds: readonly number[];
@@ -99,6 +99,59 @@ export function queueFromSession(
 
 function queueOf(queue: Queue) {
   return queue;
+}
+
+/**
+ * The queue with native's entry keys, in order, for a queue native is already
+ * playing (Siri started it), so nothing reloads. Unchanged when they don't
+ * line up (a song deleted in between).
+ */
+export function withEntryKeys(queue: Queue, keys: readonly string[]) {
+  const lineUp =
+    keys.length === queue.entries.length &&
+    queue.entries.every(
+      (entry, index) => songIdOf(keys[index] ?? "") === entry.songId,
+    );
+  if (!lineUp) return queue;
+  const keyFor = new Map(
+    queue.entries.map((entry, index) => [entry.key, keys[index] ?? entry.key]),
+  );
+  function rekey(key: string) {
+    return keyFor.get(key) ?? key;
+  }
+  return queueOf({
+    currentKey: queue.currentKey === null ? null : rekey(queue.currentKey),
+    entries: queue.entries.map((entry) => ({
+      ...entry,
+      key: rekey(entry.key),
+    })),
+    original: queue.original?.map(rekey) ?? null,
+  });
+}
+
+/**
+ * What native code hands over with a queue it played (`takeExternalPlay`):
+ * the session it played, its entry keys, the song asked for, and whether it
+ * only resumed. Null when unreadable.
+ */
+export function decodeExternalPlay(raw: string) {
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(raw);
+  } catch {
+    return null;
+  }
+  if (typeof parsed !== "object" || parsed === null) return null;
+  const session = decodeSession(Reflect.get(parsed, "session"));
+  const keys = asUnknown(Reflect.get(parsed, "keys"));
+  if (session === null || !Array.isArray(keys)) return null;
+  const chosen = asUnknown(Reflect.get(parsed, "chosenSongId"));
+  return {
+    chosenSongId: typeof chosen === "number" ? chosen : undefined,
+    keys: keys.filter((key): key is string => typeof key === "string"),
+    resumed: Reflect.get(parsed, "resumed") === true,
+    session,
+  };
 }
 
 /** Where the restored queue starts: the stored position, if it's the same song. */

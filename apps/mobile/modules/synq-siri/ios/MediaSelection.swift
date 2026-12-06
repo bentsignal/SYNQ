@@ -76,8 +76,11 @@ enum MediaResolver {
   private static let libraryNames: Set<String> = [
     "music", "my music", "library", "my library", "songs", "my songs", "all songs",
     "all my songs", "all music", "all my music", "everything", "anything", "something",
-    "some music", "synq", "sync",
+    "some music",
   ]
+
+  /// The app's own name as the thing to play: "Play SYNQ" means resume.
+  private static let appNames: Set<String> = ["synq", "sync", "synq dev", "sync dev"]
 
   static func resolve(_ search: INMediaSearch?, in library: Library) -> MediaMatch? {
     guard let search else { return MediaMatch(selection: .resume, title: "Music", type: .music) }
@@ -94,6 +97,9 @@ enum MediaResolver {
       return MediaMatch(selection: .resume, title: "Music", type: .music)
     }
     let key = normalized(name)
+    if appNames.contains(key) {
+      return MediaMatch(selection: .resume, title: "Music", type: .music)
+    }
     if libraryNames.contains(key) {
       return MediaMatch(selection: .library(songId: nil), title: "Library", type: .music)
     }

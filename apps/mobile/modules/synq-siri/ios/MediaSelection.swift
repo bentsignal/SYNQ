@@ -178,10 +178,10 @@ enum MediaResolver {
     let folded = text.folding(options: [.caseInsensitive, .diacriticInsensitive, .widthInsensitive], locale: nil)
       .lowercased()
       .replacingOccurrences(of: "&", with: " and ")
-    let words = folded
-      .map { $0.isLetter || $0.isNumber ? $0 : " " }
-      .split(separator: " ")
-      .map(String.init)
+    let spaced = String(folded.map { (character: Character) -> Character in
+      character.isLetter || character.isNumber ? character : " "
+    })
+    let words: [String] = spaced.split(separator: " ").map { String($0) }
     let trimmed = words.first == "the" && words.count > 1 ? Array(words.dropFirst()) : words
     return trimmed.joined(separator: " ")
   }

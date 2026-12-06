@@ -16,7 +16,10 @@ class AppDelegate: ExpoAppDelegate {
 
 test("adds the Siri intent methods to the AppDelegate, once", () => {
   const once = addSiriToAppDelegate(TEMPLATE);
-  assert.match(once, /import Expo\nimport Intents\nimport SynqSiri\n/);
+  assert.match(
+    once,
+    /import Expo\ninternal import Intents\ninternal import SynqSiri\n/,
+  );
   assert.match(once, /handlerFor intent: INIntent/);
   assert.match(once, /handle intent: INIntent/);
   assert.ok(

@@ -1,4 +1,4 @@
-import ExpoSQLite
+import SQLite3
 import Foundation
 
 /// A read-only SQLite connection, for reading the library and the preferences

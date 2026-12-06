@@ -10,7 +10,7 @@ const {
  * it. Expo's AppDelegate subscribers don't forward these two.
  */
 
-const IMPORTS = "import Intents\nimport SynqSiri\n";
+const IMPORTS = "internal import Intents\ninternal import SynqSiri\n";
 
 const METHODS = `
   // Siri (modules/synq-siri, added by plugins/with-siri.cjs)

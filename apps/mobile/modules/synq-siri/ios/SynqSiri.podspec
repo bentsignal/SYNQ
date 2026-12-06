@@ -12,8 +12,8 @@ Pod::Spec.new do |s|
   s.dependency 'ExpoModulesCore'
   # The playback engine, shared with JavaScript.
   s.dependency 'SynqAudio'
-  # expo-sqlite's copy of SQLite: one SQLite in the process, so its file
-  # locks agree with the library connection JavaScript holds.
+  # SQLite3's header only: the symbols resolve to expo-sqlite's copy, already
+  # linked into the app, so one SQLite in the process takes the file locks.
   s.dependency 'ExpoSQLite'
 
   s.source_files = '**/*.swift'

@@ -43,11 +43,11 @@ takes it over instead of loading the session paused.
 
 ## The entitlement
 
-`com.apple.developer.carplay-audio` is granted per App ID on request. Until
-it's on both App IDs (SYNQ and SYNQ Dev), `CARPLAY_ENTITLEMENT` in
-`app.config.ts` stays `false`: only simulator builds carry it (an
-entitlements file for the simulator SDK alone), so device and store builds
-still sign. Set it to `true` once Apple has added it.
+`com.apple.developer.carplay-audio` is granted per App ID on request. Apple
+has granted it, and it's on both App IDs (SYNQ and SYNQ Dev, under
+Additional Capabilities), so `CARPLAY_ENTITLEMENT` in `app.config.ts` is
+`true` and every build carries it. Setting it to `false` would put it only in
+simulator builds (an entitlements file for the simulator SDK alone).
 
 ## Trying it
 

@@ -46,12 +46,11 @@ const ALTERNATE_ICONS = [
 ].map((name) => `./assets/icons/${name}.icon`);
 
 /**
- * Whether every build carries the CarPlay audio entitlement. Apple grants it
- * per App ID on request; until it's on both App IDs (SYNQ and SYNQ Dev), a
- * device build signed with it fails, so only simulator builds carry it. Set to
- * `true` once Apple has added it (plugins/with-carplay.cjs).
+ * Whether every build carries the CarPlay audio entitlement. Apple has
+ * granted it, and it's on both App IDs (SYNQ and SYNQ Dev). `false` would put
+ * it only in simulator builds (plugins/with-carplay.cjs).
  */
-const CARPLAY_ENTITLEMENT = false;
+const CARPLAY_ENTITLEMENT = true;
 
 /** The app's background, behind the splash and every screen. */
 const BACKGROUND = "#141414";

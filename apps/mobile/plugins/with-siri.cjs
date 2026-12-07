@@ -6,8 +6,8 @@ const {
 
 /**
  * Siri plays the library (modules/synq-siri): the Siri entitlement, SiriKit's
- * media intent handled in the app, and the AppDelegate methods iOS calls with
- * it. Expo's AppDelegate subscribers don't forward these two.
+ * media intent handled in the app, and the AppDelegate method iOS asks for its
+ * handler. Expo's AppDelegate subscribers don't forward it.
  */
 
 const IMPORTS = "internal import Intents\ninternal import SynqSiri\n";
@@ -17,15 +17,6 @@ const METHODS = `
   @objc(application:handlerForIntent:)
   func application(_ application: UIApplication, handlerFor intent: INIntent) -> Any? {
     SiriIntents.handler(for: intent)
-  }
-
-  @objc(application:handleIntent:completionHandler:)
-  func application(
-    _ application: UIApplication,
-    handle intent: INIntent,
-    completionHandler: @escaping (INIntentResponse) -> Void
-  ) {
-    SiriIntents.handle(intent, completion: completionHandler)
   }
 
 `;

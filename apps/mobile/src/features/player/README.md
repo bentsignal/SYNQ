@@ -74,7 +74,9 @@ screen and with the app closed. iOS can launch the app in the background for
 it, where React Native doesn't start (it starts with the phone's window scene),
 so Siri plays natively: it reads `library.db` and the stored session straight
 from SQLite, matches the request loosely (case, accents, punctuation, a leading
-"the"; a kind that finds nothing tries the others), builds the queue as
+"the"; a kind that finds nothing tries the others), plays in the intent
+handler itself (answering `.success`; `.handleInApp` fails on iOS 27, whose
+AppDelegate no longer receives the intent), builds the queue as
 `buildQueue` would, and hands it to the shared engine with keys of its own
 (`<song>.S<n>`, never a JavaScript key). "Play SYNQ" resumes what's queued, or
 the stored session on a cold launch, or shuffles the library.

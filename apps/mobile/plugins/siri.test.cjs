@@ -14,16 +14,16 @@ class AppDelegate: ExpoAppDelegate {
 }
 `;
 
-test("adds the Siri intent methods to the AppDelegate, once", () => {
+test("adds the Siri intent handler to the AppDelegate, once", () => {
   const once = addSiriToAppDelegate(TEMPLATE);
   assert.match(
     once,
     /import Expo\ninternal import Intents\ninternal import SynqSiri\n/,
   );
   assert.match(once, /handlerFor intent: INIntent/);
-  assert.match(once, /handle intent: INIntent/);
+  assert.doesNotMatch(once, /handleIntent:completionHandler/);
   assert.ok(
-    once.indexOf("SiriIntents.handle(") < once.indexOf("// Linking API"),
+    once.indexOf("SiriIntents.handler(") < once.indexOf("// Linking API"),
   );
   assert.equal(addSiriToAppDelegate(once), once);
 });

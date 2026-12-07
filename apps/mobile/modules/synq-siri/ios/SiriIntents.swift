@@ -1,26 +1,20 @@
 import Foundation
 import Intents
+import OSLog
 import SynqAudio
+
+/// Siri requests and their outcome, in the phone's log (Console.app).
+let siriLog = Logger(subsystem: "com.directedbyshawn.synq", category: "siri")
 
 /// SiriKit's media intents, handled in the app (`AppDelegate`, through the
 /// `with-siri` config plugin): "Play <playlist / album / artist / song> in
 /// SYNQ", "Shuffle my liked songs in SYNQ", and a plain "Play SYNQ" to resume,
 /// on the lock screen or with the app closed.
 public enum SiriIntents {
-  /// `application(_:handlerFor:)`.
+  /// `application(_:handlerFor:)`. iOS launches the app in the background to
+  /// ask it, so the handler already runs in the app and plays itself.
   public static func handler(for intent: INIntent) -> Any? {
     intent is INPlayMediaIntent ? PlayMediaHandler() : nil
-  }
-
-  /// `application(_:handle:completionHandler:)`: the intent was answered
-  /// `.handleInApp`, so iOS has launched or woken the app to start playing.
-  public static func handle(_ intent: INIntent, completion: @escaping (INIntentResponse) -> Void) {
-    guard let intent = intent as? INPlayMediaIntent else {
-      completion(INPlayMediaIntentResponse(code: .failure, userActivity: nil))
-      return
-    }
-    let playing = runOnMain { PlayMediaHandler.play(intent) }
-    completion(INPlayMediaIntentResponse(code: playing ? .success : .failureNoUnplayedContent, userActivity: nil))
   }
 }
 
@@ -30,15 +24,21 @@ final class PlayMediaHandler: NSObject, INPlayMediaIntentHandling {
     with completion: @escaping ([INPlayMediaMediaItemResolutionResult]) -> Void
   ) {
     guard let library = Library(), let match = MediaResolver.resolve(intent.mediaSearch, in: library) else {
+      siriLog.notice("resolve: nothing matched")
       completion([.unsupported()])
       return
     }
+    siriLog.notice("resolve: \(match.selection.identifier, privacy: .public)")
     completion(INPlayMediaMediaItemResolutionResult.successes(with: [match.mediaItem]))
   }
 
+  /// Plays here and answers `.success`. Not `.handleInApp`: that sends the
+  /// intent on to `application(_:handle:completionHandler:)`, which iOS 27
+  /// no longer calls, and Siri says something went wrong.
   func handle(intent: INPlayMediaIntent, completion: @escaping (INPlayMediaIntentResponse) -> Void) {
-    // Playback starts in the app, which iOS may launch in the background.
-    completion(INPlayMediaIntentResponse(code: .handleInApp, userActivity: nil))
+    let playing = runOnMain { PlayMediaHandler.play(intent) }
+    siriLog.notice("handle: \(playing ? "playing" : "nothing to play", privacy: .public)")
+    completion(INPlayMediaIntentResponse(code: playing ? .success : .failureNoUnplayedContent, userActivity: nil))
   }
 
   @MainActor

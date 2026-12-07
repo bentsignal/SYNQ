@@ -187,6 +187,7 @@ ios/
     AudioSession.swift    AVAudioSession (iOS only)
     MainThread.swift
   Module/SynqAudioModule.swift   Expo glue: argument conversion, events
+  Module/PlaybackHub.swift       the app's one engine, shared with native callers
   Module/RoutePickerView.swift   the AirPlay button (an Expo view)
   Tests/SynqAudioEngineTests/    XCTest, real audio through AVQueuePlayer on macOS
   SynqAudio.podspec
@@ -195,6 +196,11 @@ src/                      TypeScript API, hooks, snapshot store (+ node tests)
 app.plugin.js             UIBackgroundModes: audio
 ```
 
+- **One engine per process.** `PlaybackHub.shared.engine` is the engine the
+  Expo module uses and native callers (CarPlay, `apps/mobile/modules/synq-carplay`)
+  play through without JavaScript; `observe` gives each its events. It outlives
+  React Native, so a JavaScript reload no longer stops playback, and the app
+  takes over a queue native started (`restoreSession` in the player).
 - **Entries, not tracks.** The queue is a list of entries with stable keys,
   so the same song can appear twice and edits never confuse "which item is
   playing". The engine keeps `currentKey` (the entry playback is on) and at

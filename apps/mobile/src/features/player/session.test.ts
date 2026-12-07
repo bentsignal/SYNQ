@@ -213,3 +213,27 @@ void test("with no 2.5.2 session, its preferences still apply", () => {
   assert.deepEqual(session.songIds, []);
   assert.equal(session.index, -1);
 });
+
+void test("a session native already plays keeps native's keys, so it carries on", () => {
+  const stored = {
+    ...EMPTY_SESSION,
+    index: 1,
+    original: [2, 0, 1],
+    queued: [2],
+    shuffle: true,
+    songIds: [7, 8, 9],
+    source: { kind: "liked" },
+  } as const;
+  const keys = ["7:c1", "8:c2", "9:c3"];
+  const queue = queueFromSession(
+    stored,
+    (songId) => songId !== 9,
+    (index) => keys[index],
+  );
+  assert.deepEqual(
+    queue.entries.map((entry) => entry.key),
+    ["7:c1", "8:c2"],
+  );
+  assert.equal(queue.currentKey, "8:c2");
+  assert.deepEqual(queue.original, ["7:c1", "8:c2"]);
+});

@@ -16,6 +16,7 @@ import {
   prefetchAroundCurrent,
   releasePrefetchedArtwork,
 } from "./artwork-prefetch";
+import { watchCarPlay } from "./car-play";
 import { clearQueue, forgetSongs } from "./commands";
 import { reportPlaybackError } from "./errors";
 import { pushedTrack, pushEqualizers, resyncNative } from "./native-queue";
@@ -52,6 +53,8 @@ function onNativeState(native: PlaybackState) {
       known && key !== null && key !== queue.currentKey
         ? { ...queue, currentKey: key }
         : queue,
+    // Native's, which CarPlay can change too.
+    repeat: native.repeatMode,
     status: native.status,
   });
   persist();
@@ -103,6 +106,7 @@ function startPlayer() {
   Audio.addListener("error", reportPlaybackError);
   restoreSession();
   watchLibrary();
+  watchCarPlay();
   // Restoring only adds to the library, so the queue plays on through it.
   onLibraryErased(clearQueue);
   subscribePlayer(prefetchAroundCurrent);

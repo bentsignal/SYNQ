@@ -18,6 +18,7 @@ let documentsURL = FileManager.default.urls(for: .documentDirectory, in: .userDo
 /// `PlaybackSource`, so the session and Recents read the same.
 struct SongSource: Equatable {
   enum Kind: String {
+    case library
     case liked
     case playlist
     case album
@@ -27,10 +28,13 @@ struct SongSource: Equatable {
   var kind: Kind
   var id: Int?
 
+  /// All songs and Liked Songs are one of a kind, so they carry no id.
+  var isWhole: Bool { kind == .library || kind == .liked }
+
   /// As stored in the session (`{ kind, id }`).
   var json: [String: Any] {
     var value: [String: Any] = ["kind": kind.rawValue]
-    if let id, kind != .liked { value["id"] = id }
+    if let id, !isWhole { value["id"] = id }
     return value
   }
 
@@ -43,9 +47,8 @@ struct SongSource: Equatable {
     guard let json = json as? [String: Any],
       let kind = (json["kind"] as? String).flatMap(Kind.init(rawValue:))
     else { return nil }
-    let id = json["id"] as? Int
-    if kind != .liked && id == nil { return nil }
-    self.init(kind: kind, id: id)
+    self.init(kind: kind, id: json["id"] as? Int)
+    if !isWhole && id == nil { return nil }
   }
 }
 
@@ -89,23 +92,24 @@ enum LibraryReader {
 
   // MARK: - Browsing
 
-  /// User playlists, newest first (the Playlists screen's default). Liked
-  /// Songs has its own tab.
+  /// Liked Songs, then the user's playlists newest first, as the Playlists
+  /// screen shows them by default.
   static func playlists() -> [LibraryCollection] {
     read { db in
       try db.rows(
         """
         SELECT p.id, p.name, p.artwork_version,
-          (SELECT COUNT(*) FROM playlist_songs ps WHERE ps.playlist_id = p.id)
+          (SELECT COUNT(*) FROM playlist_songs ps WHERE ps.playlist_id = p.id),
+          p.kind = 'liked'
         FROM playlists p
-        WHERE p.kind = 'user'
-        ORDER BY p.created_at DESC, p.id DESC
+        WHERE p.kind IN ('liked', 'user')
+        ORDER BY p.kind = 'liked' DESC, p.created_at DESC, p.id DESC
         """
       ) { row in
         let id = row.int(0)
         let count = row.int(3)
         return LibraryCollection(
-          source: SongSource(kind: .playlist, id: id),
+          source: row.int(4) != 0 ? SongSource(kind: .liked, id: nil) : SongSource(kind: .playlist, id: id),
           name: row.text(1) ?? "",
           detail: songCount(count),
           artworkFolder: row.isNull(2) ? nil : "playlists/\(id)",
@@ -170,6 +174,9 @@ enum LibraryReader {
   static func songs(in source: SongSource) -> [LibrarySong] {
     read { db in
       switch source.kind {
+      case .library:
+        // The Songs screen's default sort, Date Added.
+        return try db.rows(songQuery(join: "", order: "s.added_at DESC, s.id DESC"), map: song)
       case .liked:
         return try db.rows(
           songQuery(
@@ -267,11 +274,16 @@ enum LibraryReader {
     }
   }
 
-  /// When a list was last played from, for Home's Recents (`recordPlayed`).
-  static func recordPlayed(_ source: SongSource) {
+  /// When a list was last played from, for Home's Recents (`playedItem`,
+  /// `recordPlayed`). From all songs it's the song chosen, and Shuffle
+  /// chooses none.
+  static func recordPlayed(_ source: SongSource, songId: Int?) {
+    if source.kind == .library && songId == nil { return }
     let now = Int(Date().timeIntervalSince1970 * 1000)
     write { db in
       switch source.kind {
+      case .library:
+        try db.run("UPDATE songs SET last_played_at = ?1 WHERE id = ?2", [now, songId ?? 0])
       case .liked:
         try db.run("UPDATE playlists SET last_played_at = ?1 WHERE kind = 'liked'", [now])
       case .playlist:

@@ -46,7 +46,7 @@ public final class CarPlaySceneDelegate: UIResponder, CPTemplateApplicationScene
 @MainActor
 final class CarPlayBrowser: NSObject, CPInterfaceControllerDelegate, @preconcurrency CPNowPlayingTemplateObserver {
   private weak var interfaceController: CPInterfaceController?
-  private let liked = CPListTemplate(title: "Liked Songs", sections: [])
+  private let songs = CPListTemplate(title: "Songs", sections: [])
   private let playlists = CPListTemplate(title: "Playlists", sections: [])
   private let artists = CPListTemplate(title: "Artists", sections: [])
   private let albums = CPListTemplate(title: "Albums", sections: [])
@@ -56,25 +56,31 @@ final class CarPlayBrowser: NSObject, CPInterfaceControllerDelegate, @preconcurr
   private var upNext: CPListTemplate?
   private var likedNow: Bool?
   private var likedSongId: Int?
+  /// What Now Playing's buttons last showed. Replacing them redraws them, so
+  /// they're replaced only when this changes.
+  private var shownButtons: ButtonState?
 
   private let images = ArtworkCache()
 
   init(interfaceController: CPInterfaceController) {
     self.interfaceController = interfaceController
     super.init()
-    liked.tabTitle = "Liked Songs"
-    liked.tabImage = UIImage(systemName: "heart.fill")
+    songs.tabTitle = "Songs"
+    songs.tabImage = UIImage(systemName: "music.note")
     playlists.tabTitle = "Playlists"
     playlists.tabImage = UIImage(systemName: "music.note.list")
     artists.tabTitle = "Artists"
     artists.tabImage = UIImage(systemName: "music.microphone")
     albums.tabTitle = "Albums"
     albums.tabImage = UIImage(systemName: "square.stack")
-    for template in [liked, playlists, artists, albums] {
+    // Four tabs, the most an audio app may count on, so Liked Songs leads
+    // Playlists, as on the phone.
+    let tabs = [songs, playlists, artists, albums]
+    for template in tabs {
       template.emptyViewTitleVariants = ["Nothing here yet"]
     }
-    tabBar = CPTabBarTemplate(templates: [liked, playlists, artists, albums])
-    songLists[ObjectIdentifier(liked)] = SongSource(kind: .liked, id: nil)
+    tabBar = CPTabBarTemplate(templates: tabs)
+    songLists[ObjectIdentifier(songs)] = SongSource(kind: .library, id: nil)
     reloadAll()
 
     let nowPlaying = CPNowPlayingTemplate.shared
@@ -90,7 +96,7 @@ final class CarPlayBrowser: NSObject, CPInterfaceControllerDelegate, @preconcurr
   // MARK: - Lists
 
   private func reloadAll() {
-    reloadSongs(liked, source: SongSource(kind: .liked, id: nil))
+    reloadSongs(songs, source: SongSource(kind: .library, id: nil))
     reloadCollections(playlists, LibraryReader.playlists())
     reloadCollections(artists, LibraryReader.artists())
     reloadCollections(albums, LibraryReader.albums())
@@ -100,6 +106,9 @@ final class CarPlayBrowser: NSObject, CPInterfaceControllerDelegate, @preconcurr
     let items = collections.prefix(CPListTemplate.maximumItemCount).map { collection in
       let item = CPListItem(text: collection.name, detailText: collection.detail)
       item.accessoryType = .disclosureIndicator
+      if collection.source.kind == .liked && collection.artworkURL == nil {
+        item.setImage(UIImage(systemName: "heart.fill"))
+      }
       images.load(collection.artworkURL, into: item)
       item.handler = { [weak self] _, completion in
         self?.open(collection)
@@ -176,7 +185,7 @@ final class CarPlayBrowser: NSObject, CPInterfaceControllerDelegate, @preconcurr
 
   func templateDidDisappear(_ aTemplate: CPTemplate, animated: Bool) {
     // Pushed song lists leave for good when popped.
-    if let list = aTemplate as? CPListTemplate, list !== liked,
+    if let list = aTemplate as? CPListTemplate, list !== songs,
       interfaceController?.templates.contains(where: { $0 === list }) != true
     {
       songLists.removeValue(forKey: ObjectIdentifier(list))
@@ -198,10 +207,23 @@ final class CarPlayBrowser: NSObject, CPInterfaceControllerDelegate, @preconcurr
     if let upNext { reloadUpNext(upNext) }
   }
 
+  private struct ButtonState: Equatable {
+    var liked: Bool?
+    var shuffle: Bool
+    var repeatMode: RepeatMode
+  }
+
   private func updateButtons() {
     let player = CarPlayPlayer.shared
+    let state = ButtonState(
+      liked: LibraryReader.likedPlaylistId() == nil ? nil : likedNow,
+      shuffle: player.shuffle,
+      repeatMode: player.repeatMode
+    )
+    guard state != shownButtons else { return }
+    shownButtons = state
     var buttons: [CPNowPlayingButton] = []
-    if let likedNow, LibraryReader.likedPlaylistId() != nil {
+    if let likedNow = state.liked {
       let like = CPNowPlayingImageButton(image: UIImage(systemName: likedNow ? "heart.fill" : "heart")!) { [weak self] _ in
         guard let self else { return }
         if let liked = CarPlayPlayer.shared.toggleLike() {
@@ -216,9 +238,9 @@ final class CarPlayBrowser: NSObject, CPInterfaceControllerDelegate, @preconcurr
     let shuffle = CPNowPlayingImageButton(image: UIImage(systemName: "shuffle")!) { _ in
       CarPlayPlayer.shared.toggleShuffle()
     }
-    shuffle.isSelected = player.shuffle
+    shuffle.isSelected = state.shuffle
     buttons.append(shuffle)
-    let repeatMode = player.repeatMode
+    let repeatMode = state.repeatMode
     let repeatButton = CPNowPlayingImageButton(
       image: UIImage(systemName: repeatMode == .one ? "repeat.1" : "repeat")!
     ) { _ in CarPlayPlayer.shared.cycleRepeat() }

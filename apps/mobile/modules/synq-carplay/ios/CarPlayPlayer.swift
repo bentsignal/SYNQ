@@ -100,14 +100,15 @@ final class CarPlayPlayer {
       original = entries.map(\.key)
     }
     let index = shuffle ? 0 : start ?? 0
+    // Published first, so the engine's state event already reads the new shuffle setting.
+    publish(QueueState(entries: order, index: index, original: original, source: source.json, shuffle: shuffle))
     engine.setQueue(
       order.compactMap { entry in byKey[entry.key].map { track(for: $0, key: entry.key) } },
       startIndex: index,
       positionMs: 0,
       play: true
     )
-    publish(QueueState(entries: order, index: index, original: original, source: source.json, shuffle: shuffle))
-    LibraryReader.recordPlayed(source)
+    LibraryReader.recordPlayed(source, songId: start.map { songs[$0].id })
     emit?("library", [:])
     onChange?()
   }
@@ -123,8 +124,10 @@ final class CarPlayPlayer {
     }
     let next = state.shuffle ? Self.unshuffled(state) : Self.shuffled(state)
     let tracksByKey = Dictionary(engine.tracks.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
-    engine.setQueue(next.entries.compactMap { tracksByKey[$0.key] }, startIndex: next.index)
+    // Published first: the engine's state event would otherwise show the old
+    // setting for a moment (the button flickering).
     publish(next)
+    engine.setQueue(next.entries.compactMap { tracksByKey[$0.key] }, startIndex: next.index)
     onChange?()
   }
 

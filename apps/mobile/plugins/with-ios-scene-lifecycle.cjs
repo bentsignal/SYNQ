@@ -48,9 +48,13 @@ function adoptSceneDelegate(contents) {
 
 function withSceneManifest(config) {
   return withInfoPlist(config, (mod) => {
+    // Merged, so other scenes (CarPlay, with-carplay.cjs) stay.
+    const manifest = mod.modResults.UIApplicationSceneManifest ?? {};
     mod.modResults.UIApplicationSceneManifest = {
+      ...manifest,
       UIApplicationSupportsMultipleScenes: false,
       UISceneConfigurations: {
+        ...manifest.UISceneConfigurations,
         UIWindowSceneSessionRoleApplication: [
           {
             UISceneConfigurationName: "Default Configuration",

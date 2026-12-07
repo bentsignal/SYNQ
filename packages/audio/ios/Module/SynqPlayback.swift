@@ -1,34 +1,21 @@
 import Foundation
 
-/// The app's one playback engine, shared by the JavaScript module and native
-/// code that plays without JavaScript (Siri, which can launch the app in the
-/// background before React Native has started).
+/// Native code that plays without JavaScript (Siri, which can launch the app
+/// in the background before React Native has started), through the shared
+/// engine (`PlaybackHub`).
 @MainActor
 public enum SynqPlayback {
-  private static var instance: AudioEngine?
-
   /// Called after native code plays a queue of its own, so the module can tell
   /// JavaScript to take it over.
   static var onExternalPlay: (@MainActor () -> Void)?
 
-  /// The engine, created on first use.
-  public static var engine: AudioEngine {
-    if let instance { return instance }
-    let engine = AudioEngine(environment: .live)
-    instance = engine
-    return engine
-  }
-
-  /// Whether something is queued, so playing would resume it.
-  public static var hasQueue: Bool {
-    !(instance?.tracks.isEmpty ?? true)
-  }
+  public static var engine: AudioEngine { PlaybackHub.shared.engine }
 
   /// Plays what is queued. False when nothing is.
   @discardableResult
   public static func resume() -> Bool {
-    guard let instance, !instance.tracks.isEmpty else { return false }
-    instance.play()
+    guard !engine.tracks.isEmpty else { return false }
+    engine.play()
     return true
   }
 
@@ -50,11 +37,6 @@ public enum SynqPlayback {
     onExternalPlay?()
   }
 
-  /// Stops and releases the engine (the module going away, as on a reload).
-  static func release() {
-    instance?.tearDown()
-    instance = nil
-  }
 }
 
 /// The handoff of the last queue native code played, until JavaScript takes it.

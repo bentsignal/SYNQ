@@ -65,16 +65,21 @@ export function encodeSession(
   });
 }
 
-/** The queue a stored session describes, keeping only songs that still exist. */
+/**
+ * The queue a stored session describes, keeping only songs that still exist.
+ * `keyAt` names the entries when native already has them (CarPlay played
+ * this queue), so native carries on without a gap; otherwise they get new keys.
+ */
 export function queueFromSession(
   session: StoredSession,
   exists: (songId: number) => boolean,
+  keyAt?: (index: number) => string | undefined,
 ) {
   const queued = new Set(session.queued);
   const all = session.songIds.map(
     (songId, index): QueueEntry & { index: number } => ({
       index,
-      key: nextKey(songId),
+      key: keyAt?.(index) ?? nextKey(songId),
       queued: queued.has(index),
       songId,
     }),

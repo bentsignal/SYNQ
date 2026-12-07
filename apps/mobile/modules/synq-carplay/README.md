@@ -1,0 +1,61 @@
+# CarPlay
+
+SYNQ as a CarPlay audio app: tabs for Liked Songs, Playlists, Artists, and
+Albums; each list opens its songs, with a Shuffle row first; a tap plays the
+list from that song. Now Playing adds Like, Shuffle, and Repeat, and Up Next
+lists the songs after the one playing.
+
+## Without JavaScript
+
+CarPlay often launches the app in the background with the phone locked, and
+React Native starts only when the phone's window scene connects. So the
+CarPlay scene (`CarPlaySceneDelegate`, registered by
+`plugins/with-carplay.cjs`) never touches JavaScript:
+
+- `LibraryReader.swift` reads `Documents/SQLite/library.db` with SQLite,
+  opening it per call (a backup restore replaces the file). Its one write is
+  a like, made as `setSongLiked` makes it, plus `last_played_at` for Recents.
+  It never creates Liked Songs: JavaScript does that after the first
+  launch's 2.5.2 import.
+- `CarPlayPlayer.swift` plays through the app's one engine
+  (`PlaybackHub.shared` in `@synq/audio`), with track ids like `12:c1` (a
+  colon, so they never collide with JavaScript's `12.1a`). It keeps the
+  player session (`synq.player.session` in `preferences.db`) up to date in
+  the same shape as `session.ts`, and ports `shuffleQueue` and
+  `unshuffleQueue` for the Shuffle button. When CarPlay connects with nothing
+  loaded, it loads the last session, paused, so the car's play button
+  resumes it.
+
+Not yet native: equalizers (CarPlay-started songs play flat until the app
+opens, when JavaScript takes the queue over and applies them).
+
+## With JavaScript
+
+`src/features/player/car-play.ts` listens to this module's events:
+`session` (CarPlay started a queue or reshuffled it) hands JavaScript the
+session and native's keys, and it takes the queue over (`adoptSession`), so
+the song playing carries on; `library` refreshes the library queries.
+While it listens, JavaScript saves the session and native doesn't.
+
+At launch, `restoreSession` asks native for its queue first: if it holds the
+session's songs (CarPlay played before React Native started), JavaScript
+takes it over instead of loading the session paused.
+
+## The entitlement
+
+`com.apple.developer.carplay-audio` is granted per App ID on request. Apple
+has granted it, and it's on both App IDs (SYNQ and SYNQ Dev, under
+Additional Capabilities), so `CARPLAY_ENTITLEMENT` in `app.config.ts` is
+`true` and every build carries it. Setting it to `false` would put it only in
+simulator builds (an entitlements file for the simulator SDK alone).
+
+## Trying it
+
+Simulator → I/O → External Displays → CarPlay, on an iOS 26 simulator.
+`scripts/sim.sh seed` first for songs.
+
+iOS 27 simulators can't show CarPlay yet: Xcode 27's DeviceHub has no
+CarPlay display, Xcode 26.5's Simulator asks iOS 27 for a screen mode it
+lacks, and iOS 27's CarPlay treats any other simulated screen as AirPlay,
+not a car. Xcode 27's CarPlay Simulator (in DeviceHub) drives only a real
+iPhone, which needs the entitlement.

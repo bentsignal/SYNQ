@@ -35,9 +35,9 @@ final class InvalidArgumentException: GenericException<String>, @unchecked Senda
 }
 
 public final class SynqAudioModule: Module {
-  /// The shared engine once this module has attached to it. Used only on the
-  /// main queue.
+  /// The shared engine (`PlaybackHub`), once this module has used it. Main queue only.
   nonisolated(unsafe) private var engineInstance: AudioEngine?
+  nonisolated(unsafe) private var observerToken: UUID?
 
   public func definition() -> ModuleDefinition {
     Name("SynqAudio")
@@ -146,13 +146,20 @@ public final class SynqAudioModule: Module {
     }
 
     OnDestroy {
+      // The engine is shared and outlives JavaScript (CarPlay may be playing),
+      // so a reload only stops listening to it.
       let module = ModuleBox(self)
       DispatchQueue.main.async {
         MainActor.assumeIsolated {
-          guard module.value.engineInstance != nil else { return }
-          module.value.engineInstance = nil
-          SynqPlayback.onExternalPlay = nil
-          SynqPlayback.release()
+          if let token = module.value.observerToken {
+            PlaybackHub.shared.removeObserver(token)
+            module.value.observerToken = nil
+          }
+          if module.value.engineInstance != nil {
+            module.value.engineInstance?.setProgressObserved(false)
+            module.value.engineInstance = nil
+            SynqPlayback.onExternalPlay = nil
+          }
         }
       }
     }
@@ -177,10 +184,8 @@ public final class SynqAudioModule: Module {
   @MainActor
   private func engine() -> AudioEngine {
     if let engineInstance { return engineInstance }
-    // Shared with native code that plays without JavaScript, which may have
-    // started it already.
-    let engine = SynqPlayback.engine
-    engine.onEvent = { [weak self] event in self?.send(event) }
+    let engine = PlaybackHub.shared.engine
+    observerToken = PlaybackHub.shared.observe { [weak self] event in self?.send(event) }
     SynqPlayback.onExternalPlay = { [weak self] in self?.sendEvent("external", [:]) }
     engineInstance = engine
     return engine

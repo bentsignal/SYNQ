@@ -1,5 +1,6 @@
 import CarPlay
 import MediaPlayer
+import OSLog
 import SynqAudio
 import UIKit
 
@@ -56,9 +57,20 @@ final class CarPlayBrowser: NSObject, CPInterfaceControllerDelegate, @preconcurr
   private var upNext: CPListTemplate?
   private var likedNow: Bool?
   private var likedSongId: Int?
-  /// What Now Playing's buttons last showed. Replacing them redraws them, so
-  /// they're replaced only when this changes.
-  private var shownButtons: ButtonState?
+  /// What the Like button last showed (nil: no Like button). Replacing Now
+  /// Playing's buttons redraws them all, so they're replaced only when this
+  /// changes; Shuffle and Repeat follow the remote command center instead.
+  private var shownLike: Bool??
+  private var commandTargets: [(MPRemoteCommand, Any)] = []
+  /// When Shuffle or Repeat last changed, and whether by its button or its
+  /// remote command. In case a tap arrives as both, the other one within a
+  /// moment is ignored.
+  private var lastToggle: [Toggle: (at: Date, fromButton: Bool)] = [:]
+
+  private enum Toggle {
+    case shuffle
+    case repeatMode
+  }
 
   private let images = ArtworkCache()
 
@@ -87,10 +99,16 @@ final class CarPlayBrowser: NSObject, CPInterfaceControllerDelegate, @preconcurr
     nowPlaying.isUpNextButtonEnabled = true
     nowPlaying.upNextTitle = "Up Next"
     nowPlaying.add(self)
+    installCommands()
   }
 
   func disconnect() {
     CPNowPlayingTemplate.shared.remove(self)
+    for (command, target) in commandTargets {
+      command.removeTarget(target)
+      command.isEnabled = false
+    }
+    commandTargets.removeAll()
   }
 
   // MARK: - Lists
@@ -207,51 +225,79 @@ final class CarPlayBrowser: NSObject, CPInterfaceControllerDelegate, @preconcurr
     if let upNext { reloadUpNext(upNext) }
   }
 
-  private struct ButtonState: Equatable {
-    var liked: Bool?
-    var shuffle: Bool
-    var repeatMode: RepeatMode
-  }
-
   private func updateButtons() {
     let player = CarPlayPlayer.shared
-    let state = ButtonState(
-      liked: LibraryReader.likedPlaylistId() == nil ? nil : likedNow,
-      shuffle: player.shuffle,
-      repeatMode: player.repeatMode
-    )
-    guard state != shownButtons else { return }
-    shownButtons = state
+    // CarPlay draws its own Shuffle and Repeat buttons from these, without
+    // replacing any button.
+    let center = MPRemoteCommandCenter.shared()
+    center.changeShuffleModeCommand.currentShuffleType = player.shuffle ? .items : .off
+    let repeatMode = player.repeatMode
+    center.changeRepeatModeCommand.currentRepeatType =
+      repeatMode == .one ? .one : repeatMode == .all ? .all : .off
+
+    let like: Bool? = LibraryReader.likedPlaylistId() == nil ? nil : likedNow
+    guard shownLike != .some(like) else { return }
+    shownLike = .some(like)
     var buttons: [CPNowPlayingButton] = []
-    if let likedNow = state.liked {
-      let like = CPNowPlayingImageButton(image: UIImage(systemName: likedNow ? "heart.fill" : "heart")!) { [weak self] _ in
+    if let like {
+      buttons.append(CPNowPlayingImageButton(image: UIImage(systemName: like ? "heart.fill" : "heart")!) { [weak self] _ in
         guard let self else { return }
         if let liked = CarPlayPlayer.shared.toggleLike() {
           self.likedNow = liked
           self.updateButtons()
         }
-      }
-      buttons.append(like)
+      })
     }
-    // An image button, not CPNowPlayingShuffleButton: that one ignores
-    // isSelected unless the remote command center drives it.
-    let shuffle = CPNowPlayingImageButton(image: UIImage(systemName: "shuffle")!) { _ in
-      CarPlayPlayer.shared.toggleShuffle()
-    }
-    shuffle.isSelected = state.shuffle
-    buttons.append(shuffle)
-    let repeatMode = state.repeatMode
-    let repeatButton = CPNowPlayingImageButton(
-      image: UIImage(systemName: repeatMode == .one ? "repeat.1" : "repeat")!
-    ) { _ in CarPlayPlayer.shared.cycleRepeat() }
-    repeatButton.isSelected = repeatMode != .off
-    buttons.append(repeatButton)
+    buttons.append(CPNowPlayingShuffleButton { [weak self] _ in self?.toggle(.shuffle, to: nil) })
+    buttons.append(CPNowPlayingRepeatButton { [weak self] _ in self?.toggle(.repeatMode, to: nil) })
     CPNowPlayingTemplate.shared.updateNowPlayingButtons(buttons)
+  }
 
+  /// Shuffle on or off, or Repeat to its next mode. `target` is what a remote
+  /// command asked for (Shuffle on or off; Repeat's mode); nil from a button.
+  private func toggle(_ which: Toggle, to target: Any?) {
+    let now = Date()
+    let fromButton = target == nil
+    if let last = lastToggle[which], last.fromButton != fromButton, now.timeIntervalSince(last.at) < 0.3 { return }
+    let player = CarPlayPlayer.shared
+    switch which {
+    case .shuffle:
+      let on = target as? Bool ?? !player.shuffle
+      if on != player.shuffle { player.toggleShuffle() }
+    case .repeatMode:
+      if let mode = target as? RepeatMode {
+        while player.repeatMode != mode { player.cycleRepeat() }
+      } else {
+        player.cycleRepeat()
+      }
+    }
+    lastToggle[which] = (now, fromButton)
+    carPlayLog.notice("\(which == .shuffle ? "shuffle" : "repeat", privacy: .public) from \(fromButton ? "button" : "command", privacy: .public)")
+    updateButtons()
+  }
+
+  /// The commands behind CarPlay's Shuffle and Repeat buttons (and Siri's
+  /// "turn on shuffle"), while CarPlay is connected.
+  private func installCommands() {
     let center = MPRemoteCommandCenter.shared()
-    center.changeShuffleModeCommand.currentShuffleType = player.shuffle ? .items : .off
-    center.changeRepeatModeCommand.currentRepeatType =
-      repeatMode == .one ? .one : repeatMode == .all ? .all : .off
+    func add(_ command: MPRemoteCommand, _ handle: @escaping @MainActor (MPRemoteCommandEvent) -> Bool) {
+      command.isEnabled = true
+      let target = command.addTarget { event in
+        onMainSync { handle(event) } ? .success : .commandFailed
+      }
+      commandTargets.append((command, target))
+    }
+    add(center.changeShuffleModeCommand) { [weak self] event in
+      guard let self, let event = event as? MPChangeShuffleModeCommandEvent else { return false }
+      self.toggle(.shuffle, to: event.shuffleType != .off)
+      return true
+    }
+    add(center.changeRepeatModeCommand) { [weak self] event in
+      guard let self, let event = event as? MPChangeRepeatModeCommandEvent else { return false }
+      let mode: RepeatMode = event.repeatType == .one ? .one : event.repeatType == .all ? .all : .off
+      self.toggle(.repeatMode, to: mode)
+      return true
+    }
   }
 
   func nowPlayingTemplateUpNextButtonTapped(_ nowPlayingTemplate: CPNowPlayingTemplate) {
@@ -286,6 +332,15 @@ final class CarPlayBrowser: NSObject, CPInterfaceControllerDelegate, @preconcurr
     }
     template.updateSections([CPListSection(items: items)])
   }
+}
+
+/// CarPlay's taps, in the phone's log (Console.app).
+let carPlayLog = Logger(subsystem: "com.directedbyshawn.synq", category: "carplay")
+
+/// Runs `body` on the main thread and returns its result.
+private func onMainSync<T>(_ body: @MainActor () -> T) -> T {
+  if Thread.isMainThread { return MainActor.assumeIsolated { body() } }
+  return DispatchQueue.main.sync { MainActor.assumeIsolated { body() } }
 }
 
 /// List artwork, decoded small off the main thread and kept by file.

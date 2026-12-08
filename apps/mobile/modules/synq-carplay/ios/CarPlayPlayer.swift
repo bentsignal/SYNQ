@@ -60,17 +60,24 @@ final class CarPlayPlayer {
     engine.snapshot().trackId.flatMap(Self.songId(of:))
   }
 
-  /// The shuffle setting: the queue's, as the session has it. While the
-  /// engine still plays the queue CarPlay last published, that queue's
-  /// setting, since JavaScript may briefly save an older session as it takes
-  /// the queue over.
+  /// The shuffle setting: the queue's, as the session has it, or as CarPlay
+  /// last published it while the engine still plays that queue.
   var shuffle: Bool {
-    if let published, published.keys == engine.tracks.map(\.id) { return published.shuffle }
+    if let published = currentPublished() { return published.shuffle }
     return SessionStore.read()?["shuffle"] as? Bool ?? false
   }
 
-  /// The queue CarPlay last published, and its shuffle setting.
-  private var published: (keys: [String], shuffle: Bool)?
+  /// The queue CarPlay last published. While the engine plays it, it's the
+  /// truth: JavaScript saves an older session until it takes the queue over,
+  /// which a quick second tap would otherwise read.
+  private var published: QueueState?
+  /// Hands the published queue to JavaScript once taps settle (`publish`).
+  private var pendingHandOff: Task<Void, Never>?
+
+  private func currentPublished() -> QueueState? {
+    guard let published, published.entries.map(\.key) == engine.tracks.map(\.id) else { return nil }
+    return published
+  }
 
   static func songId(of key: String) -> Int? {
     Int(key.prefix { $0.isASCIIDigit })
@@ -126,7 +133,7 @@ final class CarPlayPlayer {
     let tracksByKey = Dictionary(engine.tracks.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
     // Published first: the engine's state event would otherwise show the old
     // setting for a moment (the button flickering).
-    publish(next)
+    publish(next, settle: true)
     engine.setQueue(next.entries.compactMap { tracksByKey[$0.key] }, startIndex: next.index)
     onChange?()
   }
@@ -197,6 +204,10 @@ final class CarPlayPlayer {
   /// The queue as native plays it, with what the session adds when it
   /// describes the same songs.
   private func currentState() -> QueueState? {
+    if var published = currentPublished() {
+      published.index = engine.currentIndex ?? 0
+      return published
+    }
     let keys = engine.tracks.map(\.id)
     guard !keys.isEmpty else { return nil }
     let songIds = keys.map { Self.songId(of: $0) ?? -1 }
@@ -223,12 +234,30 @@ final class CarPlayPlayer {
     SessionStore.write(session(for: state))
   }
 
-  /// Saves a new queue and hands it to JavaScript, which takes it over.
-  private func publish(_ state: QueueState) {
-    let session = session(for: state)
-    published = (state.entries.map(\.key), state.shuffle)
-    SessionStore.write(session)
-    emit?("session", ["session": session, "keys": state.entries.map(\.key)])
+  /// Saves a new queue and hands it to JavaScript, which takes it over. With
+  /// `settle`, the hand-off waits until taps pause: JavaScript rebuilds and
+  /// resends the queue as it takes it over, and doing that per tap made quick
+  /// taps lag and undo each other.
+  private func publish(_ state: QueueState, settle: Bool = false) {
+    published = state
+    SessionStore.write(session(for: state))
+    pendingHandOff?.cancel()
+    pendingHandOff = nil
+    guard settle else {
+      handOff(state)
+      return
+    }
+    pendingHandOff = Task { @MainActor [weak self] in
+      try? await Task.sleep(nanoseconds: 400_000_000)
+      guard !Task.isCancelled, let self else { return }
+      self.pendingHandOff = nil
+      // Gone if something else replaced the queue meanwhile.
+      if let state = self.currentState(), self.currentPublished() != nil { self.handOff(state) }
+    }
+  }
+
+  private func handOff(_ state: QueueState) {
+    emit?("session", ["session": session(for: state), "keys": state.entries.map(\.key)])
   }
 
   /// `StoredSession` (`session.ts`).

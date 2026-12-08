@@ -28,15 +28,8 @@ CarPlay scene (`CarPlaySceneDelegate`, registered by
   `unshuffleQueue` for the Shuffle button. A reshuffle reaches JavaScript
   only once taps pause (0.4 s), and until then CarPlay's own record of the
   queue it published wins over the stored session, so quick taps don't
-  undo each other.
-- Now Playing's Shuffle and Repeat are CarPlay's own buttons, drawn from
-  `MPRemoteCommandCenter`'s current shuffle and repeat types (the commands
-  are enabled while CarPlay is connected). Replacing the button row redraws
-  every button, so it's replaced only when Like changes, and any write to
-  the shuffle or repeat type redraws both buttons, even of the same value,
-  so they're written only when they change. When CarPlay connects with nothing
-  loaded, it loads the last session, paused, so the car's play button
-  resumes it.
+  undo each other. When CarPlay connects with nothing loaded, it loads the
+  last session, paused, so the car's play button resumes it.
 
 Not yet native: equalizers (CarPlay-started songs play flat until the app
 opens, when JavaScript takes the queue over and applies them).

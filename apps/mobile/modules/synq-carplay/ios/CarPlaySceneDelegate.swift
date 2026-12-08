@@ -61,6 +61,11 @@ final class CarPlayBrowser: NSObject, CPInterfaceControllerDelegate, @preconcurr
   /// Playing's buttons redraws them all, so they're replaced only when this
   /// changes; Shuffle and Repeat follow the remote command center instead.
   private var shownLike: Bool??
+  /// What Shuffle and Repeat last showed. CarPlay redraws both buttons on
+  /// any write to the command center's shuffle or repeat type, even of the
+  /// same value, so they're written only when they change.
+  private var shownShuffle: MPShuffleType?
+  private var shownRepeat: MPRepeatType?
   private var commandTargets: [(MPRemoteCommand, Any)] = []
   /// When Shuffle or Repeat last changed, and whether by its button or its
   /// remote command. In case a tap arrives as both, the other one within a
@@ -230,14 +235,24 @@ final class CarPlayBrowser: NSObject, CPInterfaceControllerDelegate, @preconcurr
     // CarPlay draws its own Shuffle and Repeat buttons from these, without
     // replacing any button.
     let center = MPRemoteCommandCenter.shared()
-    center.changeShuffleModeCommand.currentShuffleType = player.shuffle ? .items : .off
+    let shuffleType: MPShuffleType = player.shuffle ? .items : .off
+    if shuffleType != shownShuffle {
+      shownShuffle = shuffleType
+      center.changeShuffleModeCommand.currentShuffleType = shuffleType
+      carPlayLog.notice("shows shuffle \(shuffleType == .off ? "off" : "on", privacy: .public)")
+    }
     let repeatMode = player.repeatMode
-    center.changeRepeatModeCommand.currentRepeatType =
-      repeatMode == .one ? .one : repeatMode == .all ? .all : .off
+    let repeatType: MPRepeatType = repeatMode == .one ? .one : repeatMode == .all ? .all : .off
+    if repeatType != shownRepeat {
+      shownRepeat = repeatType
+      center.changeRepeatModeCommand.currentRepeatType = repeatType
+      carPlayLog.notice("shows repeat \(repeatMode.rawValue, privacy: .public)")
+    }
 
     let like: Bool? = LibraryReader.likedPlaylistId() == nil ? nil : likedNow
     guard shownLike != .some(like) else { return }
     shownLike = .some(like)
+    carPlayLog.notice("replaces the buttons")
     var buttons: [CPNowPlayingButton] = []
     if let like {
       buttons.append(CPNowPlayingImageButton(image: UIImage(systemName: like ? "heart.fill" : "heart")!) { [weak self] _ in

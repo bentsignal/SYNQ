@@ -32,7 +32,9 @@ CarPlay scene (`CarPlaySceneDelegate`, registered by
 - Now Playing's Shuffle and Repeat are CarPlay's own buttons, drawn from
   `MPRemoteCommandCenter`'s current shuffle and repeat types (the commands
   are enabled while CarPlay is connected). Replacing the button row redraws
-  every button, so it's replaced only when Like changes. When CarPlay connects with nothing
+  every button, so it's replaced only when Like changes, and any write to
+  the shuffle or repeat type redraws both buttons, even of the same value,
+  so they're written only when they change. When CarPlay connects with nothing
   loaded, it loads the last session, paused, so the car's play button
   resumes it.
 

@@ -215,11 +215,16 @@ final class CarPlayBrowser: NSObject, CPInterfaceControllerDelegate, @preconcurr
 
   private func updateButtons() {
     let player = CarPlayPlayer.shared
-    let state = ButtonState(
+    show(ButtonState(
       liked: LibraryReader.likedPlaylistId() == nil ? nil : likedNow,
       shuffle: player.shuffle,
       repeatMode: player.repeatMode
-    )
+    ))
+  }
+
+  /// Replaces Now Playing's buttons when what they show changed. Replacing
+  /// redraws them all, so it happens once per change.
+  private func show(_ state: ButtonState) {
     guard state != shownButtons else { return }
     shownButtons = state
     var buttons: [CPNowPlayingButton] = []
@@ -233,23 +238,34 @@ final class CarPlayBrowser: NSObject, CPInterfaceControllerDelegate, @preconcurr
       }
       buttons.append(like)
     }
-    // An image button, not CPNowPlayingShuffleButton: that one ignores
-    // isSelected unless the remote command center drives it.
-    let shuffle = CPNowPlayingImageButton(image: UIImage(systemName: "shuffle")!) { _ in
+    // Image buttons, not CPNowPlayingShuffleButton and CPNowPlayingRepeatButton:
+    // those follow the remote command center, and flickered more in a car.
+    // A tap shows its result before doing the work: CarPlay drops the button's
+    // pressed look as the finger lifts, and until the new buttons arrive it
+    // looks unchanged, a flicker as long as the work takes.
+    let shuffle = CPNowPlayingImageButton(image: UIImage(systemName: "shuffle")!) { [weak self] _ in
+      guard let self, let shown = self.shownButtons else { return }
+      self.show(ButtonState(liked: shown.liked, shuffle: !shown.shuffle, repeatMode: shown.repeatMode))
       CarPlayPlayer.shared.toggleShuffle()
+      self.updateButtons()
     }
     shuffle.isSelected = state.shuffle
     buttons.append(shuffle)
     let repeatMode = state.repeatMode
     let repeatButton = CPNowPlayingImageButton(
       image: UIImage(systemName: repeatMode == .one ? "repeat.1" : "repeat")!
-    ) { _ in CarPlayPlayer.shared.cycleRepeat() }
+    ) { [weak self] _ in
+      guard let self, let shown = self.shownButtons else { return }
+      self.show(ButtonState(liked: shown.liked, shuffle: shown.shuffle, repeatMode: shown.repeatMode.next))
+      CarPlayPlayer.shared.cycleRepeat()
+      self.updateButtons()
+    }
     repeatButton.isSelected = repeatMode != .off
     buttons.append(repeatButton)
     CPNowPlayingTemplate.shared.updateNowPlayingButtons(buttons)
 
     let center = MPRemoteCommandCenter.shared()
-    center.changeShuffleModeCommand.currentShuffleType = player.shuffle ? .items : .off
+    center.changeShuffleModeCommand.currentShuffleType = state.shuffle ? .items : .off
     center.changeRepeatModeCommand.currentRepeatType =
       repeatMode == .one ? .one : repeatMode == .all ? .all : .off
   }
@@ -285,6 +301,17 @@ final class CarPlayBrowser: NSObject, CPInterfaceControllerDelegate, @preconcurr
       return item
     }
     template.updateSections([CPListSection(items: items)])
+  }
+}
+
+extension RepeatMode {
+  /// Off → all → one → off, as the Repeat button cycles.
+  var next: RepeatMode {
+    switch self {
+    case .off: return .all
+    case .all: return .one
+    case .one: return .off
+    }
   }
 }
 

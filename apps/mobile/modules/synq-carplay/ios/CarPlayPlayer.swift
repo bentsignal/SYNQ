@@ -140,13 +140,7 @@ final class CarPlayPlayer {
 
   /// Off → all → one → off.
   func cycleRepeat() {
-    let next: RepeatMode
-    switch repeatMode {
-    case .off: next = .all
-    case .all: next = .one
-    case .one: next = .off
-    }
-    engine.setRepeatMode(next)
+    engine.setRepeatMode(repeatMode.next)
     // JavaScript follows native's repeat mode from the state event.
     if !javaScriptAttached { saveSession() }
     onChange?()

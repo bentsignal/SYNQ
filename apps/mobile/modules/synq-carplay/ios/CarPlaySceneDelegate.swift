@@ -240,32 +240,27 @@ final class CarPlayBrowser: NSObject, CPInterfaceControllerDelegate, @preconcurr
     }
     // Image buttons, not CPNowPlayingShuffleButton and CPNowPlayingRepeatButton:
     // those follow the remote command center, and flickered more in a car.
-    // On and off are different images, never `isSelected`: CarPlay's pressed
-    // look is the selected look, and it drops it as the finger lifts, a frame
-    // or two before the replaced buttons land, which flashed a button off on
-    // its way to on. (Setting `isSelected` on a shown button does nothing.)
-    // A tap still shows its result before doing the work.
-    let shuffle = CPNowPlayingImageButton(
-      image: UIImage(systemName: state.shuffle ? "shuffle.circle.fill" : "shuffle")!
-    ) { [weak self] _ in
+    // A tap shows its result before doing the work: CarPlay drops the button's
+    // pressed look as the finger lifts, and until the new buttons arrive it
+    // looks unchanged, a flicker as long as the work takes.
+    let shuffle = CPNowPlayingImageButton(image: UIImage(systemName: "shuffle")!) { [weak self] _ in
       guard let self, let shown = self.shownButtons else { return }
       self.show(ButtonState(liked: shown.liked, shuffle: !shown.shuffle, repeatMode: shown.repeatMode))
       CarPlayPlayer.shared.toggleShuffle()
       self.updateButtons()
     }
+    shuffle.isSelected = state.shuffle
     buttons.append(shuffle)
     let repeatMode = state.repeatMode
-    let repeatImage = switch repeatMode {
-    case .off: "repeat"
-    case .all: "repeat.circle.fill"
-    case .one: "repeat.1.circle.fill"
-    }
-    let repeatButton = CPNowPlayingImageButton(image: UIImage(systemName: repeatImage)!) { [weak self] _ in
+    let repeatButton = CPNowPlayingImageButton(
+      image: UIImage(systemName: repeatMode == .one ? "repeat.1" : "repeat")!
+    ) { [weak self] _ in
       guard let self, let shown = self.shownButtons else { return }
       self.show(ButtonState(liked: shown.liked, shuffle: shown.shuffle, repeatMode: shown.repeatMode.next))
       CarPlayPlayer.shared.cycleRepeat()
       self.updateButtons()
     }
+    repeatButton.isSelected = repeatMode != .off
     buttons.append(repeatButton)
     CPNowPlayingTemplate.shared.updateNowPlayingButtons(buttons)
 

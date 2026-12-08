@@ -4,7 +4,9 @@ SYNQ as a CarPlay audio app: tabs for Songs (all of them, newest first),
 Playlists (Liked Songs first), Artists, and Albums. Four tabs, the most an
 audio app can count on. Each list opens its songs, with a Shuffle row first;
 a tap plays the list from that song. Now Playing adds Like, Shuffle, and
-Repeat, and Up Next lists the songs after the one playing. A car shows only
+Repeat (a filled icon when on, never a selected button: CarPlay's pressed look
+is its selected look, so a button turning on flashed off as the finger lifted),
+and Up Next lists the songs after the one playing. A car shows only
 so many rows (`CPListTemplate.maximumItemCount`), so a long Songs list stops
 there, but Shuffle and a tap still play every song.
 

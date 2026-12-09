@@ -7,6 +7,7 @@ import { frameReport, startFrames, stopFrames } from "./frames";
 import { importCached, importSample } from "./import-sample";
 import { playerAutomation } from "./player-automation";
 import { seed } from "./seed";
+import { siriAutomation } from "./siri-automation";
 
 function isAppPath(path: string): path is Href & string {
   return path.startsWith("/");
@@ -38,6 +39,8 @@ export function installDevAutomation() {
       exportSongs,
       /** Playback: see player-automation.ts. */
       player: playerAutomation,
+      /** Siri's requests, without Siri: see siri-automation.ts. */
+      siri: siriAutomation,
     },
   });
 }

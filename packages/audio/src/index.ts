@@ -37,6 +37,8 @@ declare class SynqAudioModule extends NativeModule<AudioEvents> {
   getQueue(): Promise<{ tracks: Track[]; index: number | null }>;
   /** Missing in binaries built before the equalizer. */
   setEqualizers?(updates: readonly EqualizerUpdate[]): Promise<void>;
+  /** Missing in binaries built before Siri. */
+  takeExternalPlay?(): string | null;
 }
 
 const native = requireNativeModule<SynqAudioModule>("SynqAudio");
@@ -59,6 +61,15 @@ export const supportsEqualizer = typeof native.setEqualizers === "function";
 export function setEqualizers(updates: readonly EqualizerUpdate[]) {
   if (updates.length === 0) return Promise.resolve();
   return native.setEqualizers?.(updates) ?? Promise.resolve();
+}
+
+/**
+ * What JavaScript needs to take over the queue native code last played (Siri,
+ * which can start playback before JavaScript runs), once: the string native
+ * code gave, or null when there is none or the binary predates it.
+ */
+export function takeExternalPlay() {
+  return native.takeExternalPlay?.() ?? null;
 }
 
 /**

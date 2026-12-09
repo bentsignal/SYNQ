@@ -3,11 +3,12 @@ import * as Audio from "@synq/audio";
 import { findLikedPlaylistId } from "@synq/db";
 import { getLegacyImport } from "@synq/db/legacy";
 
+import type { StoredSession } from "./session";
 import { libraryDb } from "~/features/library/database";
 import { takeLegacySettings } from "~/features/library/legacy-settings";
 import { readJson, writeJson } from "~/lib/kv";
-import { native, tracksFor } from "./native-queue";
-import { currentIndex } from "./queue-model";
+import { native, resyncNative, tracksFor } from "./native-queue";
+import { currentIndex, songIdOf } from "./queue-model";
 import {
   decodeSession,
   encodeSession,
@@ -96,7 +97,61 @@ function takeOverLegacySession() {
   });
 }
 
-/** Loads the last session into native, paused where it was. */
+/**
+ * Takes over a queue native is already playing (CarPlay started it, with or
+ * without JavaScript running): `keys` are native's ids for the session's
+ * entries, so the song playing carries on. Native then gets the queue as
+ * JavaScript builds it, which adds equalizers and drops deleted songs.
+ */
+export function adoptSession(stored: StoredSession, keys: readonly string[]) {
+  const songs = loadSongs(stored.songIds);
+  const queue = queueFromSession(
+    stored,
+    (songId) => songs.has(songId),
+    (index) => keys[index],
+  );
+  restoredPositionMs = restoredPosition(stored, queue);
+  setSongs(songs);
+  setPlayerState({
+    queue,
+    repeat: stored.repeat,
+    shuffle: stored.shuffle,
+    source: stored.source,
+  });
+  persist();
+  if (queue.entries.length === 0) return;
+  resyncNative();
+  // Native keeps playing the same entry, so no state event says it is.
+  void Audio.getState()
+    .then((state) => {
+      noteNativeState(state);
+      const { queue: now } = getPlayerState();
+      const known = now.entries.some((entry) => entry.key === state.trackId);
+      setPlayerState({
+        queue:
+          known && state.trackId !== null
+            ? { ...now, currentKey: state.trackId }
+            : now,
+        status: state.status,
+      });
+    })
+    .catch(() => undefined);
+}
+
+/** Whether native's queue holds the session's songs, in order. */
+function holdsSession(keys: readonly string[], stored: StoredSession) {
+  return (
+    keys.length > 0 &&
+    keys.length === stored.songIds.length &&
+    keys.every((key, index) => songIdOf(key) === stored.songIds[index])
+  );
+}
+
+/**
+ * Loads the last session into native, paused where it was. If native is
+ * already playing it (CarPlay launched the app and played before React Native
+ * started), it's taken over instead, so the music carries on.
+ */
 export function restoreSession() {
   const stored =
     readJson(SESSION_KEY, decodeSession) ?? takeOverLegacySession();
@@ -111,7 +166,11 @@ export function restoreSession() {
     source: stored.source,
   });
   persist();
-  if (queue.entries.length > 0) {
+  native(Audio.setRepeatMode(stored.repeat));
+  if (queue.entries.length === 0) return;
+  function loadPaused() {
+    // Something was played meanwhile.
+    if (getPlayerState().queue !== queue) return;
     native(
       Audio.setQueue(tracksFor(queue.entries, songs), {
         play: false,
@@ -120,5 +179,12 @@ export function restoreSession() {
       }),
     );
   }
-  native(Audio.setRepeatMode(stored.repeat));
+  Audio.getQueue().then(({ tracks }) => {
+    const keys = tracks.map((track) => track.id);
+    if (getPlayerState().queue === queue && holdsSession(keys, stored)) {
+      adoptSession(stored, keys);
+    } else {
+      loadPaused();
+    }
+  }, loadPaused);
 }

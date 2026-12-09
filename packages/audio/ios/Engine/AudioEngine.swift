@@ -141,6 +141,7 @@ public final class AudioEngine {
       if let play { setPlayWhenReady(play) }
       refreshUpcoming()
       nowPlaying.updateQueue(index: currentIndex, count: queue.count)
+    prefetchArtwork()
     } else {
       playWhenReady = play ?? true
       transition(to: key, positionMs: positionMs ?? 0, direction: .natural)
@@ -162,6 +163,7 @@ public final class AudioEngine {
     } else {
       refreshUpcoming()
       nowPlaying.updateQueue(index: currentIndex, count: queue.count)
+    prefetchArtwork()
     }
     emitQueue()
     emitState()
@@ -196,6 +198,7 @@ public final class AudioEngine {
     } else {
       refreshUpcoming()
       nowPlaying.updateQueue(index: currentIndex, count: queue.count)
+    prefetchArtwork()
     }
     emitQueue()
     emitState()
@@ -206,6 +209,7 @@ public final class AudioEngine {
     guard queue.move(from: from, to: to) else { return }
     refreshUpcoming()
     nowPlaying.updateQueue(index: currentIndex, count: queue.count)
+    prefetchArtwork()
     emitQueue()
     emitState()
   }
@@ -839,5 +843,16 @@ public final class AudioEngine {
       queueIndex: currentIndex,
       queueCount: queue.count
     )
+    prefetchArtwork()
+  }
+
+  /// The covers of the items either side of the current one, so the next
+  /// track change (or a skip back) shows its cover straight away.
+  private func prefetchArtwork() {
+    guard let index = currentIndex else { return }
+    let tracks = queue.tracks
+    var neighbors = [index + 1, index - 1].filter { tracks.indices.contains($0) }
+    if repeatMode == .all, index == tracks.count - 1, !tracks.isEmpty { neighbors.append(0) }
+    nowPlaying.prefetchArtwork(neighbors.map { tracks[$0].artworkURL })
   }
 }

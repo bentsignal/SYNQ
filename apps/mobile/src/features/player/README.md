@@ -66,11 +66,34 @@ is the same. Its Play Next songs are the cued run. Songs it added with Add to
 Queue can't be told from the list, so they stay where they are, at the end. A
 flagged entry that isn't in the unbroken run is inert until the run reaches it.
 
+## Siri
+
+`modules/synq-siri` handles SiriKit's `INPlayMediaIntent` in the app ("Play
+Road Trip in SYNQ", "Shuffle my liked songs in SYNQ", "Play SYNQ"), on the lock
+screen and with the app closed. iOS can launch the app in the background for
+it, where React Native doesn't start (it starts with the phone's window scene),
+so Siri plays natively: it reads `library.db` and the stored session straight
+from SQLite, matches the request loosely (case, accents, punctuation, a leading
+"the"; a kind that finds nothing tries the others), plays in the intent
+handler itself (answering `.success`; `.handleInApp` fails on iOS 27, whose
+AppDelegate no longer receives the intent), builds the queue as
+`buildQueue` would, and hands it to the shared engine with keys of its own
+(`<song>.S<n>`, never a JavaScript key). "Play SYNQ" resumes what's queued, or
+the stored session on a cold launch, or shuffles the library.
+
+With it goes a handoff in the stored-session shape. `external-play.ts` takes it
+over (`adoptExternalPlay`) when the player starts, or on the `external` event
+while it runs: the queue keeps native's keys (`withEntryKeys`), so giving native
+the queue again changes nothing audible and adds the equalizers, which the
+native queue lacks until then. `synqDev.siri.play(type, name)` runs a request
+through all of it in a simulator, which can't talk to Siri.
+
 ## Startup
 
 `startup.ts` registers with `store.ts` and runs on the player's first use:
 the mini player subscribing (always mounted under the tabs, after the
-library is open) or a play action.
+library is open) or a play action. It takes over a queue Siri started, if
+there is one, instead of restoring the session.
 
 ## UI
 

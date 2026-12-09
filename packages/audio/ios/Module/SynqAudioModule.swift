@@ -35,13 +35,14 @@ final class InvalidArgumentException: GenericException<String>, @unchecked Senda
 }
 
 public final class SynqAudioModule: Module {
-  /// Created and used only on the main queue.
+  /// The shared engine (`PlaybackHub`), once this module has used it. Main queue only.
   nonisolated(unsafe) private var engineInstance: AudioEngine?
+  nonisolated(unsafe) private var observerToken: UUID?
 
   public func definition() -> ModuleDefinition {
     Name("SynqAudio")
 
-    Events("state", "progress", "queue", "error")
+    Events("state", "progress", "queue", "error", "external")
 
     OnStartObserving("progress") {
       self.onMainAsync { $0.setProgressObserved(true) }
@@ -124,6 +125,12 @@ public final class SynqAudioModule: Module {
       Self.payload(self.onMain { $0.snapshot() })
     }.runOnQueue(.main)
 
+    // What JavaScript needs to take over a queue native code played (Siri),
+    // once; nil when there is none.
+    Function("takeExternalPlay") { () -> String? in
+      ExternalPlays.shared.take()
+    }
+
     AsyncFunction("getQueue") { () -> [String: Any?] in
       let (tracks, index) = self.onMain { ($0.tracks, $0.currentIndex) }
       return ["tracks": tracks.map(Self.payload), "index": index]
@@ -139,11 +146,20 @@ public final class SynqAudioModule: Module {
     }
 
     OnDestroy {
+      // The engine is shared and outlives JavaScript (CarPlay may be playing),
+      // so a reload only stops listening to it.
       let module = ModuleBox(self)
       DispatchQueue.main.async {
         MainActor.assumeIsolated {
-          module.value.engineInstance?.tearDown()
-          module.value.engineInstance = nil
+          if let token = module.value.observerToken {
+            PlaybackHub.shared.removeObserver(token)
+            module.value.observerToken = nil
+          }
+          if module.value.engineInstance != nil {
+            module.value.engineInstance?.setProgressObserved(false)
+            module.value.engineInstance = nil
+            SynqPlayback.onExternalPlay = nil
+          }
         }
       }
     }
@@ -168,8 +184,9 @@ public final class SynqAudioModule: Module {
   @MainActor
   private func engine() -> AudioEngine {
     if let engineInstance { return engineInstance }
-    let engine = AudioEngine(environment: .live)
-    engine.onEvent = { [weak self] event in self?.send(event) }
+    let engine = PlaybackHub.shared.engine
+    observerToken = PlaybackHub.shared.observe { [weak self] event in self?.send(event) }
+    SynqPlayback.onExternalPlay = { [weak self] in self?.sendEvent("external", [:]) }
     engineInstance = engine
     return engine
   }

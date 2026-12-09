@@ -1,0 +1,173 @@
+import Foundation
+import SynqAudio
+
+/// The library as Siri needs it, read straight from `Documents/SQLite/library.db`
+/// (schema: `packages/db/src/schema.ts`). Paths in it are relative to
+/// `Documents/`, which moves across updates.
+struct Library {
+  struct Named {
+    let id: Int
+    let name: String
+    /// An album's artists, for "play <album> by <artist>".
+    var artists = ""
+    /// Liked Songs, among playlists.
+    var liked = false
+  }
+
+  struct Song {
+    let id: Int
+    let title: String
+    let filePath: String?
+    let durationMs: Int
+    let artists: String
+    let albumName: String?
+    /// `Documents/`-relative cover folder (`library/12`, `albums/3`), if any.
+    let artworkDir: String?
+  }
+
+  static var documents: URL {
+    FileManager.default.urls(for: .documentDirectory, in: .userDomainMask)[0]
+  }
+
+  private let db: SQLiteReader
+
+  init?() {
+    guard let db = SQLiteReader(path: Self.documents.appendingPathComponent("SQLite/library.db").path) else {
+      return nil
+    }
+    self.db = db
+  }
+
+  /// Every playlist, Liked Songs included (`liked`).
+  func playlists() -> [Named] {
+    var result: [Named] = []
+    db.each("SELECT id, name, kind FROM playlists") { row in
+      if let id = row.int(0) {
+        result.append(Named(id: id, name: row.text(1) ?? "", liked: row.text(2) == "liked"))
+      }
+    }
+    return result
+  }
+
+  func albums() -> [Named] {
+    var result: [Named] = []
+    db.each(
+      """
+      SELECT al.id, al.name, (
+        SELECT group_concat(name, ', ') FROM (
+          SELECT ar.name FROM album_artists aa JOIN artists ar ON ar.id = aa.artist_id
+          WHERE aa.album_id = al.id ORDER BY aa.position
+        )
+      ) FROM albums al
+      """
+    ) { row in
+      if let id = row.int(0) {
+        result.append(Named(id: id, name: row.text(1) ?? "", artists: row.text(2) ?? ""))
+      }
+    }
+    return result
+  }
+
+  func artists() -> [Named] {
+    var result: [Named] = []
+    db.each("SELECT id, name FROM artists") { row in
+      if let id = row.int(0) { result.append(Named(id: id, name: row.text(1) ?? "")) }
+    }
+    return result
+  }
+
+  /// Every song, by id.
+  func songs() -> [Int: Song] {
+    var result: [Int: Song] = [:]
+    db.each(
+      """
+      SELECT s.id, s.title, s.file_path, s.duration_ms, s.artwork_version, s.use_album_artwork,
+        (SELECT group_concat(name, ', ') FROM (
+          SELECT ar.name FROM song_artists sa JOIN artists ar ON ar.id = sa.artist_id
+          WHERE sa.song_id = s.id ORDER BY sa.position
+        )),
+        al.id, al.name, al.artwork_version
+      FROM songs s
+      LEFT JOIN album_songs als ON als.song_id = s.id
+      LEFT JOIN albums al ON al.id = als.album_id
+      """
+    ) { row in
+      guard let id = row.int(0) else { return }
+      // The song's cover, as `coverArtwork` picks it: the album's first unless
+      // the song says otherwise, then its own.
+      let own = row.int(4) != nil ? "library/\(id)" : nil
+      let album = row.int(7).flatMap { albumId in row.int(9) != nil ? "albums/\(albumId)" : nil }
+      let useAlbum = (row.int(5) ?? 1) != 0
+      result[id] = Song(
+        id: id,
+        title: row.text(1) ?? "",
+        filePath: row.text(2),
+        durationMs: row.int(3) ?? 0,
+        artists: row.text(6) ?? "",
+        albumName: row.text(8),
+        artworkDir: useAlbum ? album ?? own : own
+      )
+    }
+    return result
+  }
+
+  /// All songs in title order, as the Songs tab lists them by default.
+  func librarySongIds() -> [Int] {
+    ids("SELECT id FROM songs ORDER BY title COLLATE NOCASE, id")
+  }
+
+  func playlistSongIds(_ playlistId: Int) -> [Int] {
+    ids("SELECT song_id FROM playlist_songs WHERE playlist_id = ? ORDER BY position", [playlistId])
+  }
+
+  func albumSongIds(_ albumId: Int) -> [Int] {
+    ids(
+      """
+      SELECT s.id FROM album_songs als JOIN songs s ON s.id = als.song_id
+      WHERE als.album_id = ? ORDER BY als.track IS NULL, als.track, s.title COLLATE NOCASE
+      """,
+      [albumId]
+    )
+  }
+
+  func artistSongIds(_ artistId: Int) -> [Int] {
+    ids(
+      """
+      SELECT s.id FROM song_artists sa JOIN songs s ON s.id = sa.song_id
+      LEFT JOIN album_songs als ON als.song_id = s.id
+      LEFT JOIN albums al ON al.id = als.album_id
+      WHERE sa.artist_id = ?
+      ORDER BY al.name IS NULL, al.name COLLATE NOCASE, als.track IS NULL, als.track, s.title COLLATE NOCASE
+      """,
+      [artistId]
+    )
+  }
+
+  private func ids(_ sql: String, _ bindings: [Any] = []) -> [Int] {
+    var result: [Int] = []
+    db.each(sql, bindings) { row in
+      if let id = row.int(0) { result.append(id) }
+    }
+    return result
+  }
+
+  /// The engine's track for a song; `key` is its queue entry's id.
+  static func track(_ song: Song, key: String) -> Track {
+    let documents = documents
+    let file = song.filePath ?? "library/\(song.id)/missing"
+    let artwork = song.artworkDir.flatMap { dir in
+      ["full", "small"]
+        .map { documents.appendingPathComponent("\(dir)/cover_\($0).jpg") }
+        .first { FileManager.default.fileExists(atPath: $0.path) }
+    }
+    return Track(
+      id: key,
+      url: documents.appendingPathComponent(file),
+      title: song.title,
+      artist: song.artists.isEmpty ? "Unknown Artist" : song.artists,
+      album: song.albumName,
+      artworkURL: artwork,
+      durationMs: song.durationMs > 0 ? Double(song.durationMs) : nil
+    )
+  }
+}

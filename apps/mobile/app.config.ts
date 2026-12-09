@@ -45,6 +45,13 @@ const ALTERNATE_ICONS = [
   "icon-pink",
 ].map((name) => `./assets/icons/${name}.icon`);
 
+/**
+ * Whether every build carries the CarPlay audio entitlement. Apple has
+ * granted it, and it's on both App IDs (SYNQ and SYNQ Dev). `false` would put
+ * it only in simulator builds (plugins/with-carplay.cjs).
+ */
+const CARPLAY_ENTITLEMENT = true;
+
 /** The app's background, behind the splash and every screen. */
 const BACKGROUND = "#141414";
 
@@ -96,8 +103,13 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
     // iOS 26 and later: the app is built for Liquid Glass only. Same iPhones
     // as iOS 26 itself (iPhone 11 and later, SE 2nd generation and later).
     ["expo-build-properties", { ios: { deploymentTarget: "26.0" } }],
+    // CarPlay's scene and entitlement (modules/synq-carplay). Early, so its
+    // simulator entitlements include every later plugin's.
+    ["./plugins/with-carplay.cjs", { entitlement: CARPLAY_ENTITLEMENT }],
     // Adopts the UIScene life cycle the iOS 27 SDK requires; remove with SDK 58.
     "./plugins/with-ios-scene-lifecycle.cjs",
+    // Siri plays the library, even with the app closed (modules/synq-siri).
+    "./plugins/with-siri.cjs",
     ["./plugins/with-alternate-icons.cjs", { icons: ALTERNATE_ICONS }],
     // Strips the prebuilt frameworks' symbol tables from Release builds.
     "./plugins/with-stripped-frameworks.cjs",

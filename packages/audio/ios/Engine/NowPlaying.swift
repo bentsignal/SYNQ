@@ -21,6 +21,13 @@ final class NowPlayingController {
   /// Bumped on every item change so a slow artwork load for a previous item is
   /// dropped instead of overwriting the current one.
   private var generation: UInt64 = 0
+  /// Covers decoded ahead of time (the current item's, the ones next to it),
+  /// so a new item goes out with its cover. Without one, CarPlay and the lock
+  /// screen show a placeholder until it loads, and CarPlay retints the whole
+  /// Now Playing screen twice.
+  private var artworkCache: [URL: ArtworkBox] = [:]
+  private var artworkLoading: Set<URL> = []
+  private var currentArtworkURL: URL?
 
   init(publish: @escaping @MainActor ([String: Any]?) -> Void, loadsArtwork: Bool) {
     self.publish = publish
@@ -45,13 +52,36 @@ final class NowPlayingController {
       MPNowPlayingInfoPropertyDefaultPlaybackRate: 1.0,
     ]
     if let album = track.album { next[MPMediaItemPropertyAlbumTitle] = album }
+    let artworkURL = loadsArtwork ? track.artworkURL.flatMap { $0.isFileURL ? $0 : nil } : nil
+    currentArtworkURL = artworkURL
+    let cached = artworkURL.flatMap { artworkCache[$0] }
+    if let cached { next[MPMediaItemPropertyArtwork] = cached.value }
     info = next
     applyTiming(elapsedMs: elapsedMs, durationMs: durationMs, playing: playing)
     applyQueue(index: queueIndex, count: queueCount)
     publish(info)
 
-    if loadsArtwork, let artworkURL = track.artworkURL, artworkURL.isFileURL {
+    if let artworkURL, cached == nil {
       loadArtwork(artworkURL, generation: generation)
+    }
+  }
+
+  /// Decodes these covers ahead of time (the items next to the current one),
+  /// dropping any other but the current item's.
+  func prefetchArtwork(_ urls: [URL?]) {
+    guard loadsArtwork else { return }
+    let wanted = Set(urls.compactMap { $0 }.filter(\.isFileURL))
+    artworkCache = artworkCache.filter { wanted.contains($0.key) || $0.key == currentArtworkURL }
+    for url in wanted where artworkCache[url] == nil && !artworkLoading.contains(url) {
+      artworkLoading.insert(url)
+      DispatchQueue.global(qos: .utility).async { @Sendable [weak self] in
+        let artwork = ArtworkLoader.artwork(at: url)
+        dispatchToMain { [weak self] in
+          guard let self else { return }
+          self.artworkLoading.remove(url)
+          if let artwork { self.artworkCache[url] = artwork }
+        }
+      }
     }
   }
 
@@ -70,6 +100,8 @@ final class NowPlayingController {
   func clear() {
     generation &+= 1
     info = [:]
+    currentArtworkURL = nil
+    artworkCache = [:]
     publish(nil)
   }
 
@@ -97,7 +129,9 @@ final class NowPlayingController {
     DispatchQueue.global(qos: .userInitiated).async { @Sendable [weak self] in
       guard let artwork = ArtworkLoader.artwork(at: url) else { return }
       dispatchToMain { [weak self] in
-        guard let self, self.generation == generation, !self.info.isEmpty else { return }
+        guard let self else { return }
+        if url == self.currentArtworkURL { self.artworkCache[url] = artwork }
+        guard self.generation == generation, !self.info.isEmpty else { return }
         self.info[MPMediaItemPropertyArtwork] = artwork.value
         self.publish(self.info)
       }

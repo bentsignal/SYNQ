@@ -7,12 +7,13 @@ import { useProgress } from "@synq/audio";
 
 import { selectionTick } from "~/lib/haptics";
 import { seekTo } from "./commands";
-import { formatTime } from "./format-time";
+import { formatTime, spokenPosition } from "./format-time";
 
 interface NativeScrubberProps extends ViewProps {
   fraction: number;
   durationSeconds: number;
   seekable: boolean;
+  /** What VoiceOver reads as its value: where it is, of how long. */
   valueText: string;
   onScrub: (event: { nativeEvent: { seconds: number } }) => void;
   onSeek: (event: { nativeEvent: { fraction: number } }) => void;
@@ -79,7 +80,7 @@ export function Scrubber({
           fraction={fraction}
           durationSeconds={durationMs / 1000}
           seekable={!disabled && durationMs > 0}
-          valueText={formatTime(shownMs)}
+          valueText={spokenPosition(shownMs, durationMs)}
           style={{
             height: TOUCH_HEIGHT,
             marginVertical: (ROW_HEIGHT - TOUCH_HEIGHT) / 2,

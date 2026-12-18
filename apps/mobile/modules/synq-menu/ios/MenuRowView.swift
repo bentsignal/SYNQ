@@ -63,6 +63,7 @@ final class MenuRowView: ExpoView, UIContextMenuInteractionDelegate {
     content.isAccessibilityElement = true
     content.accessibilityTraits = .button
     content.activate = { [weak self] in self?.onRowPress() }
+    content.customActions = { [weak self] in self?.accessibilityActions() ?? [] }
     addSubview(content)
 
     button.setImage(
@@ -172,6 +173,15 @@ final class MenuRowView: ExpoView, UIContextMenuInteractionDelegate {
     }
   }
 
+  /// The menu's items as VoiceOver's actions (swipe up or down on the row), which
+  /// Voice Control and Switch Control offer too. A row's swipes are items of its
+  /// menu, so they're here as well.
+  private func accessibilityActions() -> [UIAccessibilityCustomAction] {
+    Menu.accessibilityActions(json: menuJSON) { [weak self] id in
+      self?.onRowMenuAction(["id": id])
+    }
+  }
+
   func contextMenuInteraction(
     _ interaction: UIContextMenuInteraction,
     configurationForMenuAtLocation location: CGPoint
@@ -233,9 +243,17 @@ final class MenuRowView: ExpoView, UIContextMenuInteractionDelegate {
   }
 }
 
-/// The row's React Native look, read by VoiceOver as one button.
+/// The row's React Native look, read by VoiceOver as one button, with its menu
+/// as actions.
 private final class RowContent: UIView {
   var activate: (() -> Void)?
+  /// Built when VoiceOver asks, from the props of the moment.
+  var customActions: (() -> [UIAccessibilityCustomAction])?
+
+  override var accessibilityCustomActions: [UIAccessibilityCustomAction]? {
+    get { customActions?() }
+    set {}
+  }
 
   override func accessibilityActivate() -> Bool {
     activate?()

@@ -1,7 +1,12 @@
 import { Text, View } from "react-native";
 import { Stack } from "expo-router";
 
-import { clearUpNext, cycleRepeat, toggleShuffle } from "./commands";
+import {
+  clearUpNext,
+  cycleRepeat,
+  REPEAT_LABEL,
+  toggleShuffle,
+} from "./commands";
 import { usePlayer } from "./hooks";
 import { Transport } from "./player-controls";
 import { QueueList } from "./queue-list";
@@ -61,7 +66,10 @@ const TOOLBAR_TINT = "rgba(255, 255, 255, 0.75)";
 
 function SectionTitle({ title }: { title: string }) {
   return (
-    <Text className="text-subhead text-muted px-4 pt-4 pb-1 font-semibold">
+    <Text
+      accessibilityRole="header"
+      className="text-subhead text-muted px-4 pt-4 pb-1 font-semibold"
+    >
       {title}
     </Text>
   );
@@ -82,7 +90,7 @@ function QueueToolbar({ canClear }: { canClear: boolean }) {
         />
         <Stack.Toolbar.Button
           icon={repeat === "one" ? "repeat.1" : "repeat"}
-          accessibilityLabel="Repeat"
+          accessibilityLabel={REPEAT_LABEL[repeat]}
           selected={repeat !== "off"}
           tintColor={TOOLBAR_TINT}
           onPress={cycleRepeat}

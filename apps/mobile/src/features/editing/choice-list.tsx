@@ -9,6 +9,8 @@ import {
   Text,
 } from "@expo/ui/swift-ui";
 import {
+  accessibilityAddTraits,
+  accessibilityHidden,
   buttonStyle,
   contentShape,
   font,
@@ -39,7 +41,14 @@ function ChoiceRow({
 }) {
   const accent = useNativeColor("--color-accent");
   return (
-    <Button modifiers={[buttonStyle("plain")]} onPress={onPress}>
+    <Button
+      modifiers={[
+        buttonStyle("plain"),
+        // The checkmark, said the way VoiceOver says a chosen row.
+        accessibilityAddTraits(checked ? ["isSelected"] : []),
+      ]}
+      onPress={onPress}
+    >
       {/* The whole row takes the tap, not just the name. */}
       <HStack
         modifiers={[
@@ -61,7 +70,12 @@ function ChoiceRow({
         )}
         <Spacer />
         {checked && (
-          <Image systemName="checkmark" size={15} color={accent ?? "white"} />
+          <Image
+            systemName="checkmark"
+            size={15}
+            color={accent ?? "white"}
+            modifiers={[accessibilityHidden(true)]}
+          />
         )}
       </HStack>
     </Button>

@@ -39,6 +39,7 @@ instantly, and no `useEffect` without an
 code beats a disable. Native first: native tabs and stacks, `@expo/ui`
 (SwiftUI) controls, SF Symbols. Loading content fades in; nothing pops (see
 the UI rules in `apps/mobile/README.md`). Keep the change to one concern.
+For UI work, load the `accessibility` skill now and build it in as you go.
 
 ## 3. Verify in your simulator
 
@@ -70,6 +71,12 @@ or the Mac was busy and the report shows slow frames, measure again.
 and put both reports in the PR. A slow animation usually animates layout
 (the `synq/no-layout-animation` lint rule catches the common ways); move
 things with `transform` and `opacity` instead.
+
+**Check accessibility.** Any UI change goes through the `accessibility`
+skill before you hand it back: load it, check the changed screens the way
+it says, and fix what you find. AGENTS.md → Accessibility has the
+simulator commands. What you checked goes in the PR's Accessibility
+section.
 
 ## 4. Capture evidence
 
@@ -133,8 +140,9 @@ runtime".
 
 Then serve it to Shawn's phone (step 7) and tell him it's ready to test:
 the block `phone.sh up` prints first, then the PR link, a two-line summary,
-what to try on his phone (concrete steps), whether he has to install a dev
-client, and anything he should look at closely. **Stop there.** Don't merge.
+what to try on his phone (concrete steps, with VoiceOver steps for a UI
+change), whether he has to install a dev client, and anything he should
+look at closely. **Stop there.** Don't merge.
 
 ## 7. Shawn tests it on his phone
 

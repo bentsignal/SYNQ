@@ -110,13 +110,17 @@ class BarSliderView: ExpoView {
     // At the accessibility sizes a long press on the notice shows it larger.
     // The press above is off while there's a notice, so the two never meet.
     addInteraction(UILargeContentViewerInteraction())
-    registerForTraitChanges([UITraitPreferredContentSizeCategory.self]) {
-      (view: BarSliderView, _: UITraitCollection) in
-      view.setNeedsLayout()
-    }
+    // The notice's font follows the text size; lay it out again when it does.
+    NotificationCenter.default.addObserver(
+      self, selector: #selector(textSizeChanged),
+      name: UIContentSizeCategory.didChangeNotification, object: nil)
 
     isAccessibilityElement = true
     accessibilityTraits = .adjustable
+  }
+
+  @objc private func textSizeChanged() {
+    setNeedsLayout()
   }
 
   override func layoutSubviews() {

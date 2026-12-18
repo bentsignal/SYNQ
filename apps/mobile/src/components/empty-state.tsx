@@ -1,7 +1,8 @@
 import type { SFSymbol } from "expo-symbols";
-import { Pressable, Text, useWindowDimensions, View } from "react-native";
+import { Pressable, useWindowDimensions, View } from "react-native";
 
 import { SymbolIcon } from "./symbol-icon";
+import { Text } from "./text";
 
 export interface EmptyStateAction {
   label: string;
@@ -51,7 +52,7 @@ export function EmptyState({
             <Pressable
               key={action.label}
               accessibilityRole="button"
-              className="bg-fill h-10 items-center justify-center rounded-full px-6 active:opacity-70"
+              className="bg-fill min-h-10 items-center justify-center rounded-full px-6 py-2 active:opacity-70"
               onPress={action.onPress}
             >
               <Text className="text-subhead text-foreground font-medium">

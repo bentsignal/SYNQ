@@ -22,6 +22,9 @@ const CONTROL_SLOP = { bottom: 6, top: 6 };
  * The tab bar's bottom accessory: what's playing, with previous, play/pause,
  * and next; a tap opens the player. Inline (the tab bar minimized while
  * scrolling) there's less room, so it drops the artist line and previous.
+ * The accessory is a bar of fixed height, so its text grows only to the
+ * largest standard size, as the tab bar's does; at the accessibility sizes a
+ * long press shows the song in the Large Content Viewer, as on a tab.
  */
 export function MiniPlayer() {
   const placement = NativeTabs.BottomAccessory.usePlacement();
@@ -38,6 +41,12 @@ export function MiniPlayer() {
         accessibilityLabel={
           shown.empty ? shown.title : `${shown.title}, open player`
         }
+        accessibilityShowsLargeContentViewer
+        accessibilityLargeContentTitle={
+          shown.subtitle === null
+            ? shown.title
+            : `${shown.title} · ${shown.subtitle}`
+        }
         className="flex-1 flex-row items-center gap-3 self-stretch pr-1 active:opacity-70"
         disabled={shown.empty}
         onPress={() => router.push("/player")}
@@ -47,6 +56,7 @@ export function MiniPlayer() {
           <MarqueeText
             key={`title-${entryKey}`}
             text={shown.title}
+            bar
             active={focused && !shown.empty}
             className={cn(
               "text-footnote",
@@ -57,6 +67,7 @@ export function MiniPlayer() {
             <MarqueeText
               key={`artist-${entryKey}`}
               text={shown.subtitle}
+              bar
               active={focused}
               className="text-caption text-muted"
             />

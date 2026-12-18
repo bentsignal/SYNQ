@@ -1,10 +1,11 @@
 import type { ImageSourcePropType } from "react-native";
-import { Pressable, ScrollView, Text, View } from "react-native";
+import { Pressable, ScrollView, View } from "react-native";
 import { Image } from "expo-image";
 import { Stack } from "expo-router";
 
 import type { AppIconName } from "~/features/app-icon/app-icon";
 import { SymbolIcon } from "~/components/symbol-icon";
+import { Text, useTypeScale } from "~/components/text";
 import { APP_ICONS } from "~/features/app-icon/app-icon";
 import { chooseAppIcon, useAppIcon } from "~/features/settings/use-app-icon";
 import { cn } from "~/lib/cn";
@@ -39,13 +40,18 @@ function IconChoice({
   selected: boolean;
   onPress: () => void;
 }) {
+  // Two to a row at the accessibility sizes, so each name has room.
+  const { accessibility } = useTypeScale();
   return (
     <Pressable
       accessibilityRole="button"
       accessibilityLabel={`${label} app icon`}
       accessibilityState={{ selected }}
       onPress={onPress}
-      className="w-1/3 items-center gap-2 py-3"
+      className={cn(
+        "items-center gap-2 py-3",
+        accessibility ? "w-1/2" : "w-1/3",
+      )}
     >
       <View>
         <Image
@@ -70,7 +76,7 @@ function IconChoice({
       </View>
       <Text
         className={cn(
-          "text-footnote",
+          "text-footnote text-center",
           selected ? "text-foreground font-semibold" : "text-muted",
         )}
       >

@@ -1,9 +1,10 @@
 import { useRef, useState } from "react";
-import { Pressable, Text, View } from "react-native";
+import { Pressable, View } from "react-native";
 import { router, Stack, useLocalSearchParams } from "expo-router";
 import { Toggle } from "@expo/ui/swift-ui";
 import { labelsHidden } from "@expo/ui/swift-ui/modifiers";
 
+import { Text, useTypeScale } from "~/components/text";
 import { removeAlbum } from "~/features/library/actions";
 import { useIdParam } from "~/features/library/params";
 import { FormHost } from "~/features/settings/form";
@@ -31,6 +32,7 @@ export default function DeleteAlbumScreen() {
   }>();
   const [withSongs, setWithSongs] = useState(true);
   const deleting = useRef(false);
+  const scale = useTypeScale();
   return (
     <>
       <Stack.Toolbar placement="left">
@@ -43,7 +45,7 @@ export default function DeleteAlbumScreen() {
       <View className="gap-4 px-4" style={{ paddingTop: CONTENT_TOP }}>
         <Text
           className="text-body text-foreground text-center"
-          numberOfLines={3}
+          numberOfLines={scale.lines(3, 6)}
         >
           “{name}” will be deleted.
         </Text>
@@ -51,7 +53,7 @@ export default function DeleteAlbumScreen() {
           className="flex-row items-center justify-between rounded-[25px] bg-white/10 px-4"
           style={{ minHeight: ROW_HEIGHT }}
         >
-          <Text className="text-body text-foreground">
+          <Text className="text-body text-foreground flex-1 py-2">
             {deleteSongsLabel(Number(songs))}
           </Text>
           <FormHost matchContents>
@@ -65,7 +67,7 @@ export default function DeleteAlbumScreen() {
         </View>
         <Pressable
           accessibilityRole="button"
-          className="h-12 items-center justify-center rounded-full bg-white/10 active:opacity-70"
+          className="min-h-12 items-center justify-center rounded-full bg-white/10 px-4 py-2 active:opacity-70"
           onPress={() => {
             if (deleting.current) return;
             deleting.current = true;

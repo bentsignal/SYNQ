@@ -27,7 +27,7 @@ export function QueueToast() {
       <Image systemName="checkmark" size={12} color={SECONDARY_LABEL} />
       <Text
         modifiers={[
-          font({ size: 13, weight: "medium" }),
+          font({ textStyle: "footnote", weight: "medium" }),
           foregroundStyle("#ffffff"),
         ]}
       >
@@ -35,7 +35,7 @@ export function QueueToast() {
       </Text>
       <Text
         modifiers={[
-          font({ size: 13, weight: "medium" }),
+          font({ textStyle: "footnote", weight: "medium" }),
           foregroundStyle(SECONDARY_LABEL),
         ]}
       >

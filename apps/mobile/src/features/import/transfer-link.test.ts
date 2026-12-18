@@ -51,6 +51,10 @@ void describe("wifiSheetDetent", () => {
     assert.equal(Math.round(wifiSheetDetent(667) * 667), 322);
     assert.equal(Math.round(wifiSheetDetent(956) * 956), 322);
   });
+  void test("grows with its text, up to the whole window", () => {
+    assert.equal(Math.round(wifiSheetDetent(874, 100) * 874), 422);
+    assert.equal(wifiSheetDetent(667, 900), 1);
+  });
 });
 
 void describe("liveMessage", () => {

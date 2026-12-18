@@ -1,10 +1,11 @@
 import type { ReactNode } from "react";
-import { ActivityIndicator, Pressable, Text, View } from "react-native";
+import { ActivityIndicator, Pressable, View } from "react-native";
 import Animated, { FadeIn } from "react-native-reanimated";
 // eslint-disable-next-line no-restricted-imports -- Opening the library is the one read that can take a while (the first launch after updating from 2.5.2 imports the whole library), and the gate needs its pending and error states and a retry.
 import { useQuery } from "@tanstack/react-query";
 
 import { SymbolIcon } from "~/components/symbol-icon";
+import { Text } from "~/components/text";
 import { openLibrary } from "./database";
 import { libraryOpened, revealApp } from "./launch-splash";
 

@@ -12,10 +12,10 @@ runs they refresh its queries (`src/features/library/native-changes.ts`).
 `SiriIntents.swift`, handed out by the AppDelegate's
 `application(_:handlerFor:)` (`plugins/with-siri.cjs`):
 
-| Intent                        | Says                                                                           |
-| ----------------------------- | ------------------------------------------------------------------------------ |
-| `INPlayMediaIntent`           | "Play Road Trip in SYNQ", "Shuffle my liked songs in SYNQ", "Play SYNQ"        |
-| `INUpdateMediaAffinityIntent` | "I like this song", "Like this in SYNQ"; "I don't like this song" unlikes it   |
+| Intent                        | Says                                                                          |
+| ----------------------------- | ----------------------------------------------------------------------------- |
+| `INPlayMediaIntent`           | "Play Road Trip in SYNQ", "Shuffle my liked songs in SYNQ", "Play SYNQ"       |
+| `INUpdateMediaAffinityIntent` | "I like this song", "Like this in SYNQ"; "I don't like this song" unlikes it  |
 | `INAddMediaIntent`            | "Add this to my Road Trip playlist": makes Road Trip when there isn't one yet |
 
 Siri sends likes and adds to the app playing, so they need no "in SYNQ"

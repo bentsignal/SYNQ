@@ -36,7 +36,9 @@ test("adds the Siri intent handler and the shortcuts' start to the AppDelegate, 
   );
   assert.ok(
     once.indexOf("SynqShortcutsUpdater.start()") <
-      once.indexOf("return super.application(application, didFinishLaunchingWithOptions"),
+      once.indexOf(
+        "return super.application(application, didFinishLaunchingWithOptions",
+      ),
   );
   assert.equal(addSiriToAppDelegate(once), once);
 });
@@ -51,18 +53,26 @@ test("fails loudly when the AppDelegate template changes", () => {
 const SIRI = path.join(__dirname, "../modules/synq-siri");
 
 test("declares every SiriKit intent the module handles", () => {
-  const swift = fs.readFileSync(path.join(SIRI, "ios/SiriIntents.swift"), "utf8");
-  const handled = [...swift.matchAll(/case is (IN\w+Intent):/g)].map((m) => m[1]);
+  const swift = fs.readFileSync(
+    path.join(SIRI, "ios/SiriIntents.swift"),
+    "utf8",
+  );
+  const handled = [...swift.matchAll(/case is (IN\w+Intent):/g)].map(
+    (m) => m[1],
+  );
   assert.deepEqual([...handled].sort(), [...INTENTS].sort());
 });
 
 test("the App Intents keep their names, which Shortcuts saves", () => {
   // A shortcut someone made refers to an action by its type's name: renaming
   // one breaks their shortcuts and Action Button.
-  const swift = fs.readFileSync(path.join(SIRI, "app/SynqAppIntents.swift"), "utf8");
-  const intents = [...swift.matchAll(/^struct (\w+): (?:AudioPlaybackIntent|AppIntent) \{/gm)].map(
-    (m) => m[1],
+  const swift = fs.readFileSync(
+    path.join(SIRI, "app/SynqAppIntents.swift"),
+    "utf8",
   );
+  const intents = [
+    ...swift.matchAll(/^struct (\w+): (?:AudioPlaybackIntent|AppIntent) \{/gm),
+  ].map((m) => m[1]);
   assert.deepEqual(intents.sort(), [
     "AddSongToPlaylistIntent",
     "LikeSongIntent",
@@ -77,7 +87,9 @@ test("the App Intents keep their names, which Shortcuts saves", () => {
     "ShuffleAllIntent",
     "UnlikeSongIntent",
   ]);
-  const entities = [...swift.matchAll(/^struct (\w+): AppEntity \{/gm)].map((m) => m[1]);
+  const entities = [...swift.matchAll(/^struct (\w+): AppEntity \{/gm)].map(
+    (m) => m[1],
+  );
   assert.deepEqual(entities.sort(), [
     "AlbumEntity",
     "ArtistEntity",
@@ -87,7 +99,10 @@ test("the App Intents keep their names, which Shortcuts saves", () => {
 });
 
 test("every App Shortcut phrase names the app", () => {
-  const swift = fs.readFileSync(path.join(SIRI, "app/SynqAppIntents.swift"), "utf8");
+  const swift = fs.readFileSync(
+    path.join(SIRI, "app/SynqAppIntents.swift"),
+    "utf8",
+  );
   const provider = swift.slice(swift.indexOf("struct SynqShortcuts"));
   const phrases = [...provider.matchAll(/^\s+"(.+)",$/gm)].map((m) => m[1]);
   assert.ok(phrases.length > 10);

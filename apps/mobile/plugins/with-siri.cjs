@@ -39,7 +39,11 @@ const LAUNCH = `    // Siri learns the playlists' names (modules/synq-siri, plug
 `;
 
 /** SiriKit's intents SYNQ handles (modules/synq-siri/ios/SiriIntents.swift). */
-const INTENTS = ["INPlayMediaIntent", "INUpdateMediaAffinityIntent", "INAddMediaIntent"];
+const INTENTS = [
+  "INPlayMediaIntent",
+  "INUpdateMediaAffinityIntent",
+  "INAddMediaIntent",
+];
 
 const APP_INTENTS_SOURCE = path.join(
   __dirname,

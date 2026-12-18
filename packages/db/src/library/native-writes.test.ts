@@ -41,8 +41,11 @@ const fixture = JSON.parse(readFileSync(FILE, "utf8")) as {
 
 function songExists(db: LibraryDb, id: number) {
   return (
-    db.select({ id: songs.id }).from(songs).where(sql`${songs.id} = ${id}`).get() !==
-    undefined
+    db
+      .select({ id: songs.id })
+      .from(songs)
+      .where(sql`${songs.id} = ${id}`)
+      .get() !== undefined
   );
 }
 
@@ -64,7 +67,8 @@ function run(db: LibraryDb, step: Step) {
     .from(playlists)
     .all()
     .find((playlist) => nameKey(playlist.name) === key);
-  const id = existing?.id ?? createPlaylist(db, step.playlist, options).value.id;
+  const id =
+    existing?.id ?? createPlaylist(db, step.playlist, options).value.id;
   addSongsToPlaylist(db, id, [step.songId], options);
 }
 

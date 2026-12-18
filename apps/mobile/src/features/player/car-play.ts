@@ -8,7 +8,11 @@ import { decodeSession } from "./session";
 type CarPlayEvents = {
   /** CarPlay replaced the queue or its order: the stored session, and native's key for each entry. */
   session: (change: { session: unknown; keys: string[] }) => void;
-  /** CarPlay wrote to the library (a like, a play for Recents). */
+  /**
+   * CarPlay wrote to the library (a like, a play for Recents). Binaries
+   * before modules/synq-library send it; newer ones send SynqLibrary's
+   * `change` instead (`native-changes.ts`).
+   */
   library: () => void;
 };
 

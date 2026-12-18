@@ -12,10 +12,11 @@ Pod::Spec.new do |s|
   s.dependency 'ExpoModulesCore'
   # The shared playback engine (packages/audio, PlaybackHub).
   s.dependency 'SynqAudio'
+  # The library database, shared with Siri (modules/synq-library).
+  s.dependency 'SynqLibrary'
 
   s.source_files = '**/*.swift'
   s.frameworks = 'CarPlay', 'MediaPlayer'
-  s.libraries = 'sqlite3'
   s.pod_target_xcconfig = {
     'DEFINES_MODULE' => 'YES',
   }

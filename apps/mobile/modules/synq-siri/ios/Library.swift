@@ -1,9 +1,11 @@
 import Foundation
 import SynqAudio
+import SynqLibrary
 
 /// The library as Siri needs it, read straight from `Documents/SQLite/library.db`
-/// (schema: `packages/db/src/schema.ts`). Paths in it are relative to
-/// `Documents/`, which moves across updates.
+/// (schema: `packages/db/src/schema.ts`) through the store native code shares
+/// (`LibraryStore`). Paths in it are relative to `Documents/`, which moves
+/// across updates.
 struct Library {
   struct Named {
     let id: Int
@@ -25,23 +27,19 @@ struct Library {
     let artworkDir: String?
   }
 
-  static var documents: URL {
-    FileManager.default.urls(for: .documentDirectory, in: .userDomainMask)[0]
-  }
+  static var documents: URL { documentsURL }
 
-  private let db: SQLiteReader
+  private let db: Database
 
   init?() {
-    guard let db = SQLiteReader(path: Self.documents.appendingPathComponent("SQLite/library.db").path) else {
-      return nil
-    }
+    guard let db = Database(url: LibraryStore.app.databaseURL, readOnly: true) else { return nil }
     self.db = db
   }
 
   /// Every playlist, Liked Songs included (`liked`).
   func playlists() -> [Named] {
     var result: [Named] = []
-    db.each("SELECT id, name, kind FROM playlists") { row in
+    each("SELECT id, name, kind FROM playlists") { row in
       if let id = row.int(0) {
         result.append(Named(id: id, name: row.text(1) ?? "", liked: row.text(2) == "liked"))
       }
@@ -51,7 +49,7 @@ struct Library {
 
   func albums() -> [Named] {
     var result: [Named] = []
-    db.each(
+    each(
       """
       SELECT al.id, al.name, (
         SELECT group_concat(name, ', ') FROM (
@@ -70,7 +68,7 @@ struct Library {
 
   func artists() -> [Named] {
     var result: [Named] = []
-    db.each("SELECT id, name FROM artists") { row in
+    each("SELECT id, name FROM artists") { row in
       if let id = row.int(0) { result.append(Named(id: id, name: row.text(1) ?? "")) }
     }
     return result
@@ -79,7 +77,7 @@ struct Library {
   /// Every song, by id.
   func songs() -> [Int: Song] {
     var result: [Int: Song] = [:]
-    db.each(
+    each(
       """
       SELECT s.id, s.title, s.file_path, s.duration_ms, s.artwork_version, s.use_album_artwork,
         (SELECT group_concat(name, ', ') FROM (
@@ -143,12 +141,17 @@ struct Library {
     )
   }
 
-  private func ids(_ sql: String, _ bindings: [Any] = []) -> [Int] {
+  private func ids(_ sql: String, _ bindings: [Any?] = []) -> [Int] {
     var result: [Int] = []
-    db.each(sql, bindings) { row in
+    each(sql, bindings) { row in
       if let id = row.int(0) { result.append(id) }
     }
     return result
+  }
+
+  /// Calls `read` for each row of `sql`; nothing when the query fails.
+  private func each(_ sql: String, _ bindings: [Any?] = [], _ read: (OptionalRow) -> Void) {
+    _ = try? db.rows(sql, bindings) { read(OptionalRow(row: $0)) }
   }
 
   /// The engine's track for a song; `key` is its queue entry's id.
@@ -169,5 +172,18 @@ struct Library {
       artworkURL: artwork,
       durationMs: song.durationMs > 0 ? Double(song.durationMs) : nil
     )
+  }
+}
+
+/// A row whose integers read as nil when NULL.
+struct OptionalRow {
+  let row: Row
+
+  func int(_ column: Int32) -> Int? {
+    row.isNull(column) ? nil : row.int(column)
+  }
+
+  func text(_ column: Int32) -> String? {
+    row.text(column)
   }
 }

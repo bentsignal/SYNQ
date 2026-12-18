@@ -24,7 +24,8 @@
     },
     "test": {
       "dependsOn": ["^topo"],
-      "outputs": []
+      "outputs": [],
+      "passThroughEnv": ["UPDATE_NATIVE_WRITES"]
     },
     "typecheck": {
       "dependsOn": ["^topo"],

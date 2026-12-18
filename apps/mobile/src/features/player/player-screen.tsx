@@ -16,6 +16,7 @@ import {
   PLAYER_GAPS,
   playerArtworkSize,
 } from "./player-layout";
+import { PlayerTheme } from "./player-theme";
 import { Scrubber } from "./scrubber";
 import { SongMenuButton } from "./song-menu-button";
 import { isPlaying } from "./store";
@@ -42,37 +43,39 @@ export function PlayerScreen() {
   const song = useCurrentSong(songId);
   const artwork = song?.artwork ?? null;
   return (
-    <View className="flex-1">
-      <PlayerBackdrop artwork={artwork} />
-      <View className="flex-1 pt-3" style={{ paddingBottom: insets.bottom }}>
-        <View className="h-1.5 w-10 self-center rounded-full bg-white/30" />
-        <View className="items-center" style={{ marginTop: ARTWORK_TOP }}>
-          <PlayerArtwork
-            artwork={artwork}
-            playing={playing}
-            size={playerArtworkSize(width, height)}
-          />
-        </View>
-        <View className="flex-1 px-8">
-          <Gap share={PLAYER_GAPS.artworkToTitle} />
-          <SongTitle song={song} entryKey={entryKey} />
-          <Gap share={PLAYER_GAPS.titleToScrubber} />
-          <Scrubber
-            // A new song starts with a fresh scrubber.
-            key={entryKey}
-            disabled={song === null}
-            fallbackDurationMs={song?.durationMs ?? 0}
-          />
-          <Gap share={PLAYER_GAPS.sliderToTransport} />
-          <Transport />
-          <Gap share={PLAYER_GAPS.sliderToTransport} />
-          <VolumeSlider />
-          <Gap share={PLAYER_GAPS.volumeToOptions} />
-          <PlayerOptions />
-          <Gap share={PLAYER_GAPS.optionsToBottom} />
+    <PlayerTheme>
+      <View className="flex-1">
+        <PlayerBackdrop artwork={artwork} />
+        <View className="flex-1 pt-3" style={{ paddingBottom: insets.bottom }}>
+          <View className="bg-foreground/30 h-1.5 w-10 self-center rounded-full" />
+          <View className="items-center" style={{ marginTop: ARTWORK_TOP }}>
+            <PlayerArtwork
+              artwork={artwork}
+              playing={playing}
+              size={playerArtworkSize(width, height)}
+            />
+          </View>
+          <View className="flex-1 px-8">
+            <Gap share={PLAYER_GAPS.artworkToTitle} />
+            <SongTitle song={song} entryKey={entryKey} />
+            <Gap share={PLAYER_GAPS.titleToScrubber} />
+            <Scrubber
+              // A new song starts with a fresh scrubber.
+              key={entryKey}
+              disabled={song === null}
+              fallbackDurationMs={song?.durationMs ?? 0}
+            />
+            <Gap share={PLAYER_GAPS.sliderToTransport} />
+            <Transport />
+            <Gap share={PLAYER_GAPS.sliderToTransport} />
+            <VolumeSlider />
+            <Gap share={PLAYER_GAPS.volumeToOptions} />
+            <PlayerOptions />
+            <Gap share={PLAYER_GAPS.optionsToBottom} />
+          </View>
         </View>
       </View>
-    </View>
+    </PlayerTheme>
   );
 }
 

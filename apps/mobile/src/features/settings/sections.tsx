@@ -11,12 +11,15 @@ import {
 import { supportsEqualizer } from "@synq/audio";
 
 import type { ThemeId } from "~/features/preferences/themes";
+import { useNativeColor, useScheme } from "~/components/native-host";
 import { SymbolIcon } from "~/components/symbol-icon";
+import { useContrast } from "~/features/preferences/contrast";
+import { accentFor } from "~/features/preferences/palette";
 import { setPreference, usePreference } from "~/features/preferences/store";
 import { THEMES } from "~/features/preferences/themes";
 import { contactSupport } from "~/features/support/contact-support";
 import { selectionTick } from "~/lib/haptics";
-import { Row, SECONDARY_LABEL, SwitchRow } from "./form";
+import { Row, SwitchRow } from "./form";
 import { useAppIcon } from "./use-app-icon";
 
 const LINKS = {
@@ -64,7 +67,7 @@ function Swatch({
                 name="checkmark"
                 size={12}
                 weight="bold"
-                tintColor="#141414"
+                tintColorClassName="accent-on-accent"
               />
             )}
           </View>
@@ -77,6 +80,8 @@ function Swatch({
 export function AppearanceSection() {
   const router = useRouter();
   const theme = usePreference("theme");
+  const scheme = useScheme();
+  const contrast = useContrast();
   const appIcon = useAppIcon();
   function choose(id: ThemeId) {
     if (id === theme) return;
@@ -89,7 +94,7 @@ export function AppearanceSection() {
         {THEMES.map((option) => (
           <Swatch
             key={option.id}
-            color={option.accent}
+            color={accentFor(option.id, scheme, contrast)}
             name={option.name}
             selected={theme === option.id}
             onPress={() => choose(option.id)}
@@ -153,6 +158,7 @@ function version() {
 }
 
 export function AboutSection() {
+  const muted = useNativeColor("--color-muted");
   return (
     <FieldGroup.Section title="SYNQ">
       <Row
@@ -192,9 +198,7 @@ export function AboutSection() {
         onPress={() => openSocial(LINKS.discord)}
       />
       <FieldGroup.SectionFooter>
-        <Text textStyle={{ color: SECONDARY_LABEL, fontSize: 13 }}>
-          {version()}
-        </Text>
+        <Text textStyle={{ color: muted, fontSize: 13 }}>{version()}</Text>
       </FieldGroup.SectionFooter>
     </FieldGroup.Section>
   );

@@ -6,7 +6,9 @@ import { backdropColors, dimmed, luminance } from "./backdrop-colors.ts";
 void test("dims light colors until white text reads over them", () => {
   const color = dimmed("#e4d6b4");
   assert.ok(color !== null);
-  assert.ok(luminance(color) <= 0.121);
+  assert.ok(luminance(color) <= 0.101);
+  const dimmer = dimmed("#e4d6b4", 0.05);
+  assert.ok(dimmer !== null && luminance(dimmer) <= 0.051);
   // Keeps the hue: red stays the largest channel of a warm beige.
   const [r, g, b] = [1, 3, 5].map((i) =>
     Number.parseInt(color.slice(i, i + 2), 16),

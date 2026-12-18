@@ -84,7 +84,7 @@ export function SwiftUIRow({
                     <Image
                       systemName="ellipsis"
                       size={17}
-                      color={muted ?? "gray"}
+                      color={muted ?? "secondary"}
                     />
                   }
                   modifiers={[

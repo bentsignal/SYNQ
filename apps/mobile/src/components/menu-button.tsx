@@ -41,7 +41,7 @@ export function MenuButton({
   menu,
   width,
   height,
-  color = "white",
+  color,
   circleColor,
   touchOutset,
   style,
@@ -49,7 +49,7 @@ export function MenuButton({
   menu: MenuGroups;
   width: number;
   height: number;
-  color?: string;
+  color: string | undefined;
   circleColor?: string;
   touchOutset?: { horizontal: number; vertical: number };
   style?: StyleProp<ViewStyle>;

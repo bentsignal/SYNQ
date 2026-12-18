@@ -530,12 +530,18 @@ pastes in one tap, without iOS asking to allow it.
 
 Native first, then SYNQ's tone on top:
 
-- Always dark. Near-black background (2.5.2 used `#141414`), iOS dark
-  system grays for grouped and elevated surfaces, white primary text, gray
-  secondary text, hairline separators. The accent is the user's theme
-  color (2.5.2's pastel set: blue `#77adf8` default, purple `#a888ec`, pink
-  `#f6ace5`, red `#ff8585`, orange `#efa28a`, yellow `#eddd92`, mint
-  `#61ae7f`), used as the tint, sparingly.
+- Light and dark, following the system. Dark is SYNQ's tone: a near-black
+  background (2.5.2 used `#141414`), iOS dark system grays for grouped and
+  elevated surfaces, white primary text, gray secondary text, hairline
+  separators. Light is iOS's white and light grays. The accent is the
+  user's theme color (2.5.2's pastel set: blue `#77adf8` default, purple
+  `#a888ec`, pink `#f6ace5`, red `#ff8585`, orange `#efa28a`, yellow
+  `#eddd92`, mint `#61ae7f`), used as the tint, sparingly; in light mode
+  each is the same hue, deeper. The full player stays dark in both, over
+  the artwork's colors, as Apple Music's does.
+- Readable by default: text meets WCAG AA (4.5:1) and meaningful symbols
+  3:1 everywhere, the player included. Increase Contrast raises text to 7:1
+  and symbols to 4.5:1 (`apps/mobile/src/features/preferences/palette.ts`).
 - `NativeTabs` (Liquid Glass): Library, Search (search role), Settings,
   plus the **mini player as the tab bar's bottom accessory** (like Apple
   Music). Importing lives in the Library toolbar's "+" menu (and an empty

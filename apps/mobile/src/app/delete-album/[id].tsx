@@ -4,9 +4,9 @@ import { router, Stack, useLocalSearchParams } from "expo-router";
 import { Toggle } from "@expo/ui/swift-ui";
 import { labelsHidden } from "@expo/ui/swift-ui/modifiers";
 
+import { NativeHost } from "~/components/native-host";
 import { removeAlbum } from "~/features/library/actions";
 import { useIdParam } from "~/features/library/params";
-import { FormHost } from "~/features/settings/form";
 
 /** From the sheet's top, past its bar, to the first line. */
 const CONTENT_TOP = 72;
@@ -48,24 +48,24 @@ export default function DeleteAlbumScreen() {
           “{name}” will be deleted.
         </Text>
         <View
-          className="flex-row items-center justify-between rounded-[25px] bg-white/10 px-4"
+          className="bg-foreground/10 flex-row items-center justify-between rounded-[25px] px-4"
           style={{ minHeight: ROW_HEIGHT }}
         >
           <Text className="text-body text-foreground">
             {deleteSongsLabel(Number(songs))}
           </Text>
-          <FormHost matchContents>
+          <NativeHost matchContents>
             <Toggle
               label={deleteSongsLabel(Number(songs))}
               isOn={withSongs}
               modifiers={[labelsHidden()]}
               onIsOnChange={setWithSongs}
             />
-          </FormHost>
+          </NativeHost>
         </View>
         <Pressable
           accessibilityRole="button"
-          className="h-12 items-center justify-center rounded-full bg-white/10 active:opacity-70"
+          className="bg-foreground/10 h-12 items-center justify-center rounded-full active:opacity-70"
           onPress={() => {
             if (deleting.current) return;
             deleting.current = true;

@@ -1,41 +1,23 @@
 import type { SymbolViewProps } from "expo-symbols";
-import type { ComponentProps, ReactNode } from "react";
-import { FieldGroup, Host, ListItem, Switch, Text } from "@expo/ui";
+import type { ReactNode } from "react";
+import { FieldGroup, ListItem, Switch, Text } from "@expo/ui";
 import { scrollContentBackground } from "@expo/ui/swift-ui/modifiers";
-import { useCSSVariable } from "uniwind";
 
 import { HeaderGlass } from "~/components/header-glass";
+import { NativeHost } from "~/components/native-host";
 import { SymbolIcon } from "~/components/symbol-icon";
 
-/** iOS's secondary label gray, for `@expo/ui` text that takes a color. */
-export const SECONDARY_LABEL = "#8E8E93";
-
 /**
- * A SwiftUI host in SYNQ's dark appearance, tinted with the accent, so
- * native controls match the theme.
- */
-export function FormHost(props: ComponentProps<typeof Host>) {
-  const accent = useCSSVariable("--color-accent");
-  return (
-    <Host
-      seedColor={typeof accent === "string" ? accent : undefined}
-      colorScheme="dark"
-      {...props}
-    />
-  );
-}
-
-/**
- * A grouped native form on the app's background (SwiftUI's own is pure
- * black), filling its screen.
+ * A grouped native form on the app's grouped background (SwiftUI's own is
+ * pure black in dark mode), filling its screen.
  */
 export function Form({ children }: { children: ReactNode }) {
   return (
-    <FormHost style={{ flex: 1 }} className="bg-background">
+    <NativeHost style={{ flex: 1 }} className="bg-background-grouped">
       <FieldGroup modifiers={[scrollContentBackground("hidden")]}>
         {children}
       </FieldGroup>
-    </FormHost>
+    </NativeHost>
   );
 }
 

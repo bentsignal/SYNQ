@@ -32,7 +32,11 @@ export function LinkRow({
               {value}
             </SwiftText>
           )}
-          <Image systemName="chevron.right" size={13} color={muted ?? "gray"} />
+          <Image
+            systemName="chevron.right"
+            size={13}
+            color={muted ?? "secondary"}
+          />
         </HStack>
       }
       onPress={onPress}

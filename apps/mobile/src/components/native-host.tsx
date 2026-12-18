@@ -1,32 +1,28 @@
 import type { ComponentProps } from "react";
 import { Host } from "@expo/ui";
-import { useCSSVariable } from "uniwind";
+import { useCSSVariable, useUniwind } from "uniwind";
+
+import type { TokenName } from "~/features/preferences/palette";
 
 /**
- * `@expo/ui` Host, always dark (SYNQ is), tinted with the person's accent,
+ * The scheme Uniwind draws this part of the app in: the system's, or the
+ * player's dark one inside `PlayerTheme`.
+ */
+export function useScheme() {
+  return useUniwind().theme === "light" ? "light" : "dark";
+}
+
+/**
+ * `@expo/ui` Host in the scheme around it, tinted with the person's accent,
  * so SwiftUI controls match the Uniwind theme.
  */
 export function NativeHost(props: ComponentProps<typeof Host>) {
-  const accent = useCSSVariable("--color-accent");
-  return (
-    <Host
-      colorScheme="dark"
-      seedColor={typeof accent === "string" ? accent : undefined}
-      {...props}
-    />
-  );
+  const accent = useNativeColor("--color-accent");
+  return <Host colorScheme={useScheme()} seedColor={accent} {...props} />;
 }
 
-/** A theme color for SwiftUI modifiers, which take plain color strings. */
-export function useNativeColor(
-  name:
-    | "--color-accent"
-    | "--color-background"
-    | "--color-background-elevated"
-    | "--color-fill"
-    | "--color-muted"
-    | "--color-separator",
-) {
+/** A theme color for SwiftUI modifiers and native views, which take plain color strings. */
+export function useNativeColor(name: TokenName) {
   const value = useCSSVariable(name);
   return typeof value === "string" ? value : undefined;
 }

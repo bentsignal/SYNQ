@@ -2,7 +2,9 @@ import { useSyncExternalStore } from "react";
 
 import type { ThemeId } from "./themes";
 import { readJson, writeJson } from "~/lib/kv";
-import { applyTheme, DEFAULT_THEME, isThemeId } from "./themes";
+import { applyTheme } from "./apply-theme";
+import { followContrast, getContrast, subscribeContrast } from "./contrast";
+import { DEFAULT_THEME, isThemeId } from "./themes";
 
 const STORAGE_KEY = "synq.preferences";
 
@@ -38,16 +40,21 @@ export function preferencesFrom(stored: unknown) {
 let current = readJson(STORAGE_KEY, preferencesFrom);
 const listeners = new Set<() => void>();
 
-/** Applies saved preferences; call once before the first render. */
+/**
+ * Applies saved preferences, and follows Increase Contrast; call once before
+ * the first render.
+ */
 export function applyStoredPreferences() {
-  applyTheme(current.theme);
+  applyTheme(current.theme, getContrast());
+  subscribeContrast(() => applyTheme(current.theme, getContrast()));
+  followContrast();
 }
 
 /** Replaces every preference at once (the 2.5.2 import, a restore). */
 export function replacePreferences(next: Preferences) {
   current = next;
   writeJson(STORAGE_KEY, current);
-  applyTheme(current.theme);
+  applyTheme(current.theme, getContrast());
   for (const listener of listeners) listener();
 }
 

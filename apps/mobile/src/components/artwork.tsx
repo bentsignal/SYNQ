@@ -35,7 +35,7 @@ const PLACEHOLDER_SYMBOL = {
  * on every mount at full size, so every row decoded a 1500 px cover beside
  * its 200 px one. Artists are circles.
  * A hairline edge, drawn over the art, keeps dark covers off the dark
- * background. Nothing sits behind the art or around it, so a cover with
+ * background (and light ones off the light). Nothing sits behind the art or around it, so a cover with
  * clear corners shows only what's behind the whole component.
  */
 export function Artwork({
@@ -81,7 +81,7 @@ export function Artwork({
         />
       )}
       <View
-        className="border-hairline absolute inset-0 border-white/10"
+        className="border-hairline border-foreground/10 absolute inset-0"
         pointerEvents="none"
         style={{ borderRadius: corner }}
       />
@@ -146,7 +146,7 @@ export function SeamlessArtwork({
         />
       )}
       <View
-        className="border-hairline absolute inset-0 border-white/10"
+        className="border-hairline border-foreground/10 absolute inset-0"
         pointerEvents="none"
         style={{ borderRadius: corner }}
       />

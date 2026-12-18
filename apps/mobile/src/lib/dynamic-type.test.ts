@@ -5,7 +5,6 @@ import {
   barMaxMultiplier,
   categoryOf,
   rowHeight,
-  styleMultiplier,
   typeScale,
 } from "./dynamic-type.ts";
 
@@ -53,7 +52,6 @@ void describe("typeScale", () => {
   void test("stops bar text at the largest standard size", () => {
     assert.equal(typeScale(3.571, { bar: true }).size("body"), 23);
     assert.equal(barMaxMultiplier("body"), 23 / 17);
-    assert.equal(styleMultiplier("body", 3.571, { bar: true }), 23 / 17);
   });
 });
 

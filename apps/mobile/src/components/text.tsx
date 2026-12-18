@@ -23,7 +23,7 @@ const STYLE_CLASSES = new Map<string, TextStyleName>([
 ]);
 
 /** The text style a class list sets, `body` when it sets none. */
-export function textStyleOf(className: string | undefined) {
+function textStyleOf(className: string | undefined) {
   for (const name of className?.split(/\s+/) ?? []) {
     const style = STYLE_CLASSES.get(name);
     if (style !== undefined) return style;
@@ -35,7 +35,8 @@ export interface TextProps extends NativeTextProps {
   /**
    * Text in a bar of fixed height (the mini player, a toolbar): it grows to
    * the largest standard size, never the accessibility sizes, as iOS's own
-   * bars do. Pair it with the Large Content Viewer (`LargeContent`).
+   * bars do. Pair it with the Large Content Viewer
+   * (`accessibilityShowsLargeContentViewer` on the bar).
    */
   bar?: boolean;
 }

@@ -92,21 +92,6 @@ export function typeScale(
 export type TypeScale = ReturnType<typeof typeScale>;
 
 /**
- * How much a style grows at `fontScale`, over the default size: for spacing
- * and symbols that grow with their text.
- */
-export function styleMultiplier(
-  style: TextStyleName,
-  fontScale: number,
-  options?: { bar?: boolean },
-) {
-  return (
-    typeScale(fontScale, options).size(style) /
-    pointSize(style, DEFAULT_CATEGORY)
-  );
-}
-
-/**
  * The most a style grows in a bar, for `maxFontSizeMultiplier`: to its size
  * at the largest standard size (xxxLarge), never the accessibility sizes,
  * which a bar of fixed height can't hold. iOS's own bars stop there too, and

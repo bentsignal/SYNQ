@@ -300,6 +300,172 @@ const noLayoutAnimation: Rule.RuleModule = {
   },
 };
 
+const unscaledTextMessage = (what: string) =>
+  `${what} doesn't follow the person's text size. Use \`Text\` from ~/components/text with a text style class (text-body, text-subhead, ...), which scales as its iOS text style; in SwiftUI, \`font({ textStyle })\`. Text in a bar of fixed height takes \`Text\`'s \`bar\` (docs/ui.md → Text size).`;
+
+/** A class that sets a fixed font size: `text-[17px]`. */
+const FIXED_TEXT_CLASS = /(?:^|\s)text-\[\d/;
+
+/**
+ * Text must scale with Dynamic Type, at every size up to AX5, as iOS's own
+ * does. This flags the ways to write text that doesn't: React Native's `Text`
+ * (it scales every size by one factor, so a title gets twice too big) instead
+ * of the app's, a fixed `fontSize` or `text-[17px]`, a SwiftUI `font({ size })`
+ * without a `textStyle`, and turning scaling off or capping it.
+ */
+const scaledText: Rule.RuleModule = {
+  meta: {
+    type: "problem",
+    docs: { description: "Require text that scales with Dynamic Type" },
+    schema: [],
+  },
+  create(context) {
+    const isTextModule = context.filename.endsWith("src/components/text.tsx");
+    return {
+      ImportDeclaration(node) {
+        if (isTextModule || node.source.value !== "react-native") return;
+        for (const specifier of node.specifiers) {
+          if (
+            specifier.type === "ImportSpecifier" &&
+            specifier.imported.type === "Identifier" &&
+            specifier.imported.name === "Text"
+          ) {
+            context.report({
+              message: unscaledTextMessage("React Native's `Text`"),
+              node: specifier,
+            });
+          }
+        }
+      },
+      "JSXOpeningElement > JSXMemberExpression[object.name='Animated'][property.name='Text']"(
+        node: Rule.Node,
+      ) {
+        context.report({
+          message: unscaledTextMessage("`Animated.Text` (use `AnimatedText`)"),
+          node,
+        });
+      },
+      Literal(node) {
+        if (
+          typeof node.value === "string" &&
+          FIXED_TEXT_CLASS.test(node.value)
+        ) {
+          context.report({
+            message: unscaledTextMessage("A fixed text size class"),
+            node,
+          });
+        }
+      },
+      TemplateElement(node) {
+        if (FIXED_TEXT_CLASS.test(node.value.raw)) {
+          context.report({
+            message: unscaledTextMessage("A fixed text size class"),
+            node: node as unknown as Rule.Node,
+          });
+        }
+      },
+      Property(node) {
+        if (keyName(node) === "fontSize") {
+          context.report({
+            message: unscaledTextMessage("A fixed `fontSize`"),
+            node,
+          });
+        }
+      },
+      CallExpression(node) {
+        if (node.callee.type !== "Identifier" || node.callee.name !== "font") {
+          return;
+        }
+        const [options] = node.arguments;
+        if (options?.type !== "ObjectExpression") return;
+        const keys = options.properties.flatMap((property) =>
+          property.type === "Property" ? [keyName(property)] : [],
+        );
+        if (keys.includes("size") && !keys.includes("textStyle")) {
+          context.report({
+            message: unscaledTextMessage(
+              "`font({ size })` without a `textStyle`",
+            ),
+            node,
+          });
+        }
+      },
+      JSXAttribute(node: Rule.Node) {
+        if (isTextModule || node.type !== "JSXAttribute") return;
+        const { name } = node.name as { name: unknown };
+        if (name === "allowFontScaling" || name === "maxFontSizeMultiplier") {
+          context.report({
+            message: unscaledTextMessage(`\`${String(name)}\``),
+            node,
+          });
+        }
+      },
+    };
+  },
+};
+
+/** SCREAMING_CASE: a module constant. */
+const CONSTANT_NAME = /^[A-Z][A-Z0-9_]*$/;
+
+/** Whether an expression is only numbers and module constants: a fixed size. */
+function isFixedSize(node: unknown): boolean {
+  const typed = node as Rule.Node | null;
+  if (typed === null) return false;
+  switch (typed.type) {
+    case "Literal":
+      return typeof typed.value === "number";
+    case "Identifier":
+      return CONSTANT_NAME.test(typed.name);
+    case "BinaryExpression":
+      return isFixedSize(typed.left) && isFixedSize(typed.right);
+    case "ArrowFunctionExpression":
+      return typed.body.type !== "BlockStatement" && isFixedSize(typed.body);
+    default:
+      return false;
+  }
+}
+
+const fixedRowMessage =
+  "A row height that doesn't come from the text size: at large text sizes its text is clipped. Derive it from `useTypeScale()` (`rowHeight` in ~/lib/dynamic-type, or a row's own layout, like `songRowLayout`), so rows grow with their text and lists still lay them out without measuring (docs/ui.md → Text size).";
+
+/**
+ * Lists lay rows out by a fixed height, which must grow with the row's text,
+ * or large text sizes clip it. This flags a list's `getFixedItemSize` and a
+ * `NativeRow`'s `height` that are only numbers and constants.
+ */
+const derivedRowHeight: Rule.RuleModule = {
+  meta: {
+    type: "problem",
+    docs: { description: "Require row heights derived from the text size" },
+    schema: [],
+  },
+  create(context) {
+    return {
+      JSXAttribute(node: Rule.Node) {
+        if (node.type !== "JSXAttribute") return;
+        const name = (node.name as { name: unknown }).name;
+        const element = (
+          node as unknown as { parent: { name?: { name?: unknown } } }
+        ).parent;
+        const checked =
+          name === "getFixedItemSize" ||
+          (name === "height" && element.name?.name === "NativeRow");
+        const value = node.value as {
+          type: string;
+          expression?: unknown;
+        } | null;
+        if (
+          checked &&
+          value?.type === "JSXExpressionContainer" &&
+          isFixedSize(value.expression)
+        ) {
+          context.report({ message: fixedRowMessage, node });
+        }
+      },
+    };
+  },
+};
+
 export default defineConfig(
   // Expo config plugins are build-time CommonJS scripts, and dev/ holds the
   // sample library's generator, a plain Node script.
@@ -314,13 +480,17 @@ export default defineConfig(
       synq: {
         rules: {
           "debounced-search": debouncedSearch,
+          "derived-row-height": derivedRowHeight,
           "no-layout-animation": noLayoutAnimation,
+          "scaled-text": scaledText,
         },
       },
     },
     rules: {
       "synq/debounced-search": "error",
+      "synq/derived-row-height": "error",
       "synq/no-layout-animation": "error",
+      "synq/scaled-text": "error",
     },
   },
 );

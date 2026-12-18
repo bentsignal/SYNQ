@@ -1,15 +1,20 @@
-import { Text, View } from "react-native";
+import { View } from "react-native";
 
 import type { SongListItem } from "@synq/db";
 
 import { Artwork, SeamlessArtwork } from "~/components/artwork";
 import { SymbolIcon } from "~/components/symbol-icon";
+import { Text, useTypeScale } from "~/components/text";
+import { queueRowLayout } from "~/lib/row-layout";
 import { artistLine } from "./tracks";
 
-/** Every queue row's height: the list places rows by it, on the UI thread. */
-export const QUEUE_ROW_HEIGHT = 60;
 export const QUEUE_HANDLE_WIDTH = 56;
 const ARTWORK = 44;
+
+/** Every queue row's height at the person's text size. */
+export function useQueueRowHeight() {
+  return queueRowLayout(useTypeScale()).height;
+}
 
 /**
  * What a queue row shows: artwork, title, artist. `seamless` for the song
@@ -24,14 +29,12 @@ export function QueueRow({
   seamless?: boolean;
 }) {
   const Cover = seamless ? SeamlessArtwork : Artwork;
+  const { height, titleLines } = queueRowLayout(useTypeScale());
   return (
-    <View
-      className="flex-row items-center gap-3 pl-4"
-      style={{ height: QUEUE_ROW_HEIGHT }}
-    >
+    <View className="flex-row items-center gap-3 pl-4" style={{ height }}>
       <Cover artwork={song.artwork} placeholder="song" size={ARTWORK} />
       <View className="flex-1">
-        <Text numberOfLines={1} className="text-body text-foreground">
+        <Text numberOfLines={titleLines} className="text-body text-foreground">
           {song.title}
         </Text>
         <Text numberOfLines={1} className="text-subhead text-muted">

@@ -1,4 +1,4 @@
-import { Text, View } from "react-native";
+import { View } from "react-native";
 
 import type { SongListItem } from "@synq/db";
 import { listLikedSongIds } from "@synq/db";
@@ -8,20 +8,24 @@ import { Artwork } from "~/components/artwork";
 import { menuActionByKey } from "~/components/menu";
 import { NativeRow } from "~/components/native-row";
 import { SymbolIcon } from "~/components/symbol-icon";
+import { Text, useTypeScale } from "~/components/text";
 import { useNowPlaying } from "~/features/player/now-playing";
 import { cn } from "~/lib/cn";
+import { songRowLayout } from "~/lib/row-layout";
 import { songDetail } from "./format";
 import { useLibraryQuery } from "./queries";
 import { songMenu } from "./song-menu";
-
-/** Every song row's height, so lists can lay rows out before measuring. */
-export const SONG_ROW_HEIGHT = 64;
 
 const ARTWORK_SIZE = 48;
 /** The track number column on album pages, in place of artwork. */
 const TRACK_WIDTH = 28;
 const LEADING = 16;
 const GAP = 12;
+
+/** Every song row's height at the person's text size. */
+export function useSongRowHeight() {
+  return songRowLayout(useTypeScale()).height;
+}
 
 /** Whether the song is in Liked Songs (one shared read for every row). */
 export function useIsLiked(songId: number) {
@@ -108,11 +112,12 @@ export function SongRow({
   const playing = nowPlaying === "playing";
   const detail = subtitle === undefined ? songDetail(song) : subtitle;
   const menu = songMenu(song, { ...place, liked });
+  const { height, titleLines } = songRowLayout(useTypeScale());
   const textInset =
     LEADING + (track === undefined ? ARTWORK_SIZE : TRACK_WIDTH) + GAP;
   return (
     <NativeRow
-      height={SONG_ROW_HEIGHT}
+      height={height}
       label={detail === null ? song.title : `${song.title}, ${detail}`}
       menu={menu}
       separatorInset={textInset}
@@ -128,7 +133,7 @@ export function SongRow({
         <View className="flex-row items-center gap-1.5">
           {current && track === undefined && <PlayingMark playing={playing} />}
           <Text
-            numberOfLines={1}
+            numberOfLines={titleLines}
             className={cn(
               "text-body flex-shrink",
               current ? "text-accent" : "text-foreground",

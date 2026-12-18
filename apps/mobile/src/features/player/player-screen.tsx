@@ -4,6 +4,9 @@ import { useIsFocused } from "expo-router";
 
 import type { SongListItem } from "@synq/db";
 
+import type { TypeScale } from "~/lib/dynamic-type";
+import { useTypeScale } from "~/components/text";
+import { typeScale } from "~/lib/dynamic-type";
 import { usePlayer } from "./hooks";
 import { LikeButton } from "./like-button";
 import { MarqueeText } from "./marquee-text";
@@ -23,6 +26,16 @@ import { artistLine } from "./tracks";
 import { useCurrentSong } from "./use-player-songs";
 import { VolumeSlider } from "./volume-slider";
 
+/** The title, artist, and times: the text that grows with the text size. */
+function playerTextHeight(scale: TypeScale) {
+  return (
+    scale.lineHeight("title2") +
+    scale.lineHeight("body") +
+    scale.lineHeight("caption1")
+  );
+}
+const DEFAULT_TEXT_HEIGHT = playerTextHeight(typeScale(1));
+
 /** One gap between the rows: a share of what the artwork and rows leave. */
 function Gap({ share }: { share: number }) {
   return <View style={{ flex: share, minHeight: PLAYER_GAP_MIN }} />;
@@ -36,6 +49,7 @@ function Gap({ share }: { share: number }) {
 export function PlayerScreen() {
   const { height, width } = useWindowDimensions();
   const insets = useSafeAreaInsets();
+  const textGrowth = playerTextHeight(useTypeScale()) - DEFAULT_TEXT_HEIGHT;
   const entryKey = usePlayer((state) => state.current?.key ?? null);
   const songId = usePlayer((state) => state.current?.songId ?? null);
   const playing = usePlayer((state) => isPlaying(state.status));
@@ -50,7 +64,7 @@ export function PlayerScreen() {
           <PlayerArtwork
             artwork={artwork}
             playing={playing}
-            size={playerArtworkSize(width, height)}
+            size={playerArtworkSize(width, height, textGrowth)}
           />
         </View>
         <View className="flex-1 px-8">

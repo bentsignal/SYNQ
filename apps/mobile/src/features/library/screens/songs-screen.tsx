@@ -11,7 +11,7 @@ import {
   NoResults,
   useSearchableList,
 } from "../searchable-list";
-import { SONG_ROW_HEIGHT, SongRow } from "../song-row";
+import { SongRow, useSongRowHeight } from "../song-row";
 import { songSort } from "../sort";
 import { SortToolbar } from "../sort-toolbar";
 
@@ -27,6 +27,7 @@ function Empty({ query }: { query: string }) {
 /** Every song, sortable and searchable, with Play and Shuffle on top. */
 export default function SongsScreen() {
   const sort = songSort.useValue();
+  const songRowHeight = useSongRowHeight();
   const { items, query, search, empty } = useSearchableList({
     key: ["songs", sort.key, sort.order],
     reads: CATALOG_TABLES,
@@ -44,8 +45,8 @@ export default function SongsScreen() {
       <ScreenList
         data={items}
         keyExtractor={(song) => String(song.id)}
-        getFixedItemSize={() => SONG_ROW_HEIGHT}
-        estimatedItemSize={SONG_ROW_HEIGHT}
+        getFixedItemSize={() => songRowHeight}
+        estimatedItemSize={songRowHeight}
         ListHeaderComponent={
           empty ? null : <PlayShuffleButtons songIds={ids} source={SOURCE} />
         }

@@ -6,7 +6,7 @@ import { DarkTheme, DefaultTheme, Stack, ThemeProvider } from "expo-router";
 import { QueryClientProvider } from "@tanstack/react-query";
 import { useCSSVariable } from "uniwind";
 
-import { useScheme } from "~/components/native-host";
+import { useNativeColor, useScheme } from "~/components/native-host";
 import { devAutomation } from "~/features/dev/dev-only";
 import { downloadFeature } from "~/features/download/feature";
 import { ExportBanner } from "~/features/export/export-banner";
@@ -85,6 +85,13 @@ const EQUALIZER_SHEET = {
 /** The tabs, with the library's sheets over them (docs/ui.md → Editing). */
 function RootStack() {
   const { height } = useWindowDimensions();
+  // In light mode the glass over the dark player is a mid-gray that gray
+  // text can't read on, so the queue is a solid sheet; in dark it's glass.
+  const background = useNativeColor("--color-background");
+  const queueBackground =
+    useScheme() === "light" && background !== undefined
+      ? { backgroundColor: background }
+      : undefined;
   return (
     <Stack screenOptions={{ headerShown: false }}>
       <Stack.Screen name="(tabs)" />
@@ -137,6 +144,7 @@ function RootStack() {
       <Stack.Screen
         name="queue"
         options={{
+          contentStyle: queueBackground,
           headerShown: true,
           presentation: "formSheet",
           sheetAllowedDetents: [0.5, 1],

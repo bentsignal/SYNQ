@@ -5,6 +5,7 @@ import { FieldGroup, ListItem, Text } from "@expo/ui";
 
 import { NativeHost, useNativeColor } from "~/components/native-host";
 import { TextInput } from "~/components/text-input";
+import { FormSection } from "~/features/settings/form";
 import { fetchServerInfo, ServerError } from "../client";
 import { serverAddress } from "../contract";
 import { addServer, newServerId } from "../servers";
@@ -56,7 +57,7 @@ export function AddServerScreen() {
       </Stack.Toolbar>
       <NativeHost style={{ flex: 1 }}>
         <FieldGroup>
-          <FieldGroup.Section title="Address">
+          <FormSection title="Address">
             <TextInput
               autoFocus
               autoCapitalize="none"
@@ -65,7 +66,7 @@ export function AddServerScreen() {
               placeholder="https://"
               onChangeText={setAddress}
             />
-          </FieldGroup.Section>
+          </FormSection>
           {checking ? (
             <FieldGroup.Section>
               <ListItem>

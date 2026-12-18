@@ -15,7 +15,7 @@ import type { Download } from "../engine";
 import { NativeHost, useNativeColor } from "~/components/native-host";
 import { SymbolIcon } from "~/components/symbol-icon";
 import { TextInput } from "~/components/text-input";
-import { Row } from "~/features/settings/form";
+import { FormSection, Row } from "~/features/settings/form";
 import { selectionTick } from "~/lib/haptics";
 import { downloads, useDownloads } from "../downloads";
 import { downloadLine } from "../job-counts";
@@ -95,17 +95,17 @@ function ServerSection({
   const [only] = servers;
   if (only === undefined) {
     return (
-      <FieldGroup.Section title="Server">
+      <FormSection title="Server">
         <Row
           icon="plus"
           label="Add Server"
           onPress={() => router.push("/import/download/add-server")}
         />
-      </FieldGroup.Section>
+      </FormSection>
     );
   }
   return (
-    <FieldGroup.Section title="Server">
+    <FormSection title="Server">
       {serverId !== null && servers.length > 1 ? (
         <Picker
           selectedValue={serverId}
@@ -125,7 +125,7 @@ function ServerSection({
         label={servers.length === 1 ? only.name : "Servers"}
         onPress={() => router.push("/import/download/servers")}
       />
-    </FieldGroup.Section>
+    </FormSection>
   );
 }
 
@@ -133,11 +133,11 @@ function DownloadRows() {
   const active = useDownloads();
   if (active.length === 0) return null;
   return (
-    <FieldGroup.Section title="Downloads">
+    <FormSection title="Downloads">
       {active.map((item) => (
         <DownloadRow key={item.key} download={item} />
       ))}
-    </FieldGroup.Section>
+    </FormSection>
   );
 }
 

@@ -8,7 +8,7 @@ import { FieldGroup, ListItem, Switch, Text } from "@expo/ui";
 import type { ServerInfo, ServerUsage } from "../contract";
 import type { DownloadServer } from "../servers";
 import { NativeHost, useNativeColor } from "~/components/native-host";
-import { Row } from "~/features/settings/form";
+import { FormSection, Row } from "~/features/settings/form";
 import { fetchServerInfo, ServerError } from "../client";
 import {
   removeServer,
@@ -111,7 +111,7 @@ export function ServerScreen() {
           <FieldGroup.Section>
             <StatusRows id={server.id} />
           </FieldGroup.Section>
-          <FieldGroup.Section title="Address">
+          <FormSection title="Address">
             <ListItem>
               <Text>{revealed ?? HIDDEN_ADDRESS}</Text>
             </ListItem>
@@ -125,7 +125,7 @@ export function ServerScreen() {
                 )
               }
             />
-          </FieldGroup.Section>
+          </FormSection>
           <FieldGroup.Section>
             <Switch
               label="Default Server"

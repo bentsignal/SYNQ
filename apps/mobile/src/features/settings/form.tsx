@@ -4,7 +4,7 @@ import { FieldGroup, ListItem, Switch, Text } from "@expo/ui";
 import { scrollContentBackground } from "@expo/ui/swift-ui/modifiers";
 
 import { HeaderGlass } from "~/components/header-glass";
-import { NativeHost } from "~/components/native-host";
+import { NativeHost, useNativeColor } from "~/components/native-host";
 import { SymbolIcon } from "~/components/symbol-icon";
 
 /**
@@ -12,12 +12,35 @@ import { SymbolIcon } from "~/components/symbol-icon";
  * pure black in dark mode), filling its screen.
  */
 export function Form({ children }: { children: ReactNode }) {
+  const background = useNativeColor("--color-background-grouped");
   return (
-    <NativeHost style={{ flex: 1 }} className="bg-background-grouped">
+    <NativeHost style={{ backgroundColor: background, flex: 1 }}>
       <FieldGroup modifiers={[scrollContentBackground("hidden")]}>
         {children}
       </FieldGroup>
     </NativeHost>
+  );
+}
+
+/**
+ * A form section, its title in `muted`: SwiftUI's own header gray is about
+ * 3.3:1 on the light grouped background.
+ */
+export function FormSection({
+  title,
+  children,
+}: {
+  title: string;
+  children: ReactNode;
+}) {
+  const muted = useNativeColor("--color-muted");
+  return (
+    <FieldGroup.Section>
+      <FieldGroup.SectionHeader>
+        <Text textStyle={{ color: muted }}>{title}</Text>
+      </FieldGroup.SectionHeader>
+      {children}
+    </FieldGroup.Section>
   );
 }
 

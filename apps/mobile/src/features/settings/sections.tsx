@@ -19,7 +19,7 @@ import { setPreference, usePreference } from "~/features/preferences/store";
 import { THEMES } from "~/features/preferences/themes";
 import { contactSupport } from "~/features/support/contact-support";
 import { selectionTick } from "~/lib/haptics";
-import { Row, SwitchRow } from "./form";
+import { FormSection, Row, SwitchRow } from "./form";
 import { useAppIcon } from "./use-app-icon";
 
 const LINKS = {
@@ -89,7 +89,7 @@ export function AppearanceSection() {
     setPreference("theme", id);
   }
   return (
-    <FieldGroup.Section title="Appearance">
+    <FormSection title="Appearance">
       <UIRow spacing={2}>
         {THEMES.map((option) => (
           <Swatch
@@ -108,7 +108,7 @@ export function AppearanceSection() {
           onPress={() => router.push("/settings/app-icon")}
         />
       )}
-    </FieldGroup.Section>
+    </FormSection>
   );
 }
 
@@ -116,7 +116,7 @@ export function PlaybackSection() {
   const router = useRouter();
   const haptics = usePreference("haptics");
   return (
-    <FieldGroup.Section title="Playback">
+    <FormSection title="Playback">
       {supportsEqualizer && (
         <Row
           icon="slider.vertical.3"
@@ -130,20 +130,20 @@ export function PlaybackSection() {
         value={haptics}
         onValueChange={(on) => setPreference("haptics", on)}
       />
-    </FieldGroup.Section>
+    </FormSection>
   );
 }
 
 export function LibrarySection() {
   const router = useRouter();
   return (
-    <FieldGroup.Section title="Library">
+    <FormSection title="Library">
       <Row
         icon="externaldrive"
         label="Backup & Restore"
         onPress={() => router.push("/settings/backup")}
       />
-    </FieldGroup.Section>
+    </FormSection>
   );
 }
 
@@ -160,7 +160,7 @@ function version() {
 export function AboutSection() {
   const muted = useNativeColor("--color-muted");
   return (
-    <FieldGroup.Section title="SYNQ">
+    <FormSection title="SYNQ">
       <Row
         icon="star"
         label="Rate SYNQ"
@@ -200,6 +200,6 @@ export function AboutSection() {
       <FieldGroup.SectionFooter>
         <Text textStyle={{ color: muted, fontSize: 13 }}>{version()}</Text>
       </FieldGroup.SectionFooter>
-    </FieldGroup.Section>
+    </FormSection>
   );
 }

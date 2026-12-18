@@ -21,6 +21,7 @@ public final class CarPlaySceneDelegate: UIResponder, CPTemplateApplicationScene
     self.interfaceController = interfaceController
     let player = CarPlayPlayer.shared
     player.start()
+    NowPlayingLike.shared.install()
     player.restoreIfIdle()
     let browser = CarPlayBrowser(interfaceController: interfaceController)
     self.browser = browser
@@ -61,6 +62,7 @@ final class CarPlayBrowser: NSObject, CPInterfaceControllerDelegate, @preconcurr
   private var shownButtons: ButtonState?
 
   private let images = ArtworkCache()
+  private var likeObserver: NSObjectProtocol?
 
   init(interfaceController: CPInterfaceController) {
     self.interfaceController = interfaceController
@@ -87,10 +89,23 @@ final class CarPlayBrowser: NSObject, CPInterfaceControllerDelegate, @preconcurr
     nowPlaying.isUpNextButtonEnabled = true
     nowPlaying.upNextTitle = "Up Next"
     nowPlaying.add(self)
+
+    // A like from the lock screen or Control Center (`NowPlayingLike`).
+    likeObserver = NotificationCenter.default.addObserver(
+      forName: LibraryReader.likedChanged, object: nil, queue: .main
+    ) { [weak self] _ in
+      MainActor.assumeIsolated {
+        guard let self else { return }
+        self.likedSongId = nil
+        self.playbackChanged()
+      }
+    }
   }
 
   func disconnect() {
     CPNowPlayingTemplate.shared.remove(self)
+    if let likeObserver { NotificationCenter.default.removeObserver(likeObserver) }
+    likeObserver = nil
   }
 
   // MARK: - Lists

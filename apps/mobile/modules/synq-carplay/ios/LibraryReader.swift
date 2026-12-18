@@ -230,6 +230,9 @@ enum LibraryReader {
 
   // MARK: - Liked Songs
 
+  /// Posted after a like or unlike written here.
+  static let likedChanged = Notification.Name("SynqLibraryLikedChanged")
+
   static func likedPlaylistId() -> Int? {
     read { db in
       try db.rows("SELECT id FROM playlists WHERE kind = 'liked' LIMIT 1") { $0.int(0) }.first
@@ -255,6 +258,7 @@ enum LibraryReader {
   static func setLiked(songId: Int, _ liked: Bool) -> Bool {
     guard let playlistId = likedPlaylistId() else { return false }
     let now = Int(Date().timeIntervalSince1970 * 1000)
+    defer { NotificationCenter.default.post(name: likedChanged, object: nil) }
     return write { db in
       if liked {
         try db.run(

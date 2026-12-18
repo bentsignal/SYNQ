@@ -10,6 +10,12 @@ public final class SynqCarPlayModule: Module {
 
     Events("session", "library")
 
+    OnCreate {
+      DispatchQueue.main.async {
+        MainActor.assumeIsolated { NowPlayingLike.shared.install() }
+      }
+    }
+
     // While JavaScript listens, it saves the session itself.
     OnStartObserving("session") {
       let module = ModuleBox(self)

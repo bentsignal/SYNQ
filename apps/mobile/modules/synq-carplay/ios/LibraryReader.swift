@@ -1,18 +1,11 @@
 import Foundation
-import SQLite3
+import SynqLibrary
 
-// Reads the library (`Documents/SQLite/library.db`, written by JavaScript
-// through expo-sqlite and drizzle; schema in packages/db/src/schema.ts)
-// straight from SQLite, so CarPlay works before React Native starts. Every
-// call opens the file and closes it again: a backup restore replaces the file,
-// and a connection held open would keep reading the old one. The one write is
-// a like, made the way `setSongLiked` makes it.
-//
-// Self-contained on purpose: another native entry point (Siri) may grow its own
-// reader, and whichever lands second should move onto the first.
-
-/// `Documents/`, which stored paths are relative to.
-let documentsURL = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask)[0]
+// CarPlay's lists, read from the library (`Documents/SQLite/library.db`)
+// through the store native code shares (`LibraryStore` in
+// modules/synq-library), so CarPlay works before React Native starts. Likes
+// are the store's (`LibraryStore.setLiked`); the one write here is
+// `last_played_at` for Recents.
 
 /// Where a list of songs comes from. `kind` and `id` match JavaScript's
 /// `PlaybackSource`, so the session and Recents read the same.
@@ -86,10 +79,6 @@ struct LibraryCollection {
 }
 
 enum LibraryReader {
-  static var databaseURL: URL {
-    documentsURL.appendingPathComponent("SQLite/library.db")
-  }
-
   // MARK: - Browsing
 
   /// Liked Songs, then the user's playlists newest first, as the Playlists
@@ -228,51 +217,7 @@ enum LibraryReader {
     } ?? []
   }
 
-  // MARK: - Liked Songs
-
-  static func likedPlaylistId() -> Int? {
-    read { db in
-      try db.rows("SELECT id FROM playlists WHERE kind = 'liked' LIMIT 1") { $0.int(0) }.first
-    }.flatMap { $0 }
-  }
-
-  static func isLiked(songId: Int) -> Bool {
-    read { db in
-      try db.rows(
-        """
-        SELECT 1 FROM playlist_songs ps JOIN playlists p ON p.id = ps.playlist_id
-        WHERE p.kind = 'liked' AND ps.song_id = ?1 LIMIT 1
-        """,
-        [songId]
-      ) { _ in true }.isEmpty == false
-    } ?? false
-  }
-
-  /// Adds the song to the end of Liked Songs, or removes it, like
-  /// `setSongLiked`. Returns false when nothing could be written (no Liked
-  /// Songs playlist yet: JavaScript creates it after the first launch's import).
-  @discardableResult
-  static func setLiked(songId: Int, _ liked: Bool) -> Bool {
-    guard let playlistId = likedPlaylistId() else { return false }
-    let now = Int(Date().timeIntervalSince1970 * 1000)
-    return write { db in
-      if liked {
-        try db.run(
-          """
-          INSERT OR IGNORE INTO playlist_songs (playlist_id, song_id, position)
-          SELECT ?1, ?2, COALESCE(CAST(MAX(position) AS INTEGER), 0) + 1
-          FROM playlist_songs WHERE playlist_id = ?1
-          """,
-          [playlistId, songId]
-        )
-      } else {
-        try db.run("DELETE FROM playlist_songs WHERE playlist_id = ?1 AND song_id = ?2", [playlistId, songId])
-      }
-      if db.changes > 0 {
-        try db.run("UPDATE playlists SET updated_at = ?1 WHERE id = ?2", [now, playlistId])
-      }
-    }
-  }
+  // MARK: - Recents
 
   /// When a list was last played from, for Home's Recents (`playedItem`,
   /// `recordPlayed`). From all songs it's the song chosen, and Shuffle
@@ -341,115 +286,10 @@ enum LibraryReader {
   // MARK: - Connections
 
   private static func read<T>(_ body: (Database) throws -> T) -> T? {
-    guard let db = Database(url: databaseURL, readOnly: true) else { return nil }
-    return try? body(db)
+    LibraryStore.app.read(body)
   }
 
-  @discardableResult
-  private static func write(_ body: (Database) throws -> Void) -> Bool {
-    guard let db = Database(url: databaseURL, readOnly: false) else { return false }
-    do {
-      try db.run("BEGIN IMMEDIATE")
-      try body(db)
-      try db.run("COMMIT")
-      return true
-    } catch {
-      try? db.run("ROLLBACK")
-      return false
-    }
+  private static func write(_ body: (Database) throws -> Void) {
+    LibraryStore.app.write(body)
   }
 }
-
-// MARK: - SQLite
-
-struct SQLiteError: Error {
-  var message: String
-}
-
-/// A connection to an existing database file; never creates one.
-final class Database {
-  private var handle: OpaquePointer?
-
-  init?(url: URL, readOnly: Bool) {
-    guard FileManager.default.fileExists(atPath: url.path) else { return nil }
-    // Read-write even to read: a read-only connection can't open a WAL
-    // database whose `-shm` file isn't there yet. `query_only` keeps reads reads.
-    guard sqlite3_open_v2(url.path, &handle, SQLITE_OPEN_READWRITE | SQLITE_OPEN_NOMUTEX, nil) == SQLITE_OK else {
-      sqlite3_close(handle)
-      handle = nil
-      return nil
-    }
-    // JavaScript may be writing at the same moment.
-    sqlite3_busy_timeout(handle, 3000)
-    try? run(readOnly ? "PRAGMA query_only = ON" : "PRAGMA foreign_keys = ON")
-  }
-
-  deinit {
-    sqlite3_close_v2(handle)
-  }
-
-  var changes: Int { Int(sqlite3_changes(handle)) }
-
-  func run(_ sql: String, _ args: [Any] = []) throws {
-    let statement = try prepare(sql, args)
-    defer { sqlite3_finalize(statement) }
-    let result = sqlite3_step(statement)
-    guard result == SQLITE_DONE || result == SQLITE_ROW else { throw error() }
-  }
-
-  func rows<T>(_ sql: String, _ args: [Any] = [], map: (Row) throws -> T) throws -> [T] {
-    let statement = try prepare(sql, args)
-    defer { sqlite3_finalize(statement) }
-    var results: [T] = []
-    while true {
-      let result = sqlite3_step(statement)
-      if result == SQLITE_DONE { break }
-      guard result == SQLITE_ROW else { throw error() }
-      results.append(try map(Row(statement: statement)))
-    }
-    return results
-  }
-
-  private func prepare(_ sql: String, _ args: [Any]) throws -> OpaquePointer? {
-    var statement: OpaquePointer?
-    guard sqlite3_prepare_v2(handle, sql, -1, &statement, nil) == SQLITE_OK else { throw error() }
-    for (offset, arg) in args.enumerated() {
-      let index = Int32(offset + 1)
-      switch arg {
-      case let value as Int:
-        sqlite3_bind_int64(statement, index, Int64(value))
-      case let value as Double:
-        sqlite3_bind_double(statement, index, value)
-      case let value as String:
-        sqlite3_bind_text(statement, index, value, -1, SQLITE_TRANSIENT_DESTRUCTOR)
-      default:
-        sqlite3_bind_null(statement, index)
-      }
-    }
-    return statement
-  }
-
-  private func error() -> SQLiteError {
-    SQLiteError(message: String(cString: sqlite3_errmsg(handle)))
-  }
-}
-
-struct Row {
-  let statement: OpaquePointer?
-
-  func isNull(_ column: Int32) -> Bool {
-    sqlite3_column_type(statement, column) == SQLITE_NULL
-  }
-
-  func int(_ column: Int32) -> Int {
-    Int(sqlite3_column_int64(statement, column))
-  }
-
-  func text(_ column: Int32) -> String? {
-    guard let pointer = sqlite3_column_text(statement, column) else { return nil }
-    return String(cString: pointer)
-  }
-}
-
-/// SQLite copies bound text before `bind` returns.
-private let SQLITE_TRANSIENT_DESTRUCTOR = unsafeBitCast(-1, to: sqlite3_destructor_type.self)

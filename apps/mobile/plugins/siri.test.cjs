@@ -1,6 +1,8 @@
 const assert = require("node:assert/strict");
+const fs = require("node:fs");
+const path = require("node:path");
 const { test } = require("node:test");
-const { addSiriToAppDelegate } = require("./with-siri.cjs");
+const { addSiriToAppDelegate, INTENTS } = require("./with-siri.cjs");
 
 const TEMPLATE = `internal import Expo
 import React
@@ -9,12 +11,19 @@ import React
 class AppDelegate: ExpoAppDelegate {
   var window: UIWindow?
 
+  public override func application(
+    _ application: UIApplication,
+    didFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey: Any]? = nil
+  ) -> Bool {
+    return super.application(application, didFinishLaunchingWithOptions: launchOptions)
+  }
+
   // Linking API
   public override func application() {}
 }
 `;
 
-test("adds the Siri intent handler to the AppDelegate, once", () => {
+test("adds the Siri intent handler and the shortcuts' start to the AppDelegate, once", () => {
   const once = addSiriToAppDelegate(TEMPLATE);
   assert.match(
     once,
@@ -25,6 +34,10 @@ test("adds the Siri intent handler to the AppDelegate, once", () => {
   assert.ok(
     once.indexOf("SiriIntents.handler(") < once.indexOf("// Linking API"),
   );
+  assert.ok(
+    once.indexOf("SynqShortcutsUpdater.start()") <
+      once.indexOf("return super.application(application, didFinishLaunchingWithOptions"),
+  );
   assert.equal(addSiriToAppDelegate(once), once);
 });
 
@@ -33,4 +46,51 @@ test("fails loudly when the AppDelegate template changes", () => {
     () => addSiriToAppDelegate("class AppDelegate {}"),
     /with-siri/,
   );
+});
+
+const SIRI = path.join(__dirname, "../modules/synq-siri");
+
+test("declares every SiriKit intent the module handles", () => {
+  const swift = fs.readFileSync(path.join(SIRI, "ios/SiriIntents.swift"), "utf8");
+  const handled = [...swift.matchAll(/case is (IN\w+Intent):/g)].map((m) => m[1]);
+  assert.deepEqual([...handled].sort(), [...INTENTS].sort());
+});
+
+test("the App Intents keep their names, which Shortcuts saves", () => {
+  // A shortcut someone made refers to an action by its type's name: renaming
+  // one breaks their shortcuts and Action Button.
+  const swift = fs.readFileSync(path.join(SIRI, "app/SynqAppIntents.swift"), "utf8");
+  const intents = [...swift.matchAll(/^struct (\w+): (?:AudioPlaybackIntent|AppIntent) \{/gm)].map(
+    (m) => m[1],
+  );
+  assert.deepEqual(intents.sort(), [
+    "AddSongToPlaylistIntent",
+    "LikeSongIntent",
+    "NextSongIntent",
+    "PauseIntent",
+    "PlayAlbumIntent",
+    "PlayArtistIntent",
+    "PlayPlaylistIntent",
+    "PlaySongIntent",
+    "PreviousSongIntent",
+    "ResumeIntent",
+    "ShuffleAllIntent",
+    "UnlikeSongIntent",
+  ]);
+  const entities = [...swift.matchAll(/^struct (\w+): AppEntity \{/gm)].map((m) => m[1]);
+  assert.deepEqual(entities.sort(), [
+    "AlbumEntity",
+    "ArtistEntity",
+    "PlaylistEntity",
+    "SongEntity",
+  ]);
+});
+
+test("every App Shortcut phrase names the app", () => {
+  const swift = fs.readFileSync(path.join(SIRI, "app/SynqAppIntents.swift"), "utf8");
+  const provider = swift.slice(swift.indexOf("struct SynqShortcuts"));
+  const phrases = [...provider.matchAll(/^\s+"(.+)",$/gm)].map((m) => m[1]);
+  assert.ok(phrases.length > 10);
+  for (const phrase of phrases) assert.match(phrase, /\\\(\.applicationName\)/);
+  assert.equal(new Set(phrases).size, phrases.length);
 });

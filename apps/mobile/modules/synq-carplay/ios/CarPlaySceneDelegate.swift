@@ -1,6 +1,7 @@
 import CarPlay
 import MediaPlayer
 import SynqAudio
+import SynqLibrary
 import UIKit
 
 /// The CarPlay scene (`CPTemplateApplicationSceneSessionRoleApplication` in
@@ -61,6 +62,7 @@ final class CarPlayBrowser: NSObject, CPInterfaceControllerDelegate, @preconcurr
   private var shownButtons: ButtonState?
 
   private let images = ArtworkCache()
+  private var libraryObserver: NSObjectProtocol?
 
   init(interfaceController: CPInterfaceController) {
     self.interfaceController = interfaceController
@@ -87,10 +89,22 @@ final class CarPlayBrowser: NSObject, CPInterfaceControllerDelegate, @preconcurr
     nowPlaying.isUpNextButtonEnabled = true
     nowPlaying.upNextTitle = "Up Next"
     nowPlaying.add(self)
+
+    // Siri or Shortcuts liking the song playing turns the heart on here too.
+    libraryObserver = NotificationCenter.default.addObserver(
+      forName: LibraryChanges.notification, object: nil, queue: .main
+    ) { [weak self] _ in
+      MainActor.assumeIsolated {
+        self?.likedSongId = nil
+        self?.playbackChanged()
+      }
+    }
   }
 
   func disconnect() {
     CPNowPlayingTemplate.shared.remove(self)
+    if let libraryObserver { NotificationCenter.default.removeObserver(libraryObserver) }
+    libraryObserver = nil
   }
 
   // MARK: - Lists
@@ -201,7 +215,7 @@ final class CarPlayBrowser: NSObject, CPInterfaceControllerDelegate, @preconcurr
     let songId = player.currentSongId
     if songId != likedSongId {
       likedSongId = songId
-      likedNow = songId.map { LibraryReader.isLiked(songId: $0) }
+      likedNow = songId.map { LibraryStore.app.isLiked(songId: $0) }
     }
     updateButtons()
     if let upNext { reloadUpNext(upNext) }
@@ -216,7 +230,7 @@ final class CarPlayBrowser: NSObject, CPInterfaceControllerDelegate, @preconcurr
   private func updateButtons() {
     let player = CarPlayPlayer.shared
     show(ButtonState(
-      liked: LibraryReader.likedPlaylistId() == nil ? nil : likedNow,
+      liked: LibraryStore.app.likedPlaylistId() == nil ? nil : likedNow,
       shuffle: player.shuffle,
       repeatMode: player.repeatMode
     ))

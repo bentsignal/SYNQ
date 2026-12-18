@@ -1,4 +1,5 @@
 import Foundation
+import SynqLibrary
 
 /// The player's stored session (`apps/mobile/src/features/player/session.ts`,
 /// `StoredSession`), which JavaScript keeps in the kv store
@@ -15,13 +16,7 @@ struct PlayerSession {
   var repeatMode: String
 
   static func stored() -> PlayerSession? {
-    let path = Library.documents.appendingPathComponent("SQLite/preferences.db").path
-    guard let db = SQLiteReader(path: path) else { return nil }
-    var raw: String?
-    db.each("SELECT value FROM storage WHERE key = ?", ["synq.player.session"]) { raw = $0.text(0) }
-    guard let data = raw?.data(using: .utf8),
-      let json = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any]
-    else { return nil }
+    guard let json = SessionStore.read() else { return nil }
     let songIds = Self.indices(json["songIds"])
     let index = json["index"] as? Int ?? -1
     return PlayerSession(

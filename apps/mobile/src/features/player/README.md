@@ -66,11 +66,12 @@ is the same. Its Play Next songs are the cued run. Songs it added with Add to
 Queue can't be told from the list, so they stay where they are, at the end. A
 flagged entry that isn't in the unbroken run is inert until the run reaches it.
 
-## Siri
+## Siri and Shortcuts
 
 `modules/synq-siri` handles SiriKit's `INPlayMediaIntent` in the app ("Play
 Road Trip in SYNQ", "Shuffle my liked songs in SYNQ", "Play SYNQ"), on the lock
-screen and with the app closed. iOS can launch the app in the background for
+screen and with the app closed. Likes, adding to playlists, and SYNQ's
+Shortcuts actions are in its README. iOS can launch the app in the background for
 it, where React Native doesn't start (it starts with the phone's window scene),
 so Siri plays natively: it reads `library.db` and the stored session straight
 from SQLite, matches the request loosely (case, accents, punctuation, a leading
@@ -86,7 +87,8 @@ over (`adoptExternalPlay`) when the player starts, or on the `external` event
 while it runs: the queue keeps native's keys (`withEntryKeys`), so giving native
 the queue again changes nothing audible and adds the equalizers, which the
 native queue lacks until then. `synqDev.siri.play(type, name)` runs a request
-through all of it in a simulator, which can't talk to Siri.
+through all of it in a simulator, which can't talk to Siri; `like`, `add`,
+and `action` do the same for the rest.
 
 ## Startup
 

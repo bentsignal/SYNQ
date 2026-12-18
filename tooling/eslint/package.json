@@ -3,6 +3,7 @@
   "private": true,
   "type": "module",
   "exports": {
+    "./accessibility": "./accessibility.ts",
     "./base": "./base.ts",
     "./react": "./react.ts",
     "./syntax": "./syntax.ts"
@@ -11,6 +12,7 @@
     "clean": "git clean -xdf .cache .turbo node_modules",
     "format": "prettier --check . --ignore-path ../../.gitignore",
     "format:fix": "prettier --write . --ignore-path ../../.gitignore",
+    "test": "node --disable-warning=ExperimentalWarning --test '*.test.ts'",
     "typecheck": "tsgo --noEmit"
   },
   "dependencies": {

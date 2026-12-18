@@ -89,6 +89,28 @@ Shawn starts each feature or fix in its own T3 Code worktree and thread
 - Never commit directly to `main`. Do not leave work
   uncommitted between sessions; push it and note its state in the PR.
 
+## Accessibility
+
+Every UI change goes through the `accessibility` skill: build it in,
+verify it before handing back, and say in the PR what you checked. The
+skill is portable and Shawn copies it to other projects, so keep it free
+of SYNQ details; they go here.
+
+- Native first: native tabs and stacks, `@expo/ui` (SwiftUI) controls, SF
+  Symbols, and the text styles and color tokens in
+  `apps/mobile/src/global.css`, not hard-coded sizes or colors.
+- In your simulator, set the text size, appearance, and Increase Contrast
+  with `xcrun simctl ui <udid> content_size accessibility-extra-extra-extra-large`,
+  `appearance light|dark`, and `increase_contrast enabled`. Turn on Reduce
+  Motion in the simulator's Settings app.
+- VoiceOver doesn't run in the simulator. Read what it would say from
+  agent-device's `snapshot` (the accessibility tree), and give Shawn
+  VoiceOver steps to try on his phone with the PR.
+- Lint (`tooling/eslint/accessibility.ts`) flags a pressable without a role
+  or an accessible name, an icon-only button or menu without a label, and
+  text that can't scale or has a size cap. Turning one of those rules off
+  needs a reason after `--`.
+
 ## Releases
 
 Follow the `synq-release` skill and [docs/releasing.md](docs/releasing.md).

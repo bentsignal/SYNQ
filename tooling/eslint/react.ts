@@ -6,17 +6,20 @@ import { defineConfig } from "eslint/config";
 
 /**
  * React escape hatches need a reason. A comment that turns off the effect
- * ban (`no-restricted-syntax`), a hooks rule, or the React Compiler rule must
- * say why after `--`, as in
+ * ban (`no-restricted-syntax`), a hooks rule, the React Compiler rule, or an
+ * accessibility guard must say why after `--`, as in
  * `// eslint-disable-next-line no-restricted-syntax -- Subscribes to the OS keyboard.`
  */
 const GUARDED =
-  /\b(no-restricted-syntax|no-restricted-imports|react-hooks\/[\w-]+|react-compiler\/react-compiler)\b/;
+  /\b(no-restricted-syntax|no-restricted-imports|react-hooks\/[\w-]+|react-compiler\/react-compiler|accessibility\/[\w-]+)\b/;
 
 const requireReason: Rule.RuleModule = {
   meta: {
     type: "suggestion",
-    docs: { description: "Require a reason on disables of React rules" },
+    docs: {
+      description:
+        "Require a reason on disables of React and accessibility rules",
+    },
     schema: [],
   },
   create(context) {
@@ -31,7 +34,7 @@ const requireReason: Rule.RuleModule = {
           context.report({
             loc: comment.loc ?? { line: 1, column: 0 },
             message:
-              "Explain why this React rule is turned off: add ` -- <reason>` to the comment. Prefer fixing the code.",
+              "Explain why this rule is turned off: add ` -- <reason>` to the comment. Prefer fixing the code.",
           });
         }
       },

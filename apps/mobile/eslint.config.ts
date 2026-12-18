@@ -1,6 +1,7 @@
 import type { Rule } from "eslint";
 import { defineConfig } from "eslint/config";
 
+import { accessibilityConfig } from "@synq/eslint-config/accessibility";
 import { baseConfig, strictConfig } from "@synq/eslint-config/base";
 import { reactConfig } from "@synq/eslint-config/react";
 import { createStrictSyntax } from "@synq/eslint-config/syntax";
@@ -356,6 +357,7 @@ export default defineConfig(
   baseConfig,
   strictConfig,
   reactConfig,
+  accessibilityConfig,
   createStrictSyntax({ ts: true, react: true }),
   {
     files: ["src/**/*.ts", "src/**/*.tsx"],

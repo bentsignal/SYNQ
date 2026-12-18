@@ -1,13 +1,13 @@
-import type { SymbolViewProps } from "expo-symbols";
+import type { SFSymbol, SymbolViewProps } from "expo-symbols";
 import type { ComponentProps, ReactNode } from "react";
 import { FieldGroup, Host, ListItem, Text } from "@expo/ui";
+import { HStack, Image, Text as SwiftUIText, Toggle } from "@expo/ui/swift-ui";
 import {
-  HStack,
-  RNHostView,
-  Text as SwiftUIText,
-  Toggle,
-} from "@expo/ui/swift-ui";
-import { scrollContentBackground } from "@expo/ui/swift-ui/modifiers";
+  aspectRatio,
+  frame,
+  resizable,
+  scrollContentBackground,
+} from "@expo/ui/swift-ui/modifiers";
 import { useCSSVariable } from "uniwind";
 
 import { HeaderGlass } from "~/components/header-glass";
@@ -120,21 +120,25 @@ export function SwitchRow({
   value,
   onValueChange,
 }: {
-  icon: SymbolViewProps["name"];
+  icon: SFSymbol;
   label: string;
   value: boolean;
   onValueChange: (value: boolean) => void;
 }) {
+  const accent = useCSSVariable("--color-accent");
   return (
     <Toggle isOn={value} onIsOnChange={onValueChange}>
+      {/* Drawn like `Row`'s leading symbol: 19 pt, in the accent. */}
       <HStack spacing={12}>
-        <RNHostView matchContents>
-          <SymbolIcon
-            name={icon}
-            size={19}
-            tintColorClassName="accent-accent"
-          />
-        </RNHostView>
+        <Image
+          systemName={icon}
+          color={typeof accent === "string" ? accent : undefined}
+          modifiers={[
+            resizable(),
+            aspectRatio({ contentMode: "fit" }),
+            frame({ height: 19, width: 19 }),
+          ]}
+        />
         <SwiftUIText>{label}</SwiftUIText>
       </HStack>
     </Toggle>

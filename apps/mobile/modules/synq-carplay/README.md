@@ -15,6 +15,19 @@ nothing; and the pressed look can't be changed. A car shows only
 so many rows (`CPListTemplate.maximumItemCount`), so a long Songs list stops
 there, but Shuffle and a tap still play every song.
 
+## Like on the lock screen
+
+The module also registers `MPRemoteCommandCenter.likeCommand` at launch
+(`NowPlayingLike.swift`), for the system's Now Playing controls on the lock
+screen and in Control Center. It likes and unlikes the song playing through
+`CarPlayPlayer.toggleLike`, so it writes as CarPlay does and JavaScript
+refreshes the same way. Its on state (`isActive`) is reread when the song
+changes, when the app leaves the foreground (a like made in the app), and
+after any like written here (`LibraryReader.likedChanged`, which CarPlay's
+heart follows too). It stays off while nothing plays and before Liked Songs
+exists. Nothing in JavaScript calls it, so binaries without it lose only
+the button.
+
 ## Without JavaScript
 
 CarPlay often launches the app in the background with the phone locked, and

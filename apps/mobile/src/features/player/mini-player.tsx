@@ -36,8 +36,11 @@ export function MiniPlayer() {
       <Pressable
         accessibilityRole="button"
         accessibilityLabel={
-          shown.empty ? shown.title : `${shown.title}, open player`
+          shown.subtitle === null
+            ? shown.title
+            : `${shown.title}, ${shown.subtitle}`
         }
+        accessibilityHint={shown.empty ? undefined : "Opens the player."}
         className="flex-1 flex-row items-center gap-3 self-stretch pr-1 active:opacity-70"
         disabled={shown.empty}
         onPress={() => router.push("/player")}

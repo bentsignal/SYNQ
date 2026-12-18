@@ -1,6 +1,12 @@
 import type { SymbolViewProps } from "expo-symbols";
 import type { ComponentProps, ReactNode } from "react";
-import { FieldGroup, Host, ListItem, Switch, Text } from "@expo/ui";
+import { FieldGroup, Host, ListItem, Text } from "@expo/ui";
+import {
+  HStack,
+  RNHostView,
+  Text as SwiftUIText,
+  Toggle,
+} from "@expo/ui/swift-ui";
 import { scrollContentBackground } from "@expo/ui/swift-ui/modifiers";
 import { useCSSVariable } from "uniwind";
 
@@ -102,7 +108,12 @@ export function Row({
   );
 }
 
-/** A form row with an accent symbol and a switch, like `Row`. */
+/**
+ * A form row with an accent symbol and a switch, like `Row`. A SwiftUI
+ * `Toggle` whose label is the row, so VoiceOver reads "Haptics, switch, on"
+ * and Voice Control knows it by name; a `ListItem` is a button, which hid the
+ * switch inside it.
+ */
 export function SwitchRow({
   icon,
   label,
@@ -115,13 +126,17 @@ export function SwitchRow({
   onValueChange: (value: boolean) => void;
 }) {
   return (
-    <ListItem
-      leading={
-        <SymbolIcon name={icon} size={19} tintColorClassName="accent-accent" />
-      }
-      trailing={<Switch value={value} onValueChange={onValueChange} />}
-    >
-      <Text>{label}</Text>
-    </ListItem>
+    <Toggle isOn={value} onIsOnChange={onValueChange}>
+      <HStack spacing={12}>
+        <RNHostView matchContents>
+          <SymbolIcon
+            name={icon}
+            size={19}
+            tintColorClassName="accent-accent"
+          />
+        </RNHostView>
+        <SwiftUIText>{label}</SwiftUIText>
+      </HStack>
+    </Toggle>
   );
 }

@@ -10,6 +10,7 @@ import type { SongListItem } from "@synq/db";
 
 import type { QueueDragValues } from "./use-queue-drag";
 import type { QueueSwipeState } from "./use-queue-swipe";
+import { announce } from "~/lib/announce";
 import { playEntry, upNextEntry } from "./commands";
 import { displacedSlot, settlingRow } from "./queue-layout";
 import { QueueHandle, QueueRow, QUEUE_ROW_HEIGHT as ROW } from "./queue-row";
@@ -20,12 +21,13 @@ const SHIFT = { duration: 180 };
 const LIFT_SHADOW = "0 6px 18px rgba(0, 0, 0, 0.45)";
 /** How far a row's swiped backing takes to show. */
 const BACKING_IN = 24;
+/** A row's VoiceOver actions, and what VoiceOver says once one has worked. */
 const ROW_ACTIONS = [
-  { label: "Play Next", name: "playNext" },
-  { label: "Add to Queue", name: "addToQueue" },
-  { label: "Move Up", name: "moveUp" },
-  { label: "Move Down", name: "moveDown" },
-  { label: "Delete", name: "delete" },
+  { done: "Playing Next", label: "Play Next", name: "playNext" },
+  { done: "Added to Queue", label: "Add to Queue", name: "addToQueue" },
+  { done: "Moved Up", label: "Move Up", name: "moveUp" },
+  { done: "Moved Down", label: "Move Down", name: "moveDown" },
+  { done: "Removed from Queue", label: "Delete", name: "delete" },
 ] as const;
 
 export type RowAction = (typeof ROW_ACTIONS)[number]["name"];
@@ -52,8 +54,11 @@ export function UpNextRow({
   song: SongListItem;
   values: QueueDragValues;
   swipe: QueueSwipeState;
-  /** The list's one handler, which looks the entry up when it acts. */
-  onAction: (key: string, action: RowAction) => void;
+  /**
+   * The list's one handler, which looks the entry up when it acts, and says
+   * whether it changed anything.
+   */
+  onAction: (key: string, action: RowAction) => boolean;
 }) {
   function onPlay() {
     // A row that just left Up Next (it's playing now) does nothing.
@@ -127,7 +132,9 @@ export function UpNextRow({
           const action = ROW_ACTIONS.find(
             ({ name }) => name === event.nativeEvent.actionName,
           );
-          if (action !== undefined) onAction(key, action.name);
+          if (action !== undefined && onAction(key, action.name)) {
+            announce(action.done);
+          }
         }}
         className="flex-1"
       >

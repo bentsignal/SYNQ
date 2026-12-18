@@ -6,6 +6,7 @@ import { RoutePickerButton } from "@synq/audio";
 
 import {
   cycleRepeat,
+  REPEAT_LABEL,
   skipToNext,
   skipToPrevious,
   togglePlayback,
@@ -74,12 +75,6 @@ export function Transport({ compact = false }: { compact?: boolean }) {
     </View>
   );
 }
-
-const REPEAT_LABEL = {
-  all: "Repeat All",
-  off: "Repeat Off",
-  one: "Repeat One",
-} as const;
 
 /**
  * Shuffle, repeat, AirPlay, and the queue. On, they're white in a quiet circle:

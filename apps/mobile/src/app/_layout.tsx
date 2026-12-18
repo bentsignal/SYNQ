@@ -1,8 +1,9 @@
 import "~/global.css";
 
-import { useWindowDimensions } from "react-native";
+import type { ReactElement } from "react";
+import { useWindowDimensions, View } from "react-native";
 import { GestureHandlerRootView } from "react-native-gesture-handler";
-import { DarkTheme, Stack, ThemeProvider } from "expo-router";
+import { DarkTheme, router, Stack, ThemeProvider } from "expo-router";
 import { QueryClientProvider } from "@tanstack/react-query";
 import { useCSSVariable } from "uniwind";
 
@@ -78,11 +79,41 @@ const EQUALIZER_SHEET = {
   sheetAllowedDetents: [0.75, 1],
 };
 
+/**
+ * A sheet (the player, the queue, an edit sheet) closes with VoiceOver's escape
+ * gesture, a two-finger Z, as Cancel or a swipe down would: escape goes from
+ * the focused element up through its parents until one takes it. Back, so in a
+ * sheet with its own stack it leaves a pushed page first. A sheet that fits its
+ * content is left as it is, since a parent would change its size; those have a
+ * Cancel button.
+ */
+function sheetLayout({
+  children,
+  options,
+}: {
+  children: ReactElement;
+  options: { presentation?: string; sheetAllowedDetents?: unknown };
+}) {
+  const sheet =
+    options.presentation === "modal" || options.presentation === "formSheet";
+  if (!sheet || options.sheetAllowedDetents === "fitToContents")
+    return children;
+  return (
+    <View
+      collapsable={false}
+      className="flex-1"
+      onAccessibilityEscape={() => router.back()}
+    >
+      {children}
+    </View>
+  );
+}
+
 /** The tabs, with the library's sheets over them (docs/ui.md → Editing). */
 function RootStack() {
   const { height } = useWindowDimensions();
   return (
-    <Stack screenOptions={{ headerShown: false }}>
+    <Stack screenOptions={{ headerShown: false }} screenLayout={sheetLayout}>
       <Stack.Screen name="(tabs)" />
       <Stack.Screen name="new-playlist" options={EDIT_SHEET} />
       <Stack.Screen name="new-album" options={EDIT_SHEET} />

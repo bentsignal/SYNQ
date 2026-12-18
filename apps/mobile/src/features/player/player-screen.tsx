@@ -1,6 +1,6 @@
-import { useWindowDimensions, View } from "react-native";
+import { Pressable, useWindowDimensions, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { useIsFocused } from "expo-router";
+import { router, useIsFocused } from "expo-router";
 
 import type { SongListItem } from "@synq/db";
 
@@ -29,7 +29,7 @@ function Gap({ share }: { share: number }) {
 }
 
 /**
- * The full player (a modal sheet; swipe down to close): the artwork at the top
+ * The full player (a modal sheet; swipe down or tap the bar to close): the artwork at the top
  * over its own blurred backdrop, and the rest of the sheet spread among the
  * song, the timeline, and the controls, roughly half and half.
  */
@@ -45,7 +45,7 @@ export function PlayerScreen() {
     <View className="flex-1">
       <PlayerBackdrop artwork={artwork} />
       <View className="flex-1 pt-3" style={{ paddingBottom: insets.bottom }}>
-        <View className="h-1.5 w-10 self-center rounded-full bg-white/30" />
+        <Grabber />
         <View className="items-center" style={{ marginTop: ARTWORK_TOP }}>
           <PlayerArtwork
             artwork={artwork}
@@ -75,6 +75,29 @@ export function PlayerScreen() {
     </View>
   );
 }
+
+/**
+ * The bar at the top, which closes the player when tapped, as in Apple Music:
+ * the way to close it without the swipe down, for VoiceOver ("Close Player,
+ * button"), Voice Control ("Tap Close Player"), and Switch Control. VoiceOver's
+ * escape gesture closes it too (`sheetLayout` in `app/_layout.tsx`).
+ */
+function Grabber() {
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel="Close Player"
+      hitSlop={GRABBER_SLOP}
+      className="self-center"
+      onPress={() => router.back()}
+    >
+      <View className="h-1.5 w-10 rounded-full bg-white/30" />
+    </Pressable>
+  );
+}
+
+/** The bar is 6 pt tall; a finger needs about 44. */
+const GRABBER_SLOP = { bottom: 16, left: 12, right: 12, top: 12 };
 
 function SongTitle({
   song,

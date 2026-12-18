@@ -151,6 +151,7 @@ export function CollectionHeader({
           size={placeholder === "artist" ? ARTIST_ARTWORK_SIZE : ARTWORK_SIZE}
         />
         <Text
+          accessibilityRole="header"
           numberOfLines={2}
           className="text-title text-foreground mt-4 text-center font-bold"
         >
@@ -241,7 +242,10 @@ export function ArtistLinks({
 /** A section title inside a page, such as an artist's "Albums" and "Songs". */
 export function SectionTitle({ title }: { title: string }) {
   return (
-    <Text className="text-title text-foreground px-4 pt-5 pb-2 text-[22px] font-bold">
+    <Text
+      accessibilityRole="header"
+      className="text-title text-foreground px-4 pt-5 pb-2 text-[22px] font-bold"
+    >
       {title}
     </Text>
   );

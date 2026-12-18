@@ -165,3 +165,15 @@ profile (the team's registered iPhones).
   then fades in.
 - Liquid Glass never sits under a parent whose opacity is below 1: no fade,
   no `active:opacity-*`. Fade the content inside the glass instead.
+
+## VoiceOver
+
+- A `NativeRow`'s menu is also its VoiceOver actions (swipe up or down on
+  the row), built natively from the same JSON. Its swipes are keys of menu
+  actions, so VoiceOver, Voice Control, and Switch Control reach them too.
+- Text styled as a heading has `accessibilityRole="header"`;
+  `src/components/voiceover.test.ts` checks.
+- A result that only shows visually (a toast, a row that quietly changes)
+  is also said with `announce` (`src/lib/announce.ts`).
+- Sheets close with VoiceOver's escape gesture (`sheetLayout` in
+  `src/app/_layout.tsx`), and the player's grabber is a Close Player button.

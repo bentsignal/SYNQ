@@ -1,6 +1,7 @@
 import { useRef, useState } from "react";
 import { HStack, Slider, Text, VStack } from "@expo/ui/swift-ui";
 import {
+  accessibilityHidden,
   accessibilityLabel,
   accessibilityValue,
   font,
@@ -21,8 +22,16 @@ const TRACK = 176;
 const COLUMN = 30;
 /** How often a drag is heard while it moves. */
 const PREVIEW_EVERY_MS = 40;
+/**
+ * A change with no drag around it (VoiceOver's swipe up or down, which
+ * SwiftUI's slider reports without `onEditingChanged`) is saved once the
+ * changes stop for this long.
+ */
+const ADJUST_SAVE_MS = 600;
 
+/** The slider already says its value and name, so VoiceOver skips these. */
 const CAPTION = [
+  accessibilityHidden(true),
   font({ size: 11, weight: "medium" }),
   monospacedDigit(),
   lineLimit(1),
@@ -133,6 +142,10 @@ export function CurveEditor({
   } | null>(null);
   if (held?.base != null && curve !== held.base) setHeld(null);
   const latest = useRef<EqualizerCurve | null>(null);
+  const dragging = useRef(false);
+  const adjustTimer = useRef<ReturnType<typeof setTimeout> | undefined>(
+    undefined,
+  );
   const [preview] = useState(() =>
     throttled<EqualizerCurve>(PREVIEW_EVERY_MS, (next) => onPreview(next)),
   );
@@ -143,9 +156,16 @@ export function CurveEditor({
     latest.current = next;
     setHeld({ base: null, curve: next });
     preview.push(next);
+    if (!dragging.current) {
+      clearTimeout(adjustTimer.current);
+      adjustTimer.current = setTimeout(() => editing(false), ADJUST_SAVE_MS);
+    }
   }
 
   function editing(isEditing: boolean) {
+    dragging.current = isEditing;
+    clearTimeout(adjustTimer.current);
+    adjustTimer.current = undefined;
     if (isEditing) return;
     preview.cancel();
     const done = latest.current;

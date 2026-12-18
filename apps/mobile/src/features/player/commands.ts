@@ -2,6 +2,7 @@ import type { RepeatMode } from "@synq/audio";
 import * as Audio from "@synq/audio";
 
 import type { PlaybackSource, PlayOptions } from "./types";
+import { announce } from "~/lib/announce";
 import { errorFeedback, lightImpact } from "~/lib/haptics";
 import { forgetPushedTracks, native, tracksFor } from "./native-queue";
 import { persist } from "./persistence";
@@ -157,6 +158,7 @@ export function clearUpNext() {
   const { queue } = getPlayerState();
   const index = currentIndex(queue);
   removeFromQueue(queue.entries.flatMap((_, i) => (i > index ? [i] : [])));
+  announce("Up Next Cleared");
 }
 
 /** Moves the entry at `from` so it lands at `to` (both queue indices). */
@@ -295,6 +297,13 @@ const NEXT_REPEAT = {
   off: "all",
   one: "off",
 } as const satisfies Record<RepeatMode, RepeatMode>;
+
+/** What the repeat button is called in each mode, for VoiceOver. */
+export const REPEAT_LABEL = {
+  all: "Repeat All",
+  off: "Repeat Off",
+  one: "Repeat One",
+} as const satisfies Record<RepeatMode, string>;
 
 /** Off → all → one → off, like Apple Music's button. */
 export function cycleRepeat() {

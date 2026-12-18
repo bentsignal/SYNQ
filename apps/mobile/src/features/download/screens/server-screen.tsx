@@ -9,6 +9,7 @@ import type { ServerInfo, ServerUsage } from "../contract";
 import type { DownloadServer } from "../servers";
 import { NativeHost } from "~/components/native-host";
 import { Row, SECONDARY_LABEL } from "~/features/settings/form";
+import { infoRow } from "~/features/settings/info-row";
 import { fetchServerInfo, ServerError } from "../client";
 import {
   removeServer,
@@ -65,12 +66,14 @@ function StatusRows({ id }: { id: string }) {
   return (
     <>
       <ListItem
+        modifiers={infoRow("Status", status)}
         trailing={<Text textStyle={{ color: SECONDARY_LABEL }}>{status}</Text>}
       >
         <Text>Status</Text>
       </ListItem>
       {data?.usage == null ? null : (
         <ListItem
+          modifiers={infoRow("Used Today", usageLine(data.usage))}
           trailing={
             <Text textStyle={{ color: SECONDARY_LABEL }}>
               {usageLine(data.usage)}
@@ -115,7 +118,7 @@ export function ServerScreen() {
             <StatusRows id={server.id} />
           </FieldGroup.Section>
           <FieldGroup.Section title="Address">
-            <ListItem>
+            <ListItem modifiers={infoRow(revealed ?? "Address Hidden")}>
               <Text>{revealed ?? HIDDEN_ADDRESS}</Text>
             </ListItem>
             <Row

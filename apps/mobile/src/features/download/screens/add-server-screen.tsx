@@ -6,6 +6,7 @@ import { FieldGroup, ListItem, Text } from "@expo/ui";
 import { NativeHost } from "~/components/native-host";
 import { TextInput } from "~/components/text-input";
 import { SECONDARY_LABEL } from "~/features/settings/form";
+import { infoRow } from "~/features/settings/info-row";
 import { fetchServerInfo, ServerError } from "../client";
 import { serverAddress } from "../contract";
 import { addServer, newServerId } from "../servers";
@@ -68,7 +69,7 @@ export function AddServerScreen() {
           </FieldGroup.Section>
           {checking ? (
             <FieldGroup.Section>
-              <ListItem>
+              <ListItem modifiers={infoRow("Checking…")}>
                 <Text textStyle={{ color: SECONDARY_LABEL }}>Checking…</Text>
               </ListItem>
             </FieldGroup.Section>

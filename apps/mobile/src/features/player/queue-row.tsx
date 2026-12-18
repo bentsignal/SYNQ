@@ -26,6 +26,9 @@ export function QueueRow({
   const Cover = seamless ? SeamlessArtwork : Artwork;
   return (
     <View
+      // One stop for VoiceOver, as an Up Next row is.
+      accessible
+      accessibilityLabel={`${song.title}, ${artistLine(song)}`}
       className="flex-row items-center gap-3 pl-4"
       style={{ height: QUEUE_ROW_HEIGHT }}
     >

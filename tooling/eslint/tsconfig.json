@@ -1,7 +1,8 @@
 {
   "extends": "@synq/tsconfig/base.json",
   "compilerOptions": {
-    "types": ["node"]
+    "types": ["node"],
+    "allowImportingTsExtensions": true
   },
   "include": ["."],
   "exclude": ["node_modules"]

@@ -45,8 +45,9 @@ const CARD_PREVIEW_RADIUS = 10;
  * highlights it, a long press lifts its content into a context menu with
  * nothing behind it, and the trailing `ellipsis` button (song rows) opens the
  * same menu. VoiceOver reads it as one button whose actions are the menu's
- * items (`MenuRowView.swift`). `children` is the row's React Native look; UIKit (modules/synq-menu) handles the
- * touches and builds `menu` only when one opens, so thousands of rows
+ * items (`MenuRowView.swift`). `children` is the row's React Native look;
+ * UIKit (modules/synq-menu) handles the touches and builds `menu` only when
+ * one opens, so thousands of rows
  * scroll as cheaply as plain views (docs/ui.md → Song menu). Collection
  * rows and artwork cards use it too, without the button or a separator.
  */

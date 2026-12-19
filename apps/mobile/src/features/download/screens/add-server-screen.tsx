@@ -3,9 +3,9 @@ import { Alert } from "react-native";
 import { router, Stack } from "expo-router";
 import { FieldGroup, ListItem, Text } from "@expo/ui";
 
-import { NativeHost } from "~/components/native-host";
+import { NativeHost, useNativeColor } from "~/components/native-host";
 import { TextInput } from "~/components/text-input";
-import { SECONDARY_LABEL } from "~/features/settings/form";
+import { FormSection } from "~/features/settings/form";
 import { fetchServerInfo, ServerError } from "../client";
 import { serverAddress } from "../contract";
 import { addServer, newServerId } from "../servers";
@@ -18,6 +18,7 @@ function failureMessage(error: unknown) {
 
 /** Adds a server: its address, checked before saving. */
 export function AddServerScreen() {
+  const muted = useNativeColor("--color-muted");
   const [address, setAddress] = useState("");
   const [checking, setChecking] = useState(false);
   // The check takes a moment; a second tap must not start another.
@@ -56,7 +57,7 @@ export function AddServerScreen() {
       </Stack.Toolbar>
       <NativeHost style={{ flex: 1 }}>
         <FieldGroup>
-          <FieldGroup.Section title="Address">
+          <FormSection title="Address">
             <TextInput
               autoFocus
               autoCapitalize="none"
@@ -65,11 +66,11 @@ export function AddServerScreen() {
               placeholder="https://"
               onChangeText={setAddress}
             />
-          </FieldGroup.Section>
+          </FormSection>
           {checking ? (
             <FieldGroup.Section>
               <ListItem>
-                <Text textStyle={{ color: SECONDARY_LABEL }}>Checking…</Text>
+                <Text textStyle={{ color: muted }}>Checking…</Text>
               </ListItem>
             </FieldGroup.Section>
           ) : null}

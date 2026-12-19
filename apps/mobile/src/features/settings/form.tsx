@@ -1,41 +1,49 @@
 import type { SymbolViewProps } from "expo-symbols";
-import type { ComponentProps, ReactNode } from "react";
-import { FieldGroup, Host, ListItem, Switch, Text } from "@expo/ui";
-import { scrollContentBackground } from "@expo/ui/swift-ui/modifiers";
-import { useCSSVariable } from "uniwind";
+import type { ReactNode } from "react";
+import { FieldGroup, ListItem, Switch, Text } from "@expo/ui";
+import {
+  accessibilityAddTraits,
+  scrollContentBackground,
+} from "@expo/ui/swift-ui/modifiers";
 
 import { HeaderGlass } from "~/components/header-glass";
+import { NativeHost, useNativeColor } from "~/components/native-host";
 import { SymbolIcon } from "~/components/symbol-icon";
 
-/** iOS's secondary label gray, for `@expo/ui` text that takes a color. */
-export const SECONDARY_LABEL = "#8E8E93";
-
 /**
- * A SwiftUI host in SYNQ's dark appearance, tinted with the accent, so
- * native controls match the theme.
+ * A grouped native form on the app's grouped background (SwiftUI's own is
+ * pure black in dark mode), filling its screen.
  */
-export function FormHost(props: ComponentProps<typeof Host>) {
-  const accent = useCSSVariable("--color-accent");
+export function Form({ children }: { children: ReactNode }) {
+  const background = useNativeColor("--color-background-grouped");
   return (
-    <Host
-      seedColor={typeof accent === "string" ? accent : undefined}
-      colorScheme="dark"
-      {...props}
-    />
+    <NativeHost style={{ backgroundColor: background, flex: 1 }}>
+      <FieldGroup modifiers={[scrollContentBackground("hidden")]}>
+        {children}
+      </FieldGroup>
+    </NativeHost>
   );
 }
 
 /**
- * A grouped native form on the app's background (SwiftUI's own is pure
- * black), filling its screen.
+ * A form section, its title in `muted`: SwiftUI's own header gray is about
+ * 3.3:1 on the light grouped background.
  */
-export function Form({ children }: { children: ReactNode }) {
+export function FormSection({
+  title,
+  children,
+}: {
+  title: string;
+  children: ReactNode;
+}) {
+  const muted = useNativeColor("--color-muted");
   return (
-    <FormHost style={{ flex: 1 }} className="bg-background">
-      <FieldGroup modifiers={[scrollContentBackground("hidden")]}>
-        {children}
-      </FieldGroup>
-    </FormHost>
+    <FieldGroup.Section>
+      <FieldGroup.SectionHeader>
+        <Text textStyle={{ color: muted }}>{title}</Text>
+      </FieldGroup.SectionHeader>
+      {children}
+    </FieldGroup.Section>
   );
 }
 
@@ -120,6 +128,45 @@ export function SwitchRow({
         <SymbolIcon name={icon} size={19} tintColorClassName="accent-accent" />
       }
       trailing={<Switch value={value} onValueChange={onValueChange} />}
+    >
+      <Text>{label}</Text>
+    </ListItem>
+  );
+}
+
+/** One of a few choices: a form row with an accent symbol, checked when chosen. */
+export function CheckRow({
+  icon,
+  label,
+  checked,
+  onPress,
+}: {
+  icon: SymbolViewProps["name"];
+  label: string;
+  checked: boolean;
+  onPress: () => void;
+}) {
+  return (
+    <ListItem
+      leading={
+        <SymbolIcon name={icon} size={19} tintColorClassName="accent-accent" />
+      }
+      trailing={
+        checked ? (
+          <SymbolIcon
+            name="checkmark"
+            size={15}
+            weight="semibold"
+            tintColorClassName="accent-accent"
+          />
+        ) : undefined
+      }
+      onPress={onPress}
+      modifiers={[
+        accessibilityAddTraits(
+          checked ? ["isButton", "isSelected"] : ["isButton"],
+        ),
+      ]}
     >
       <Text>{label}</Text>
     </ListItem>

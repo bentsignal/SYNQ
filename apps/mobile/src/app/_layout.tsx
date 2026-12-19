@@ -2,10 +2,11 @@ import "~/global.css";
 
 import { useWindowDimensions } from "react-native";
 import { GestureHandlerRootView } from "react-native-gesture-handler";
-import { DarkTheme, Stack, ThemeProvider } from "expo-router";
+import { DarkTheme, DefaultTheme, Stack, ThemeProvider } from "expo-router";
 import { QueryClientProvider } from "@tanstack/react-query";
 import { useCSSVariable } from "uniwind";
 
+import { useNativeColor, useScheme } from "~/components/native-host";
 import { devAutomation } from "~/features/dev/dev-only";
 import { downloadFeature } from "~/features/download/feature";
 import { ExportBanner } from "~/features/export/export-banner";
@@ -32,21 +33,24 @@ function color<Fallback>(
   return typeof value === "string" ? value : fallback;
 }
 
-/** React Navigation's colors from the theme tokens in global.css. */
+/** React Navigation's colors from the theme tokens (palette.ts). */
 function useNavigationTheme() {
-  const [accent, background, separator] = useCSSVariable([
+  const base = useScheme() === "light" ? DefaultTheme : DarkTheme;
+  const [accent, background, separator, foreground] = useCSSVariable([
     "--color-accent",
     "--color-background",
     "--color-separator",
+    "--color-foreground",
   ]);
   return {
-    ...DarkTheme,
+    ...base,
     colors: {
-      ...DarkTheme.colors,
-      background: color(background, DarkTheme.colors.background),
-      border: color(separator, DarkTheme.colors.border),
-      card: color(background, DarkTheme.colors.card),
-      primary: color(accent, DarkTheme.colors.primary),
+      ...base.colors,
+      background: color(background, base.colors.background),
+      border: color(separator, base.colors.border),
+      card: color(background, base.colors.card),
+      primary: color(accent, base.colors.primary),
+      text: color(foreground, base.colors.text),
     },
   };
 }
@@ -81,6 +85,13 @@ const EQUALIZER_SHEET = {
 /** The tabs, with the library's sheets over them (docs/ui.md → Editing). */
 function RootStack() {
   const { height } = useWindowDimensions();
+  // In light mode the glass over the dark player is a mid-gray that gray
+  // text can't read on, so the queue is a solid sheet; in dark it's glass.
+  const background = useNativeColor("--color-background");
+  const queueBackground =
+    useScheme() === "light" && background !== undefined
+      ? { backgroundColor: background }
+      : undefined;
   return (
     <Stack screenOptions={{ headerShown: false }}>
       <Stack.Screen name="(tabs)" />
@@ -127,12 +138,17 @@ function RootStack() {
       />
       <Stack.Screen
         name="player"
-        // A sheet over the tabs, closed with a swipe down.
-        options={{ presentation: "modal" }}
+        // Full screen over the tabs, which show as it's swiped down to close
+        // (use-dismiss-drag.ts).
+        options={{
+          animation: "slide_from_bottom",
+          presentation: "transparentModal",
+        }}
       />
       <Stack.Screen
         name="queue"
         options={{
+          contentStyle: queueBackground,
           headerShown: true,
           presentation: "formSheet",
           sheetAllowedDetents: [0.5, 1],

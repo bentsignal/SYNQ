@@ -7,14 +7,19 @@ import { keepPreviousData, useQuery } from "@tanstack/react-query";
 
 import type { ArtworkRef } from "@synq/db";
 
+import type { BackdropSwatch } from "./backdrop-palette";
+import type { Contrast } from "~/features/preferences/palette";
 import { synqMedia, synqMediaAvailable } from "~/features/media/native";
+import { useContrast } from "~/features/preferences/contrast";
+import { PLAYER_BACKDROP_MAX_LUMINANCE } from "~/features/preferences/palette";
 import { coverFileUri, useArtworkAnalysis } from "./artwork-analysis";
-import { backdropColors } from "./backdrop-colors";
+import { backdropColors, dimmed } from "./backdrop-colors";
 import { backdropPalette, CHARCOAL } from "./backdrop-palette";
 import { BackdropView } from "./native-backdrop";
 
 /** A cover's dimmed average colors, top and bottom (null: no art, or a build without the reader). */
 function useBackdropColors(artwork: ArtworkRef | null) {
+  const max = PLAYER_BACKDROP_MAX_LUMINANCE[useContrast()];
   return useQuery({
     enabled: artwork !== null && synqMediaAvailable(),
     gcTime: Infinity,
@@ -22,12 +27,30 @@ function useBackdropColors(artwork: ArtworkRef | null) {
     queryFn: async () => {
       if (artwork === null) return null;
       const averages = await synqMedia().artworkColors?.(coverFileUri(artwork));
-      return averages === undefined ? null : backdropColors(averages);
+      return averages === undefined ? null : backdropColors(averages, max);
     },
-    queryKey: ["artwork-colors", artwork?.kind, artwork?.id, artwork?.version],
+    queryKey: [
+      "artwork-colors",
+      artwork?.kind,
+      artwork?.id,
+      artwork?.version,
+      max,
+    ],
     select: (colors) => colors,
     staleTime: Infinity,
   }).data;
+}
+
+/**
+ * With Increase Contrast, the backdrop dims further, so the player's text
+ * reads at 7:1 (palette.ts).
+ */
+function dimmedPalette(palette: readonly BackdropSwatch[], contrast: Contrast) {
+  const max = PLAYER_BACKDROP_MAX_LUMINANCE[contrast];
+  return palette.map((swatch) => ({
+    ...swatch,
+    color: dimmed(swatch.color, max) ?? swatch.color,
+  }));
 }
 
 /**
@@ -52,15 +75,18 @@ function MovingBackdrop({
 }) {
   const clusters = useArtworkAnalysis(artwork).data?.clusters;
   const animating = useIsFocused();
+  const contrast = useContrast();
+  const palette =
+    artwork === null || clusters === undefined
+      ? CHARCOAL
+      : backdropPalette(clusters);
   return (
     <View className="bg-background absolute inset-0" pointerEvents="none">
       <NativeBackdrop
         animating={animating}
         style={{ flex: 1 }}
         swatches={
-          artwork === null || clusters === undefined
-            ? CHARCOAL
-            : backdropPalette(clusters)
+          contrast === "standard" ? palette : dimmedPalette(palette, contrast)
         }
       />
     </View>

@@ -2,15 +2,16 @@ import { Stack } from "expo-router";
 import { FieldGroup, ListItem, Text } from "@expo/ui";
 import { ProgressView } from "@expo/ui/swift-ui";
 
+import { useNativeColor } from "~/components/native-host";
 import { SymbolIcon } from "~/components/symbol-icon";
 import { useBackupActions } from "~/features/backup/use-backup-actions";
-import { Form, Row, SECONDARY_LABEL } from "~/features/settings/form";
-
-const DESTRUCTIVE = "#FF453A";
+import { Form, Row } from "~/features/settings/form";
 
 /** Backup & Restore: back up, restore (3.0 or 2.5.2 backups), erase. */
 export default function BackupScreen() {
   const { backUp, erase, restore, task } = useBackupActions();
+  const destructive = useNativeColor("--color-destructive");
+  const muted = useNativeColor("--color-muted");
   return (
     <>
       <Stack.Screen
@@ -49,13 +50,17 @@ export default function BackupScreen() {
         <FieldGroup.Section>
           <ListItem
             leading={
-              <SymbolIcon name="trash" size={19} tintColor={DESTRUCTIVE} />
+              <SymbolIcon
+                name="trash"
+                size={19}
+                tintColorClassName="accent-destructive"
+              />
             }
             onPress={task === null ? erase : undefined}
           >
             <Text
               textStyle={{
-                color: task === null ? DESTRUCTIVE : SECONDARY_LABEL,
+                color: task === null ? destructive : muted,
               }}
             >
               Erase Library

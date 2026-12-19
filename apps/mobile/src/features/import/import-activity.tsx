@@ -11,7 +11,7 @@ import {
 
 import type { ImportState } from "./queue";
 import { FloatingCapsule } from "~/components/floating-capsule";
-import { SECONDARY_LABEL } from "~/features/settings/form";
+import { useNativeColor } from "~/components/native-host";
 import { activityLine } from "./progress";
 import { useImportState } from "./session";
 
@@ -32,6 +32,8 @@ function shownDone({ shown }: ImportState) {
  * (`stepCapsule`), so files flying through don't make the numbers flicker.
  */
 export function ImportActivity() {
+  const foreground = useNativeColor("--color-foreground") ?? "primary";
+  const muted = useNativeColor("--color-muted") ?? "secondary";
   const line = useImportState(activityLine);
   const finished = useImportState(isFinished);
   const done = useImportState(shownDone);
@@ -39,7 +41,7 @@ export function ImportActivity() {
   return (
     <FloatingCapsule>
       {finished ? (
-        <Image systemName="checkmark" size={12} color={SECONDARY_LABEL} />
+        <Image systemName="checkmark" size={12} color={muted} />
       ) : (
         <ProgressView modifiers={[controlSize("small")]} />
       )}
@@ -47,7 +49,7 @@ export function ImportActivity() {
         modifiers={[
           font({ size: 13, weight: "medium" }),
           monospacedDigit(),
-          foregroundStyle("#ffffff"),
+          foregroundStyle(foreground),
           contentTransition("numericText"),
           animation(Animation.default, done),
         ]}

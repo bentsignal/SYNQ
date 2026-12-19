@@ -334,7 +334,8 @@ key, or leave the screen.
 
 A native form (`FieldGroup`):
 - **Appearance**: Theme (a page with Appearance, Automatic, Light, or
-  Dark, checked, where Automatic follows the system; and Color, a row of the
+  Dark, checked, where Automatic follows the system; a choice crossfades the
+  whole screen from one to the other, `ScreenCrossfade.swift`; and Color, a row of the
   seven accent swatches, the selected one ringed), App Icon (opens the icon picker: the seven icons in a grid,
   current one checked; the row itself doesn't repeat the current icon).
 - **Playback**: Haptics toggle.

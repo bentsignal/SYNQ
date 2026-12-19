@@ -11,6 +11,7 @@ import type { AppearanceMode } from "~/features/preferences/apply-theme";
 import type { ThemeId } from "~/features/preferences/themes";
 import { useScheme } from "~/components/native-host";
 import { SymbolIcon } from "~/components/symbol-icon";
+import { crossfadeAppearance } from "~/features/preferences/appearance-fade";
 import { useContrast } from "~/features/preferences/contrast";
 import { accentFor } from "~/features/preferences/palette";
 import { setPreference, usePreference } from "~/features/preferences/store";
@@ -34,7 +35,7 @@ export function AppearanceChoices() {
   function choose(mode: AppearanceMode) {
     if (mode === appearance) return;
     selectionTick();
-    setPreference("appearance", mode);
+    crossfadeAppearance(() => setPreference("appearance", mode));
   }
   return (
     <FormSection title="Appearance">

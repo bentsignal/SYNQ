@@ -15,6 +15,8 @@ import { HeaderGlass } from "~/components/header-glass";
 import { ScreenList } from "~/components/screen-list";
 import { ScreenScroll } from "~/components/screen-scroll";
 import { RootTabTitle } from "~/components/tab-title";
+import { openAppleMusic } from "~/features/apple-music/links";
+import { appleMusicAvailable } from "~/features/apple-music/native";
 import { playsArrive, playsLeave } from "~/features/player/record-play";
 import { HomeCard } from "../home-card";
 import { CARD_GAP, CARD_PADDING, cardHeight } from "../home-layout";
@@ -107,7 +109,26 @@ function LibraryLinks() {
           onPress={() => openLibraryScreen({ screen: row.screen })}
         />
       ))}
+      {APPLE_MUSIC && <AppleMusicRow />}
     </View>
+  );
+}
+
+/** Whether this build can play the Apple Music library. */
+const APPLE_MUSIC = appleMusicAvailable();
+
+function openAppleMusicHome() {
+  openAppleMusic({ screen: "home" });
+}
+
+/** Apple Music, after the library's own lists (features/apple-music). */
+function AppleMusicRow() {
+  return (
+    <LibraryLinkRow
+      icon="music.quarternote.3"
+      label="Apple Music"
+      onPress={openAppleMusicHome}
+    />
   );
 }
 
@@ -263,7 +284,9 @@ export default function LibraryScreen() {
         <LibraryHome />
       ) : (
         <>
-          <ScreenScroll onLayout={revealWhenSettled} />
+          <ScreenScroll onLayout={revealWhenSettled}>
+            {APPLE_MUSIC && <AppleMusicRow />}
+          </ScreenScroll>
           <EmptyState icon="music.note.house" title="No Music Yet" centered />
         </>
       )}

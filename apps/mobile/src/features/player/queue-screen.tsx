@@ -1,11 +1,12 @@
-import { Text, View } from "react-native";
-import { Stack } from "expo-router";
+import { View } from "react-native";
 
-import { clearUpNext, cycleRepeat, toggleShuffle } from "./commands";
+import { AppleMusicQueue } from "~/features/apple-music/queue-screen";
 import { usePlayer } from "./hooks";
+import { useAppleMusicShowing } from "./now-showing";
 import { Transport } from "./player-controls";
 import { QueueList } from "./queue-list";
 import { currentIndex } from "./queue-model";
+import { QueueToolbar, SectionTitle } from "./queue-parts";
 import { QueueRow } from "./queue-row";
 import { useSourceName } from "./source-name";
 import { usePlayerSongs } from "./use-player-songs";
@@ -16,6 +17,10 @@ import { usePlayerSongs } from "./use-player-songs";
  * tap to play. The toolbar toggles shuffle and repeat and clears Up Next.
  */
 export function QueueScreen() {
+  return useAppleMusicShowing() ? <AppleMusicQueue /> : <LibraryQueue />;
+}
+
+function LibraryQueue() {
   const queue = usePlayer((state) => state.queue);
   const source = usePlayer((state) => state.source);
   const songs = usePlayerSongs((all) => all);
@@ -52,47 +57,6 @@ export function QueueScreen() {
           </View>
         }
       />
-    </>
-  );
-}
-
-/** Over the player, the theme's accent can clash with the song's colors. */
-const TOOLBAR_TINT = "rgba(255, 255, 255, 0.75)";
-
-function SectionTitle({ title }: { title: string }) {
-  return (
-    <Text className="text-subhead text-muted px-4 pt-4 pb-1 font-semibold">
-      {title}
-    </Text>
-  );
-}
-
-function QueueToolbar({ canClear }: { canClear: boolean }) {
-  const shuffle = usePlayer((state) => state.shuffle);
-  const repeat = usePlayer((state) => state.repeat);
-  return (
-    <>
-      <Stack.Toolbar placement="left">
-        <Stack.Toolbar.Button
-          icon="shuffle"
-          accessibilityLabel="Shuffle"
-          selected={shuffle}
-          tintColor={TOOLBAR_TINT}
-          onPress={toggleShuffle}
-        />
-        <Stack.Toolbar.Button
-          icon={repeat === "one" ? "repeat.1" : "repeat"}
-          accessibilityLabel="Repeat"
-          selected={repeat !== "off"}
-          tintColor={TOOLBAR_TINT}
-          onPress={cycleRepeat}
-        />
-      </Stack.Toolbar>
-      <Stack.Toolbar placement="right">
-        <Stack.Toolbar.Button disabled={!canClear} onPress={clearUpNext}>
-          Clear
-        </Stack.Toolbar.Button>
-      </Stack.Toolbar>
     </>
   );
 }

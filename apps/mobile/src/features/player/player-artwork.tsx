@@ -4,8 +4,7 @@ import Animated, {
   withTiming,
 } from "react-native-reanimated";
 
-import type { ArtworkRef } from "@synq/db";
-
+import type { ArtworkSource } from "~/components/artwork";
 import { SeamlessArtwork } from "~/components/artwork";
 import { useArtworkAnalysis } from "./artwork-analysis";
 import { cornerZoom } from "./backdrop-palette";
@@ -27,7 +26,7 @@ export function PlayerArtwork({
   playing,
   size,
 }: {
-  artwork: ArtworkRef | null;
+  artwork: ArtworkSource | null;
   playing: boolean;
   size: number;
 }) {

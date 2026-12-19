@@ -526,6 +526,33 @@ a name in use gets a number ("Late Night 2"). The clipboard is `expo-clipboard`,
 Paste is iOS's paste control (`UIPasteControl`), so text copied in another app
 pastes in one tap, without iOS asking to allow it.
 
+### Apple Music (a test, December 2026)
+
+The Apple Music library plays in SYNQ, from Library → Apple Music: its
+Playlists, Artists, Albums, and Songs, laid out like the library's own, with
+the same mini player, player, and queue. It's a first test of the idea, not a
+settled design; nothing about it is stored.
+
+- **Library and playback are MediaPlayer** (`modules/synq-apple-music`):
+  `MPMediaQuery` reads everything in the Music app, songs added from Apple
+  Music included, and `MPMusicPlayerController.applicationQueuePlayer` plays
+  them in SYNQ's own queue. Both need only the person's permission
+  (`NSAppleMusicUsageDescription`), not a MusicKit developer token, so no App
+  ID service has to be turned on. Streaming a song that isn't downloaded needs
+  an Apple Music subscription. Searching the Apple Music catalog would need
+  MusicKit and the MusicKit service on both App IDs.
+- **Two players, one in charge.** SYNQ's engine (`@synq/audio`) plays the
+  library's files, and the queue player plays Apple Music; the audio of the
+  second is rendered by iOS, so the equalizer can't reach it. Whichever
+  started last is in charge (`features/apple-music/playback.ts`): the mini
+  player, player, and queue show it, and their controls go to it. Starting one
+  pauses the other.
+- **JavaScript owns the order**, as for the library's queue: it shuffles, and
+  native gets the whole order (`reorder` rebuilds the queue around the song
+  playing with a queue transaction).
+- Not yet: Apple Music songs in the library's playlists, likes, Recents,
+  search, CarPlay, or Siri, and the session isn't restored on launch.
+
 ## UI direction
 
 Native first, then SYNQ's tone on top:

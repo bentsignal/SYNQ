@@ -124,6 +124,11 @@ profile (the team's registered iPhones).
   `CAGradientLayer` mask. Optional: the title clips without it.
 - `modules/synq-backdrop`: the player's moving backdrop, in Metal, and the
   read of a cover behind it (`src/features/player/README.md` → Backdrop).
+- `modules/synq-apple-music`: the Apple Music library on the device
+  (`MPMediaLibrary`) and the app's own queue player for it
+  (`src/features/apple-music`, docs/rewrite.md → Apple Music). Optional: the
+  Library tab leaves Apple Music out without it. The simulator gets a small
+  made-up library and a player that only keeps time.
 - `src/features/import`, `export`, `backup`, `settings`:
   Import from Files and Wi-Fi Transfer, Export (`exportSongs`, and
   `exportAlbum`, `exportPlaylist`, `exportArtist` as zips), Backup & Restore,

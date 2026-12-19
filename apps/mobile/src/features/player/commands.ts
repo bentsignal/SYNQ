@@ -2,6 +2,16 @@ import type { RepeatMode } from "@synq/audio";
 import * as Audio from "@synq/audio";
 
 import type { PlaybackSource, PlayOptions } from "./types";
+import {
+  appleMusicActive,
+  appleMusicNext,
+  appleMusicPrevious,
+  cycleAppleMusicRepeat,
+  releaseAppleMusic,
+  seekAppleMusic,
+  toggleAppleMusic,
+  toggleAppleMusicShuffle,
+} from "~/features/apple-music/playback";
 import { errorFeedback, lightImpact } from "~/lib/haptics";
 import { forgetPushedTracks, native, tracksFor } from "./native-queue";
 import { persist } from "./persistence";
@@ -26,7 +36,9 @@ import { ensureStarted, getPlayerState, setPlayerState } from "./store";
 /**
  * Everything that changes playback. Each updates the JavaScript queue at
  * once (so the UI shows it on this frame), then makes the same change
- * natively, then saves the session.
+ * natively, then saves the session. While Apple Music is the player in
+ * charge (`features/apple-music/playback.ts`), the transport, seek, shuffle,
+ * and repeat go to it instead; playing library songs takes the player back.
  */
 
 function chosenSong(songIds: readonly number[], options: PlayOptions) {
@@ -90,6 +102,7 @@ function replaceQueue(
  */
 export function playSongs(songIds: readonly number[], options: PlayOptions) {
   ensureStarted();
+  releaseAppleMusic();
   const chosenSongId = chosenSong(songIds, options);
   const effect = tapEffect(chosenSongId, options.source);
   if (effect === "start") {
@@ -235,11 +248,16 @@ function entryIndex(key: string) {
 }
 
 export function togglePlayback() {
-  native(Audio.toggle());
+  if (appleMusicActive()) toggleAppleMusic();
+  else native(Audio.toggle());
 }
 
 /** The next song; at the end of the queue (repeat off) it buzzes, as in 2.5.2. */
 export function skipToNext() {
+  if (appleMusicActive()) {
+    appleMusicNext();
+    return;
+  }
   void Audio.next().then((moved) => {
     if (!moved) errorFeedback();
   });
@@ -247,11 +265,13 @@ export function skipToNext() {
 
 /** Restarts the song after 3 seconds of it, else goes back one. */
 export function skipToPrevious() {
-  native(Audio.previous());
+  if (appleMusicActive()) appleMusicPrevious();
+  else native(Audio.previous());
 }
 
 /** Resolves once native has the seek. */
 export function seekTo(positionMs: number) {
+  if (appleMusicActive()) return seekAppleMusic(positionMs);
   return Audio.seekTo(positionMs).catch(() => false);
 }
 
@@ -271,6 +291,10 @@ export function playQueueIndex(index: number) {
  * without a gap (native keeps an entry whose id is unchanged).
  */
 export function toggleShuffle() {
+  if (appleMusicActive()) {
+    toggleAppleMusicShuffle();
+    return;
+  }
   const state = getPlayerState();
   const shuffle = !state.shuffle;
   if (state.queue.entries.length === 0) {
@@ -298,6 +322,10 @@ const NEXT_REPEAT = {
 
 /** Off → all → one → off, like Apple Music's button. */
 export function cycleRepeat() {
+  if (appleMusicActive()) {
+    cycleAppleMusicRepeat();
+    return;
+  }
   const repeat = NEXT_REPEAT[getPlayerState().repeat];
   setPlayerState({ repeat });
   native(Audio.setRepeatMode(repeat));

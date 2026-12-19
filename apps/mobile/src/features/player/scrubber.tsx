@@ -5,6 +5,7 @@ import { requireNativeView, requireOptionalNativeModule } from "expo";
 
 import { useProgress } from "@synq/audio";
 
+import { useAppleMusicProgress } from "~/features/apple-music/playback";
 import { selectionTick } from "~/lib/haptics";
 import { seekTo } from "./commands";
 import { formatTime } from "./format-time";
@@ -40,15 +41,26 @@ const TIMES_TOP = TOUCH_HEIGHT / 2 + 8;
  * without pushing anything, so what follows is spaced from the bar. They're
  * the native view's children, so it moves them with the bar as it grows.
  */
-export function Scrubber({
-  disabled,
-  fallbackDurationMs,
-}: {
+export function Scrubber(props: ScrubberProps) {
+  return <ScrubberBar {...props} progress={useProgress()} />;
+}
+
+/** The timeline for an Apple Music song. */
+export function AppleMusicScrubber(props: ScrubberProps) {
+  return <ScrubberBar {...props} progress={useAppleMusicProgress()} />;
+}
+
+interface ScrubberProps {
   disabled: boolean;
   /** The library's duration, until the file reports its own. */
   fallbackDurationMs: number;
-}) {
-  const progress = useProgress();
+}
+
+function ScrubberBar({
+  disabled,
+  fallbackDurationMs,
+  progress,
+}: ScrubberProps & { progress: { positionMs: number; durationMs: number } }) {
   const durationMs =
     progress.durationMs > 0 ? progress.durationMs : fallbackDurationMs;
   /** The dragged position in whole seconds, or -1 when not dragging. */

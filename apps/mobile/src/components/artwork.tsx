@@ -10,6 +10,26 @@ import { documentsUri } from "@synq/db/expo";
 import { SymbolIcon } from "~/components/symbol-icon";
 import { cn } from "~/lib/cn";
 
+/**
+ * A cover file from outside the library, such as an Apple Music song's,
+ * written to Caches (`features/apple-music/artwork.ts`). `id` names it.
+ */
+export interface FileArtwork {
+  kind: "file";
+  id: string;
+  uri: string;
+}
+
+/** A library cover or a cover file. */
+export type ArtworkSource = ArtworkRef | FileArtwork;
+
+/** A key that changes whenever the cover does, for caches. */
+export function artworkCacheKey(artwork: ArtworkSource) {
+  return artwork.kind === "file"
+    ? `file:${artwork.id}`
+    : `${artwork.kind}:${artwork.id}:${artwork.version}`;
+}
+
 /** What the placeholder shows when there's no artwork. */
 export type ArtworkPlaceholder =
   | "song"
@@ -46,7 +66,7 @@ export function Artwork({
   zoom = 1,
   className,
 }: {
-  artwork: ArtworkRef | null;
+  artwork: ArtworkSource | null;
   placeholder: ArtworkPlaceholder;
   size: number;
   /** Overrides the size's usual corner radius. */
@@ -106,7 +126,7 @@ export function SeamlessArtwork({
   radius,
   zoom = 1,
 }: {
-  artwork: ArtworkRef | null;
+  artwork: ArtworkSource | null;
   placeholder: ArtworkPlaceholder;
   size: number;
   radius?: number;
@@ -172,13 +192,10 @@ function useHeldPlaceholder(source: string | null) {
  * the other one. It has to say so here: with the previous image still up, the
  * last song's cover would otherwise stay. Null when there's nothing to show.
  */
-function useFallingBackSource(artwork: ArtworkRef | null, size: number) {
-  const primary =
-    artwork === null
-      ? null
-      : artworkUri(documentsUri(), artwork, artworkSize(size));
+function useFallingBackSource(artwork: ArtworkSource | null, size: number) {
+  const primary = artwork === null ? null : sourceUri(artwork, size);
   const standIn =
-    artwork === null
+    artwork === null || artwork.kind === "file"
       ? null
       : artworkUri(documentsUri(), artwork, otherSize(size));
   const [failure, setFailure] = useState({ count: 0, uri: primary });
@@ -207,6 +224,13 @@ function PlaceholderSymbol({
       }
     />
   );
+}
+
+/** The file to show at `size`: a cover file has one size. */
+function sourceUri(artwork: ArtworkSource, size: number) {
+  return artwork.kind === "file"
+    ? artwork.uri
+    : artworkUri(documentsUri(), artwork, artworkSize(size));
 }
 
 /** `cover_small.jpg` is 200 px: enough for rows at 3x, not for headers. */

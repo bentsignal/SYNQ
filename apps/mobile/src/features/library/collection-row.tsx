@@ -1,8 +1,6 @@
 import { Pressable, Text, View } from "react-native";
 
-import type { ArtworkRef } from "@synq/db";
-
-import type { ArtworkPlaceholder } from "~/components/artwork";
+import type { ArtworkPlaceholder, ArtworkSource } from "~/components/artwork";
 import type { MenuGroups } from "~/components/menu";
 import { Artwork } from "~/components/artwork";
 import { ChoiceMark } from "~/components/choice-mark";
@@ -74,7 +72,7 @@ export function CollectionRow({
   menu,
   onPress,
 }: {
-  artwork: ArtworkRef | null;
+  artwork: ArtworkSource | null;
   placeholder: ArtworkPlaceholder;
   name: string;
   detail?: string;

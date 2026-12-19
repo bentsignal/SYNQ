@@ -17,11 +17,14 @@ import { songMenu } from "./song-menu";
 /** Every song row's height, so lists can lay rows out before measuring. */
 export const SONG_ROW_HEIGHT = 64;
 
-const ARTWORK_SIZE = 48;
+export const SONG_ARTWORK_SIZE = 48;
+const ARTWORK_SIZE = SONG_ARTWORK_SIZE;
 /** The track number column on album pages, in place of artwork. */
-const TRACK_WIDTH = 28;
-const LEADING = 16;
-const GAP = 12;
+export const TRACK_WIDTH = 28;
+export const SONG_ROW_LEADING = 16;
+const LEADING = SONG_ROW_LEADING;
+export const SONG_ROW_GAP = 12;
+const GAP = SONG_ROW_GAP;
 
 /** Whether the song is in Liked Songs (one shared read for every row). */
 export function useIsLiked(songId: number) {
@@ -33,7 +36,7 @@ export function useIsLiked(songId: number) {
 }
 
 /** The animated `waveform` beside the playing song (still while paused). */
-function PlayingMark({ playing }: { playing: boolean }) {
+export function PlayingMark({ playing }: { playing: boolean }) {
   return (
     <SymbolIcon
       name="waveform"

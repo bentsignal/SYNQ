@@ -73,6 +73,22 @@ public final class AudioEngine {
   private var progressObserver: Any?
   private var lastState: StateKey?
 
+  /// Plays the queue's Apple Music songs (`Track.isStream`); without one they
+  /// can't play.
+  public var streamPlayer: StreamPlayer? {
+    didSet {
+      oldValue?.onEvent = nil
+      streamPlayer?.repeatsOne = repeatMode == .one
+      streamPlayer?.onEvent = { [weak self] event in self?.handleStream(event) }
+    }
+  }
+  /// The consecutive stream entries the stream player has, while one of them
+  /// is current (`current` is nil then).
+  private var streamRun: StreamRun?
+  private var streamProgressTimer: Timer?
+  /// The most stream entries handed over at once.
+  static let streamRunLimit = 50
+
   public init(environment: EngineEnvironment) {
     env = environment
     player = AVQueuePlayer()
@@ -97,6 +113,7 @@ public final class AudioEngine {
     playerObservations.removeAll()
     remoteCommands.uninstall()
     session.stop()
+    stopStream()
     discardUpcoming()
     current?.invalidate()
     current = nil
@@ -227,7 +244,7 @@ public final class AudioEngine {
 
   public func play() {
     guard !queue.isEmpty else { return }
-    if current == nil || ended || failed {
+    if (current == nil && streamRun == nil) || ended || failed {
       let key = currentKey.flatMap { queue.contains($0) ? $0 : nil } ?? queue.entry(at: 0)?.key
       guard let key else { return }
       if failed { failedKeys.removeAll() }
@@ -308,6 +325,7 @@ public final class AudioEngine {
   public func setRepeatMode(_ mode: RepeatMode) {
     guard mode != repeatMode else { return }
     repeatMode = mode
+    streamPlayer?.repeatsOne = mode == .one
     refreshUpcoming()
     emitState()
   }
@@ -320,7 +338,7 @@ public final class AudioEngine {
       index: currentIndex,
       trackId: current?.track.id ?? currentKey.flatMap { queue.entry(for: $0) }?.track.id,
       positionMs: positionMs,
-      durationMs: current?.durationMs ?? 0,
+      durationMs: currentDurationMs,
       repeatMode: repeatMode,
       queueLength: queue.count
     )
@@ -329,6 +347,10 @@ public final class AudioEngine {
   var status: PlaybackStatus {
     if failed { return .error }
     if ended { return .ended }
+    if streamRun != nil, let streamPlayer {
+      if streamPlayer.isPlaying { return .playing }
+      return streamPlayer.isLoading ? .loading : .paused
+    }
     guard let current else { return .idle }
     switch current.item.status {
     case .failed:
@@ -352,6 +374,9 @@ public final class AudioEngine {
   }
 
   var positionMs: Double {
+    if streamRun != nil, let streamPlayer {
+      return ended ? currentDurationMs : streamPlayer.positionMs
+    }
     guard let current else { return 0 }
     if ended { return current.durationMs }
     if let startPositionMs { return startPositionMs }
@@ -359,6 +384,14 @@ public final class AudioEngine {
     guard player.currentItem === current.item else { return 0 }
     let time = player.currentTime()
     return time.isNumeric ? max(0, time.seconds * 1000) : 0
+  }
+
+  /// Of the current item or stream entry; 0 until known.
+  var currentDurationMs: Double {
+    if let current { return current.durationMs }
+    guard let streamRun, let streamPlayer else { return 0 }
+    let known = streamPlayer.durationMs
+    return known > 0 ? known : queue.entry(for: streamRun.current)?.track.durationMs ?? 0
   }
 
   /// Progress events are produced only while observed (JS has a listener).
@@ -373,6 +406,7 @@ public final class AudioEngine {
       player.removeTimeObserver(progressObserver)
       self.progressObserver = nil
     }
+    updateStreamProgressTimer()
   }
 
   // MARK: - Transitions
@@ -405,6 +439,20 @@ public final class AudioEngine {
     startPositionMs = nil
     seekingToMs = nil
     seekGeneration &+= 1
+
+    if queue.entry(for: key)?.track.isStream == true {
+      discardUpcoming()
+      previous?.invalidate()
+      current = nil
+      player.removeAllItems()
+      startStream(at: key, positionMs: positionMs, direction: direction)
+      return
+    }
+    if streamRun != nil {
+      stopStream()
+      // MusicKit's player had the audio: take the session back on play.
+      session.invalidate()
+    }
 
     if positionMs <= 0, let upcoming, upcoming.key == key, upcoming.item.status != .failed,
        promote(upcoming, over: previous, mode: mode) {
@@ -503,12 +551,12 @@ public final class AudioEngine {
   }
 
   private func makeSlot(_ key: EntryKey) -> Slot? {
-    guard let track = queue.entry(for: key)?.track else { return nil }
-    guard env.fileExists(track.url) else {
+    guard let track = queue.entry(for: key)?.track, !track.isStream else { return nil }
+    guard let url = track.url, env.fileExists(url) else {
       markUnplayable(key, track: track, code: .fileMissing, message: "\(track.title) is missing its file.")
       return nil
     }
-    let slot = Slot(key: key, track: track)
+    let slot = Slot(key: key, track: track, url: url)
     slot.observe(
       status: { [weak self] slot in self?.itemStatusChanged(slot) },
       end: { [weak self] slot in self?.itemDidEnd(slot) },
@@ -522,6 +570,10 @@ public final class AudioEngine {
   /// Keeps the item after the current one preloaded in the player, matching
   /// what plays when the current item ends.
   private func refreshUpcoming() {
+    if streamRun != nil {
+      refreshStreamRun()
+      return
+    }
     guard let current, !ended, !failed, player.items().contains(where: { $0 === current.item }) else {
       discardUpcoming()
       return
@@ -531,7 +583,7 @@ public final class AudioEngine {
       let desired = desiredUpcoming(after: current)
       if let upcoming, upcoming.key == desired, upcoming.item.status != .failed { return }
       discardUpcoming()
-      guard let desired else { return }
+      guard let desired, queue.entry(for: desired)?.track.isStream != true else { return }
       if let slot = makeSlot(desired) {
         guard player.canInsert(slot.item, after: current.item) else {
           slot.invalidate()
@@ -560,6 +612,11 @@ public final class AudioEngine {
   /// The queue played to its end (repeat off).
   private func finishQueue() {
     discardUpcoming()
+    if streamRun != nil {
+      let durationMs = currentDurationMs
+      stopStream()
+      nowPlaying.updateTiming(elapsedMs: durationMs, durationMs: durationMs, playing: false)
+    }
     ended = true
     playWhenReady = false
     player.pause()
@@ -571,6 +628,7 @@ public final class AudioEngine {
 
   /// Nothing in the queue can play.
   private func failQueue(at key: EntryKey) {
+    stopStream()
     discardUpcoming()
     current?.invalidate()
     current = nil
@@ -583,6 +641,7 @@ public final class AudioEngine {
   }
 
   private func clear() {
+    stopStream()
     discardUpcoming()
     current?.invalidate()
     current = nil
@@ -603,6 +662,14 @@ public final class AudioEngine {
   // MARK: - Playback intent
 
   private func setPlayWhenReady(_ value: Bool) {
+    if streamRun != nil, !ended, !failed {
+      playWhenReady = value
+      pausedBySystem = false
+      if value { streamPlayer?.play() } else { streamPlayer?.pause() }
+      publishStreamTiming()
+      emitState()
+      return
+    }
     guard current != nil, !ended, !failed else {
       if value { play() }
       return
@@ -632,6 +699,14 @@ public final class AudioEngine {
   }
 
   private func seekCurrent(to requestedMs: Double) -> Bool {
+    if streamRun != nil, !ended, let streamPlayer {
+      let duration = currentDurationMs
+      let target = max(0, duration > 0 ? min(requestedMs, duration) : requestedMs)
+      streamPlayer.seek(toMs: target)
+      nowPlaying.updateTiming(elapsedMs: target, durationMs: duration, playing: status == .playing)
+      emitProgress()
+      return true
+    }
     guard let current else { return false }
     let duration = current.durationMs
     let target = max(0, duration > 0 ? min(requestedMs, duration) : requestedMs)
@@ -676,6 +751,129 @@ public final class AudioEngine {
     emitState()
   }
 
+  // MARK: - Stream entries
+
+  private struct StreamRun: Equatable {
+    var keys: [EntryKey]
+    var index: Int
+    var current: EntryKey { keys[index] }
+  }
+
+  /// `key` and the stream entries right after it (no wrapping), up to the
+  /// limit, stopping at one that failed.
+  private func streamKeys(from key: EntryKey) -> [EntryKey] {
+    guard var index = queue.index(of: key) else { return [] }
+    var keys = [EntryKey]()
+    while keys.count < Self.streamRunLimit, let entry = queue.entry(at: index),
+          entry.track.isStream, keys.isEmpty || !failedKeys.contains(entry.key) {
+      keys.append(entry.key)
+      index += 1
+    }
+    return keys
+  }
+
+  private func streamIds(_ keys: some Sequence<EntryKey>) -> [String] {
+    keys.compactMap { queue.entry(for: $0)?.track.appleMusicId }
+  }
+
+  /// Hands the stream player the run from `key`, or moves within the run it
+  /// has when that's the same.
+  private func startStream(at key: EntryKey, positionMs: Double, direction: PlaybackQueue.Direction) {
+    guard let streamPlayer else {
+      if let track = queue.entry(for: key)?.track {
+        markUnplayable(key, track: track, code: .loadFailed, message: "\(track.title) needs Apple Music.")
+      }
+      unplayable(key, direction: direction)
+      return
+    }
+    let keys = streamKeys(from: key)
+    if let run = streamRun, let index = run.keys.firstIndex(of: key), Array(run.keys[index...]) == keys {
+      streamRun = StreamRun(keys: run.keys, index: index)
+      streamPlayer.skip(to: index, play: playWhenReady)
+      if positionMs > 0 { streamPlayer.seek(toMs: positionMs) }
+    } else {
+      streamRun = StreamRun(keys: keys, index: 0)
+      streamPlayer.repeatsOne = repeatMode == .one
+      streamPlayer.load(streamIds(keys), index: 0, positionMs: positionMs, play: playWhenReady)
+    }
+    currentKey = key
+    updateStreamProgressTimer()
+    publishNowPlayingItem()
+    emitState()
+    emitProgress()
+  }
+
+  /// After a queue edit: gives the stream player the entries that now follow
+  /// the current one, if they changed.
+  private func refreshStreamRun() {
+    guard let run = streamRun, queue.contains(run.current) else { return }
+    let keys = streamKeys(from: run.current)
+    guard keys != Array(run.keys[run.index...]) else { return }
+    streamRun = StreamRun(keys: keys, index: 0)
+    streamPlayer?.replaceUpcoming(streamIds(keys.dropFirst()))
+  }
+
+  private func stopStream() {
+    guard streamRun != nil else { return }
+    streamRun = nil
+    streamPlayer?.stop()
+    updateStreamProgressTimer()
+  }
+
+  private func handleStream(_ event: StreamPlayerEvent) {
+    guard var run = streamRun, !ended, !failed else { return }
+    switch event {
+    case .changed:
+      publishStreamTiming()
+      emitState()
+    case .advanced(let index):
+      guard run.keys.indices.contains(index), index != run.index else { return }
+      run.index = index
+      streamRun = run
+      currentKey = run.current
+      publishNowPlayingItem()
+      emitState()
+      emitProgress()
+    case .ended:
+      let last = run.keys[run.keys.count - 1]
+      let follower = queue.contains(last)
+        ? queue.neighbor(of: last, direction: .natural, repeatMode: repeatMode, isPlayable: playableCheck)
+        : nil
+      guard let follower else {
+        finishQueue()
+        return
+      }
+      currentKey = follower
+      activate(follower, positionMs: 0, mode: .natural, direction: .natural)
+    case .failed(let index, let message):
+      guard run.keys.indices.contains(index), let track = queue.entry(for: run.keys[index])?.track else { return }
+      let key = run.keys[index]
+      markUnplayable(key, track: track, code: .playbackFailed, message: message)
+      stopStream()
+      unplayable(key, direction: .natural)
+    }
+  }
+
+  private func publishStreamTiming() {
+    guard streamRun != nil else { return }
+    nowPlaying.updateTiming(elapsedMs: positionMs, durationMs: currentDurationMs, playing: status == .playing)
+  }
+
+  /// The stream player has no periodic observer: progress comes from a timer
+  /// while one is wanted.
+  private func updateStreamProgressTimer() {
+    let wanted = progressObserver != nil && streamRun != nil
+    if wanted, streamProgressTimer == nil {
+      let interval = Double(Self.progressIntervalMs) / 1000
+      streamProgressTimer = Timer.scheduledTimer(withTimeInterval: interval, repeats: true) { @Sendable [weak self] _ in
+        dispatchToMain { [weak self] in self?.emitProgress() }
+      }
+    } else if !wanted {
+      streamProgressTimer?.invalidate()
+      streamProgressTimer = nil
+    }
+  }
+
   // MARK: - Observers
 
   private func configurePlayer() {
@@ -709,6 +907,7 @@ public final class AudioEngine {
   }
 
   private func timeControlStatusChanged() {
+    if player.timeControlStatus == .playing { session.stopMixing() }
     if player.timeControlStatus == .paused, playWhenReady, let current,
        player.currentItem === current.item, current.item.status == .readyToPlay,
        startPositionMs == nil, !ended, !failed {
@@ -758,6 +957,11 @@ public final class AudioEngine {
   }
 
   func handleSession(_ event: AudioSessionEvent) {
+    // MusicKit's player follows interruptions and route changes itself, and
+    // starting it can interrupt this session: none of that pauses the stream.
+    if streamRun != nil {
+      guard case .mediaServicesReset = event else { return }
+    }
     switch event {
     case .interruptionBegan:
       let wasPlaying = (playWhenReady || pausedBySystem) && !ended && !failed
@@ -821,8 +1025,8 @@ public final class AudioEngine {
   }
 
   private func emitProgress() {
-    guard progressObserver != nil, current != nil else { return }
-    emit(.progress(positionMs: positionMs, durationMs: current?.durationMs ?? 0))
+    guard progressObserver != nil, current != nil || streamRun != nil else { return }
+    emit(.progress(positionMs: positionMs, durationMs: currentDurationMs))
   }
 
   private func emitQueue() {
@@ -834,10 +1038,10 @@ public final class AudioEngine {
   }
 
   private func publishNowPlayingItem() {
-    guard let current else { return }
+    guard let track = current?.track ?? streamRun.flatMap({ queue.entry(for: $0.current)?.track }) else { return }
     nowPlaying.setItem(
-      current.track,
-      durationMs: current.durationMs,
+      track,
+      durationMs: currentDurationMs,
       elapsedMs: positionMs,
       playing: status == .playing,
       queueIndex: currentIndex,

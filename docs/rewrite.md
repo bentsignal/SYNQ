@@ -526,32 +526,53 @@ a name in use gets a number ("Late Night 2"). The clipboard is `expo-clipboard`,
 Paste is iOS's paste control (`UIPasteControl`), so text copied in another app
 pastes in one tap, without iOS asking to allow it.
 
-### Apple Music (a test, December 2026)
+### Sources: SYNQ is the home, Apple Music is a source (December 2026)
 
-The Apple Music library plays in SYNQ, from Library → Apple Music: its
-Playlists, Artists, Albums, and Songs, laid out like the library's own, with
-the same mini player, player, and queue. It's a first test of the idea, not a
-settled design; nothing about it is stored.
+SYNQ is where your music lives. Where a song's audio comes from is a detail
+of the song, not a place in the app: one library, one search, one queue, and
+playlists, Liked Songs, artists, and albums that mix sources freely. Apple
+Music is the first source after your own files; a Navidrome or SYNQ-hosted
+library could follow, and each would be a source the same way. iOS only; no
+other platform is planned.
 
-- **Library and playback are MediaPlayer** (`modules/synq-apple-music`):
-  `MPMediaQuery` reads everything in the Music app, songs added from Apple
-  Music included, and `MPMusicPlayerController.applicationQueuePlayer` plays
-  them in SYNQ's own queue. Both need only the person's permission
-  (`NSAppleMusicUsageDescription`), not a MusicKit developer token, so no App
-  ID service has to be turned on. Streaming a song that isn't downloaded needs
-  an Apple Music subscription. Searching the Apple Music catalog would need
-  MusicKit and the MusicKit service on both App IDs.
-- **Two players, one in charge.** SYNQ's engine (`@synq/audio`) plays the
-  library's files, and the queue player plays Apple Music; the audio of the
-  second is rendered by iOS, so the equalizer can't reach it. Whichever
-  started last is in charge (`features/apple-music/playback.ts`): the mini
-  player, player, and queue show it, and their controls go to it. Starting one
-  pauses the other.
-- **JavaScript owns the order**, as for the library's queue: it shuffles, and
-  native gets the whole order (`reorder` rebuilds the queue around the song
-  playing with a queue transaction).
-- Not yet: Apple Music songs in the library's playlists, likes, Recents,
-  search, CarPlay, or Siri, and the session isn't restored on launch.
+- **Settings → Integrations** lists the sources. Linking Apple Music asks for
+  access (MusicKit's `MusicAuthorization`), checks the subscription, and
+  imports. Without a subscription SYNQ works as it does with files alone.
+- **Linking imports, then SYNQ owns it.** The songs in the Apple Music
+  library become songs in SYNQ's library (`songs.apple_music_id`, no file),
+  credited to artists and albums through the same find-or-create as an
+  imported file, so an artist you have as files and as Apple Music songs is
+  one artist. A song that matches one you already have as a file (title,
+  artists, album, length within 2 s) gets the Apple Music id on that row
+  instead of a second row: it plays the file. Apple Music playlists are
+  copied once as SYNQ playlists; after that they're SYNQ's, and you can add
+  files to them. Nothing in SYNQ is written back to Apple Music playlists.
+  Each launch picks up songs added to the Apple Music library since.
+- **Adding to Apple Music too** (Integrations, on by default): a song you
+  save in SYNQ from Apple Music (search, Like, add to a playlist) is also
+  added to the Apple Music library, so leaving SYNQ doesn't lose it.
+- **One search.** Search shows one list, in the same sections as always:
+  in each, what's in SYNQ's library first, then Apple Music's catalog
+  (MusicKit's `MusicCatalogSearchRequest`), without what the library
+  already has. Both answer together, so the list doesn't grow under you;
+  Apple Music gets 4 s before the library's results show alone. A catalog
+  song plays right away; saving it (Add to Library, Like, a playlist) makes
+  it a library song. A catalog album or artist opens a page laid out like
+  the library's, with Play, Shuffle, and Add to Library.
+- **Artwork is SYNQ's.** Native writes an Apple Music album's cover into the
+  album's artwork files, as for an imported file, so lists, the player, the
+  lock screen, and CarPlay show it the same way.
+- **One queue, two engines.** The queue holds library song ids as always.
+  `@synq/audio`'s engine plays a file itself and hands an Apple Music song to
+  MusicKit's `ApplicationMusicPlayer`, natively, so the lock screen, remote
+  commands, CarPlay, and Siri keep working in the background. Apple Music
+  songs stream, so they need the subscription and a connection; the
+  equalizer doesn't reach them, and they have no file to share or export.
+
+What needs a device to settle: the hand-off between the engine and
+`ApplicationMusicPlayer` while the phone is locked (iOS can refuse to start
+one audio player from the background while the other owns the session), and
+the gap between a file and an Apple Music song.
 
 ## UI direction
 

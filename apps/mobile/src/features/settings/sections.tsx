@@ -12,6 +12,7 @@ import { supportsEqualizer } from "@synq/audio";
 
 import type { ThemeId } from "~/features/preferences/themes";
 import { SymbolIcon } from "~/components/symbol-icon";
+import { appleMusicNative } from "~/features/apple-music/native";
 import { setPreference, usePreference } from "~/features/preferences/store";
 import { THEMES } from "~/features/preferences/themes";
 import { contactSupport } from "~/features/support/contact-support";
@@ -133,6 +134,13 @@ export function LibrarySection() {
   const router = useRouter();
   return (
     <FieldGroup.Section title="Library">
+      {appleMusicNative !== null && (
+        <Row
+          icon="square.stack.3d.up"
+          label="Integrations"
+          onPress={() => router.push("/settings/integrations")}
+        />
+      )}
       <Row
         icon="externaldrive"
         label="Backup & Restore"

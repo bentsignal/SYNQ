@@ -19,6 +19,7 @@ export { libraryMigrations } from "./migrations.ts";
 
 export { canAddAlbumNamed, VARIOUS_ARTISTS } from "./library/album-identity.ts";
 export * from "./library/album-tracks.ts";
+export * from "./library/apple-music.ts";
 export * from "./library/albums.ts";
 export * from "./library/artists.ts";
 export * from "./library/artwork.ts";

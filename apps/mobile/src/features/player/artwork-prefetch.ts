@@ -45,10 +45,14 @@ function artworksAroundCurrent() {
 export function prefetchAroundCurrent() {
   if (AppState.currentState !== "active") return;
   const artworks = artworksAroundCurrent();
-  const uris = artworks.flatMap((artwork) => [
-    artworkUri(documentsUri(), artwork, "full"),
-    artworkUri(documentsUri(), artwork, "small"),
-  ]);
+  const uris = artworks.flatMap((artwork) =>
+    artwork.kind === "file"
+      ? [artwork.uri]
+      : [
+          artworkUri(documentsUri(), artwork, "full"),
+          artworkUri(documentsUri(), artwork, "small"),
+        ],
+  );
   const key = uris.join();
   if (uris.length === 0 || key === lastUris) return;
   lastUris = key;

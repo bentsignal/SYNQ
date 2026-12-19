@@ -5,10 +5,6 @@ import type { PlaybackState } from "@synq/audio";
 import * as Audio from "@synq/audio";
 
 import type { PlayerSongs } from "./songs";
-import {
-  appleMusicActive,
-  releaseAppleMusic,
-} from "~/features/apple-music/playback";
 import { onLibraryErased } from "~/features/backup/backup";
 import {
   subscribeEqualizerPreview,
@@ -50,9 +46,6 @@ const SAVE_EVERY_MS = 15_000;
  */
 function onNativeState(native: PlaybackState) {
   noteNativeState(native);
-  // The library's player started (CarPlay, Siri, the lock screen): it takes
-  // the player back from Apple Music.
-  if (native.status === "playing" && appleMusicActive()) releaseAppleMusic();
   const { queue } = getPlayerState();
   const key = native.trackId;
   const known = queue.entries.some((entry) => entry.key === key);

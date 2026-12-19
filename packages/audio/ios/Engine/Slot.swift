@@ -21,10 +21,10 @@ final class Slot {
   nonisolated(unsafe) private var statusObservation: NSKeyValueObservation?
   nonisolated(unsafe) private var notificationTokens: [NSObjectProtocol] = []
 
-  init(key: EntryKey, track: Track) {
+  init(key: EntryKey, track: Track, url: URL) {
     self.key = key
     self.track = track
-    let asset = AVURLAsset(url: track.url, options: [AVURLAssetPreferPreciseDurationAndTimingKey: true])
+    let asset = AVURLAsset(url: url, options: [AVURLAssetPreferPreciseDurationAndTimingKey: true])
     item = AVPlayerItem(asset: asset)
     equalizer = EqualizerProcessor(track.equalizer)
     attachEqualizer()

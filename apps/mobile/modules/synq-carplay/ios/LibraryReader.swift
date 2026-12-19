@@ -58,7 +58,9 @@ struct LibrarySong {
   var artist: String
   var album: String?
   var durationMs: Double
-  var fileURL: URL
+  /// Its file; nil for an Apple Music song without one.
+  var fileURL: URL?
+  var appleMusicId: String?
   /// `Documents/`-relative folder of the artwork it shows, if any.
   var artworkFolder: String?
 
@@ -306,7 +308,7 @@ enum LibraryReader {
       (SELECT group_concat(name, ', ') FROM (
         SELECT a.name FROM song_artists sa JOIN artists a ON a.id = sa.artist_id
         WHERE sa.song_id = s.id ORDER BY sa.position)),
-      al.id, al.name, al.artwork_version
+      al.id, al.name, al.artwork_version, s.apple_music_id
     FROM songs s
     \(join)
     LEFT JOIN album_songs als ON als.song_id = s.id
@@ -320,7 +322,8 @@ enum LibraryReader {
     let ownArtwork = row.isNull(4) ? nil : "library/\(id)"
     let albumArtwork = row.isNull(7) || row.isNull(9) ? nil : "albums/\(row.int(7))"
     let usesAlbum = row.int(5) != 0
-    let path = row.text(2) ?? "library/\(id)/missing"
+    let appleMusicId = row.text(10)
+    let path = row.text(2) ?? (appleMusicId == nil ? "library/\(id)/missing" : nil)
     let artists = row.text(6) ?? ""
     let durationMs = Double(row.int(3))
     return LibrarySong(
@@ -329,7 +332,8 @@ enum LibraryReader {
       artist: artists.isEmpty ? "Unknown Artist" : artists,
       album: row.text(8),
       durationMs: durationMs,
-      fileURL: documentsURL.appendingPathComponent(path),
+      fileURL: path.map { documentsURL.appendingPathComponent($0) },
+      appleMusicId: appleMusicId,
       artworkFolder: usesAlbum ? albumArtwork ?? ownArtwork : ownArtwork
     )
   }

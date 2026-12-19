@@ -1,7 +1,7 @@
 Pod::Spec.new do |s|
   s.name           = 'SynqAppleMusic'
   s.version        = '1.0.0'
-  s.summary        = 'The Apple Music library on the device, played by an app-owned queue player.'
+  s.summary        = 'Apple Music in SYNQ through MusicKit: the library, the catalog, and playback.'
   s.author         = 'SYNQ'
   s.homepage       = 'https://directedbyshawn.com/synq'
   s.platforms      = { :ios => '16.4' }
@@ -10,9 +10,12 @@ Pod::Spec.new do |s|
   s.swift_version  = '5.9'
 
   s.dependency 'ExpoModulesCore'
+  # The shared playback engine (packages/audio), which plays Apple Music
+  # songs through this module's stream player.
+  s.dependency 'SynqAudio'
 
   s.source_files = '**/*.swift'
-  s.frameworks = 'MediaPlayer'
+  s.frameworks = 'MusicKit'
   s.pod_target_xcconfig = {
     'DEFINES_MODULE' => 'YES',
   }

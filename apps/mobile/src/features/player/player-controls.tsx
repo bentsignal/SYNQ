@@ -11,8 +11,8 @@ import {
   togglePlayback,
   toggleShuffle,
 } from "./commands";
+import { usePlayer } from "./hooks";
 import { IconButton } from "./icon-button";
-import { usePlayingNow, useRepeatNow, useShuffleNow } from "./now-showing";
 import {
   OPTION_BOX,
   OPTION_CIRCLE,
@@ -26,6 +26,7 @@ import {
   TRANSPORT_BOX,
   TRANSPORT_GAP,
 } from "./player-layout";
+import { isPlaying } from "./store";
 
 const FULL = {
   box: TRANSPORT_BOX,
@@ -42,7 +43,7 @@ const COMPACT = {
 
 /** Previous, play/pause, next: `compact` is the queue's smaller row. */
 export function Transport({ compact = false }: { compact?: boolean }) {
-  const playing = usePlayingNow();
+  const playing = usePlayer((state) => isPlaying(state.status));
   const sizes = compact ? COMPACT : FULL;
   return (
     <View
@@ -86,8 +87,8 @@ const REPEAT_LABEL = {
  * song's own colors around it.
  */
 export function PlayerOptions() {
-  const shuffle = useShuffleNow();
-  const repeat = useRepeatNow();
+  const shuffle = usePlayer((state) => state.shuffle);
+  const repeat = usePlayer((state) => state.repeat);
   const [foreground, muted] = useCSSVariable([
     "--color-foreground",
     "--color-muted",

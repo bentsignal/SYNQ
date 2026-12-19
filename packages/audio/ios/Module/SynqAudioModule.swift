@@ -5,7 +5,8 @@ import ExpoModulesCore
 
 struct TrackRecord: Record {
   @Field var id: String = ""
-  @Field var url: String = ""
+  @Field var url: String?
+  @Field var appleMusicId: String?
   @Field var title: String = ""
   @Field var artist: String = ""
   @Field var album: String?
@@ -195,10 +196,15 @@ public final class SynqAudioModule: Module {
 
   private static func track(from record: TrackRecord) throws -> Track {
     guard !record.id.isEmpty else { throw InvalidArgumentException("missing id") }
-    guard let url = fileURL(record.url) else { throw InvalidArgumentException("\(record.id) has no file URL") }
+    let url = record.url.flatMap(fileURL)
+    let appleMusicId = record.appleMusicId.flatMap { $0.isEmpty ? nil : $0 }
+    guard url != nil || appleMusicId != nil else {
+      throw InvalidArgumentException("\(record.id) has no file URL or Apple Music id")
+    }
     return Track(
       id: record.id,
       url: url,
+      appleMusicId: url == nil ? appleMusicId : nil,
       title: record.title,
       artist: record.artist,
       album: record.album,
@@ -220,7 +226,8 @@ public final class SynqAudioModule: Module {
   private static func payload(_ track: Track) -> [String: Any?] {
     [
       "id": track.id,
-      "url": track.url.absoluteString,
+      "url": track.url?.absoluteString,
+      "appleMusicId": track.appleMusicId,
       "title": track.title,
       "artist": track.artist,
       "album": track.album,

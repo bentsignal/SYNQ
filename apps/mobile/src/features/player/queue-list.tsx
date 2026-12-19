@@ -9,11 +9,10 @@ import Animated, {
   useSharedValue,
 } from "react-native-reanimated";
 
-import type { SongListItem } from "@synq/db";
-
 import type { RowAction } from "./queue-list-rows";
 import type { QueueEntry } from "./queue-model";
 import type { QueueSlots } from "./queue-slots";
+import type { PlayerSong } from "./songs";
 import type { QueueDragValues } from "./use-queue-drag";
 import type { QueueGeometry } from "./use-queue-geometry";
 import type { QueueSwipeState } from "./use-queue-swipe";
@@ -54,7 +53,7 @@ export function QueueList({
 }: {
   header: ReactNode;
   entries: readonly QueueEntry[];
-  songs: ReadonlyMap<number, SongListItem>;
+  songs: ReadonlyMap<number, PlayerSong>;
 }) {
   const scrollRef = useAnimatedRef<Animated.ScrollView>();
   const geometry = useQueueGeometry(entries.length);
@@ -270,7 +269,7 @@ function UpNextRows({
 }: {
   pool: number;
   slots: QueueSlots;
-  songs: ReadonlyMap<number, SongListItem>;
+  songs: ReadonlyMap<number, PlayerSong>;
   values: QueueDragValues;
   swipe: QueueSwipeState;
   width: QueueGeometry["width"];
@@ -322,7 +321,7 @@ function PooledRow({
 }: {
   slot: number;
   slots: QueueSlots;
-  songs: ReadonlyMap<number, SongListItem>;
+  songs: ReadonlyMap<number, PlayerSong>;
   values: QueueDragValues;
   swipe: QueueSwipeState;
   onAction: (key: string, action: RowAction) => void;

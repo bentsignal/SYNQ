@@ -1,8 +1,13 @@
 /** A playable item. Durations are milliseconds. */
 export interface Track {
   id: string;
-  /** Absolute local file URL (`file:///…/Documents/library/…`). */
-  url: string;
+  /**
+   * Absolute local file URL (`file:///…/Documents/library/…`). Left out for
+   * an Apple Music song, which `appleMusicId` names.
+   */
+  url?: string;
+  /** Played by MusicKit when there's no `url` (docs/rewrite.md → Sources). */
+  appleMusicId?: string;
   title: string;
   artist: string;
   album?: string;

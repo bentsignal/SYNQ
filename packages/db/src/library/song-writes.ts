@@ -45,6 +45,9 @@ export interface NewSongInput {
   hasArtwork?: boolean;
 }
 
+/** What a song says about itself, wherever its audio comes from. */
+export type SongTags = Omit<NewSongInput, "fileName" | "mimeType">;
+
 export interface AddedSong {
   id: number;
   /** Where the app must copy the audio file, relative to `Documents/`. */
@@ -85,9 +88,16 @@ export function addSongs(
   const openAlbums = options?.openAlbums ?? new Set<number>();
   const added = db.transaction((tx): AddedSong[] => {
     const context = { tx, resolver: new EntityResolver(tx, now), changed, now };
-    const result = inputs.map((input, index) =>
-      insertSong(context, input, index, openAlbums),
-    );
+    const result = inputs.map((input, index) => {
+      const added = insertSong(
+        context,
+        input,
+        { fileName: input.fileName, mimeType: input.mimeType },
+        // Keeps a batch in its import order under "date added".
+        { addedAt: now + index, openAlbums },
+      );
+      return { ...added, filePath: added.filePath ?? "" };
+    });
     if (context.resolver.createdArtists) changed.add("artists");
     if (context.resolver.createdAlbums) changed.add("albums");
     return result;
@@ -95,26 +105,37 @@ export function addSongs(
   return written(added, changed);
 }
 
-function insertSong(
+/** Where a new song's audio comes from: a file to copy in, or Apple Music. */
+export type SongOrigin =
+  | { fileName: string; mimeType?: string | null }
+  | { appleMusicId: string };
+
+/** Inserts one song and credits its artists and album. */
+export function insertSong(
   context: WriteContext,
-  input: NewSongInput,
-  index: number,
-  openAlbums: Set<number>,
+  input: SongTags,
+  origin: SongOrigin,
+  placement: { addedAt: number; openAlbums: Set<number> },
 ) {
   const { tx, now } = context;
   const { id } = tx
     .insert(songs)
     .values({
       title: input.title.trim(),
-      mimeType: (input.mimeType ?? "") || null,
+      mimeType: "fileName" in origin ? (origin.mimeType ?? "") || null : null,
       durationMs: Math.max(0, Math.round(input.durationMs)),
-      // Keeps a batch in its import order under "date added".
-      addedAt: now + index,
+      addedAt: placement.addedAt,
+      appleMusicId: "appleMusicId" in origin ? origin.appleMusicId : null,
     })
     .returning({ id: songs.id })
     .get();
-  const filePath = `library/${id}/${safeFileName(input.fileName, input.mimeType)}`;
-  tx.update(songs).set({ filePath }).where(eq(songs.id, id)).run();
+  const filePath =
+    "fileName" in origin
+      ? `library/${id}/${safeFileName(origin.fileName, origin.mimeType)}`
+      : null;
+  if (filePath !== null) {
+    tx.update(songs).set({ filePath }).where(eq(songs.id, id)).run();
+  }
 
   const artistIds = creditArtists(context, id, input);
   if (input.album && input.album.trim() !== "") {
@@ -123,7 +144,7 @@ function insertSong(
       albumName: input.album,
       artistIds,
       input,
-      openAlbums,
+      openAlbums: placement.openAlbums,
     });
     return { id, filePath, artistIds, albumId, artworkTarget };
   }
@@ -139,7 +160,11 @@ function insertSong(
   return { id, filePath, artistIds, albumId: null, artworkTarget };
 }
 
-function creditArtists(context: WriteContext, id: number, input: NewSongInput) {
+function creditArtists(
+  context: WriteContext,
+  id: number,
+  input: Pick<NewSongInput, "artists">,
+) {
   const { tx, resolver, changed } = context;
   const artistIds = artistIdsFor(resolver, input.artists);
   if (artistIds.length > 0) {

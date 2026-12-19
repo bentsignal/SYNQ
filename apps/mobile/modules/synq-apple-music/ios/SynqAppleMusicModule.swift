@@ -1,157 +1,87 @@
 import ExpoModulesCore
-import UIKit
+import SynqAudio
 
-/// The Apple Music library on this device, and a queue player for it.
-/// JavaScript: `src/features/apple-music/native.ts`.
+/// Apple Music for JavaScript: access, the library, the catalog, and adding
+/// to the library. Playback isn't here: SYNQ's engine plays Apple Music
+/// songs through the stream player `SynqAppleMusicAppDelegate` gives it.
 public final class SynqAppleMusicModule: Module {
-  #if targetEnvironment(simulator)
-  private let library = SimulatedLibrary()
-  /// Made on first use, on the main thread like everything that touches it.
-  private lazy var player: MusicQueuePlayer = SimulatedPlayer(library: library)
-  private static let simulated = true
-  #else
-  private let library = DeviceLibrary()
-  /// Made on first use, on the main thread like everything that touches it.
-  private lazy var player: MusicQueuePlayer = DevicePlayer(library: library)
-  private static let simulated = false
-  #endif
-  private var progressTimer: Timer?
+  static var simulated: Bool {
+    #if targetEnvironment(simulator)
+    return true
+    #else
+    return false
+    #endif
+  }
+
+  static let source: AppleMusicSource = {
+    #if targetEnvironment(simulator)
+    return SimulatedSource()
+    #else
+    return MusicKitSource()
+    #endif
+  }()
 
   public func definition() -> ModuleDefinition {
     Name("SynqAppleMusic")
 
-    /// Named apart from `@synq/audio`'s `state`, `progress`, and `error`.
-    Events("appleMusicState", "appleMusicProgress", "appleMusicError")
-
-    /// The simulator's made-up library (`SimulatedMusic.swift`).
     Constants(["simulated": Self.simulated])
 
-    Function("authorizationStatus") { () -> String in
-      self.library.authorizationStatus()
+    Function("authorizationStatus") {
+      Self.source.authorizationStatus()
     }
 
-    AsyncFunction("requestAuthorization") { (promise: Promise) in
-      self.library.requestAuthorization { status in promise.resolve(status) }
+    AsyncFunction("requestAuthorization") { () async -> String in
+      await Self.source.requestAuthorization()
     }
 
-    AsyncFunction("songs") { () -> [[String: Any]] in
-      self.library.songs().map(\.dictionary)
-    }
-    AsyncFunction("albums") { () -> [[String: Any]] in
-      self.library.albums().map(\.dictionary)
-    }
-    AsyncFunction("artists") { () -> [[String: Any]] in
-      self.library.artists().map(\.dictionary)
-    }
-    AsyncFunction("playlists") { () -> [[String: Any]] in
-      self.library.playlists().map(\.dictionary)
-    }
-    AsyncFunction("albumSongs") { (id: String) -> [[String: Any]] in
-      self.library.albumSongs(id).map(\.dictionary)
-    }
-    AsyncFunction("artistSongs") { (id: String) -> [[String: Any]] in
-      self.library.artistSongs(id).map(\.dictionary)
-    }
-    AsyncFunction("artistAlbums") { (id: String) -> [[String: Any]] in
-      self.library.artistAlbums(id).map(\.dictionary)
-    }
-    AsyncFunction("playlistSongs") { (id: String) -> [[String: Any]] in
-      self.library.playlistSongs(id).map(\.dictionary)
+    AsyncFunction("subscription") { () async -> [String: Any?] in
+      await Self.source.subscription().dictionary
     }
 
-    /// The song's cover as a JPEG file in Caches, written once per size.
-    AsyncFunction("artwork") { (songId: String, pixels: Int) -> String? in
-      let file = Self.artworkDirectory.appendingPathComponent("\(songId)-\(pixels).jpg")
-      if FileManager.default.fileExists(atPath: file.path) { return file.absoluteString }
-      guard let image = self.library.artwork(songId, pixels: CGFloat(pixels)),
-        let data = image.jpegData(compressionQuality: 0.85)
-      else { return nil }
-      try FileManager.default.createDirectory(at: Self.artworkDirectory, withIntermediateDirectories: true)
-      try data.write(to: file, options: .atomic)
-      return file.absoluteString
+    AsyncFunction("librarySongs") { () async throws -> [[String: Any?]] in
+      try await Self.source.librarySongs().map(\.dictionary)
     }
 
-    AsyncFunction("play") { (ids: [String], start: Int) in
-      self.attach()
-      self.player.play(ids: ids, start: start)
-    }.runOnQueue(.main)
+    AsyncFunction("libraryPlaylists") { () async throws -> [[String: Any?]] in
+      try await Self.source.libraryPlaylists().map(\.dictionary)
+    }
 
-    AsyncFunction("reorder") { (ids: [String], index: Int) in
-      self.player.reorder(ids: ids, index: index)
-    }.runOnQueue(.main)
+    AsyncFunction("search") { (term: String, limit: Int) async throws -> [String: Any?] in
+      try await Self.source.search(term, limit: limit).dictionary
+    }
 
-    AsyncFunction("insert") { (ids: [String], after: Int, queue: [String]) in
-      self.attach()
-      self.player.insert(ids: ids, after: after, queue: queue)
-    }.runOnQueue(.main)
+    AsyncFunction("album") { (id: String) async throws -> [String: Any?]? in
+      guard let (album, songs) = try await Self.source.album(id) else { return nil }
+      return ["album": album.dictionary, "songs": songs.map(\.dictionary)]
+    }
 
-    AsyncFunction("resume") {
-      self.attach()
-      self.player.resume()
-    }.runOnQueue(.main)
+    AsyncFunction("artist") { (id: String) async throws -> [String: Any?]? in
+      guard let (artist, songs, albums) = try await Self.source.artist(id) else { return nil }
+      return ["artist": artist.dictionary, "songs": songs.map(\.dictionary), "albums": albums.map(\.dictionary)]
+    }
 
-    AsyncFunction("pause") {
-      self.player.pause()
-    }.runOnQueue(.main)
-
-    AsyncFunction("next") {
-      self.player.next()
-    }.runOnQueue(.main)
-
-    AsyncFunction("previous") {
-      self.player.previous()
-    }.runOnQueue(.main)
-
-    AsyncFunction("skipTo") { (id: String) in
-      self.player.skip(to: id)
-    }.runOnQueue(.main)
-
-    AsyncFunction("seekTo") { (positionMs: Double) in
-      self.player.seek(toMs: positionMs)
-    }.runOnQueue(.main)
-
-    AsyncFunction("setRepeatMode") { (mode: String) in
-      self.player.setRepeat(mode)
-    }.runOnQueue(.main)
-
-    AsyncFunction("getState") { () -> [String: Any] in
-      self.player.snapshot.dictionary
-    }.runOnQueue(.main)
-
-    OnDestroy {
-      DispatchQueue.main.async { [progressTimer] in progressTimer?.invalidate() }
+    AsyncFunction("addToLibrary") { (ids: [String]) async throws in
+      try await Self.source.addToLibrary(ids)
     }
   }
+}
 
-  private var attached = false
-
-  /// Starts sending the player's changes, on its first use.
-  private func attach() {
-    guard !attached else { return }
-    attached = true
-    player.onChange = { [weak self] in self?.playerChanged() }
-    player.onError = { [weak self] message in
-      self?.sendEvent("appleMusicError", ["message": message])
-    }
-  }
-
-  private func playerChanged() {
-    let snapshot = player.snapshot
-    sendEvent("appleMusicState", snapshot.dictionary)
-    sendEvent("appleMusicProgress", ["positionMs": snapshot.positionMs, "durationMs": snapshot.durationMs])
-    if player.isPlaying {
-      guard progressTimer == nil else { return }
-      progressTimer = Timer.scheduledTimer(withTimeInterval: 0.5, repeats: true) { [weak self] _ in
-        guard let self else { return }
-        let now = self.player.snapshot
-        self.sendEvent("appleMusicProgress", ["positionMs": now.positionMs, "durationMs": now.durationMs])
+/// Gives the engine its Apple Music player at launch, before anything plays,
+/// so CarPlay and Siri (which can start SYNQ without JavaScript) have it too.
+public final class SynqAppleMusicAppDelegate: ExpoAppDelegateSubscriber {
+  public func application(
+    _ application: UIApplication,
+    didFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey: Any]? = nil
+  ) -> Bool {
+    MainActor.assumeIsolated {
+      PlaybackHub.shared.makeStreamPlayer = {
+        #if targetEnvironment(simulator)
+        return SimulatedStreamPlayer()
+        #else
+        return MusicKitStreamPlayer()
+        #endif
       }
-    } else {
-      progressTimer?.invalidate()
-      progressTimer = nil
     }
+    return true
   }
-
-  private static let artworkDirectory = FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask)[0]
-    .appendingPathComponent("AppleMusicArtwork", isDirectory: true)
 }

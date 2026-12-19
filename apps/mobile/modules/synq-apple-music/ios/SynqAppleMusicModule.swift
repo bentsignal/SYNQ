@@ -64,6 +64,11 @@ public final class SynqAppleMusicModule: Module {
       await MusicKitCheck.run()
     }
 
+    /// What SYNQ asked of MusicKit's player and what it reported, lately.
+    AsyncFunction("log") { () async -> String in
+      await AppleMusicLog.shared.text
+    }
+
     AsyncFunction("addToLibrary") { (ids: [String]) async throws in
       try await Self.source.addToLibrary(ids)
     }

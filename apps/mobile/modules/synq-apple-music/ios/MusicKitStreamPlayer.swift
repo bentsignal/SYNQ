@@ -1,3 +1,4 @@
+import AVFoundation
 import Combine
 import Foundation
 import MusicKit
@@ -38,7 +39,15 @@ final class MusicKitStreamPlayer: StreamPlayer {
   private var stateObserver: AnyCancellable?
   private var queueObserver: AnyCancellable?
 
+  private var sessionObserver: NSObjectProtocol?
+
   init() {
+    sessionObserver = NotificationCenter.default.addObserver(
+      forName: AVAudioSession.interruptionNotification, object: nil, queue: .main
+    ) { notification in
+      let type = (notification.userInfo?[AVAudioSessionInterruptionTypeKey] as? UInt) ?? 99
+      MainActor.assumeIsolated { AppleMusicLog.shared.add("audio session interruption, type \(type) (1 began, 0 ended)") }
+    }
     stateObserver = player.state.objectWillChange.sink { [weak self] _ in
       // objectWillChange fires before the change: read it on the next turn.
       DispatchQueue.main.async { self?.stateChanged() }
@@ -62,6 +71,8 @@ final class MusicKitStreamPlayer: StreamPlayer {
   var durationMs: Double { durations[index] ?? 0 }
 
   func load(_ ids: [String], index: Int, positionMs: Double, play: Bool) {
+    let session = AVAudioSession.sharedInstance()
+    log("load \(ids.count) ids, index \(index), at \(Int(positionMs)) ms, play \(play); session \(session.category.rawValue), options \(session.categoryOptions.rawValue), other audio \(session.isOtherAudioPlaying)")
     generation += 1
     let generation = generation
     run = ids
@@ -74,14 +85,15 @@ final class MusicKitStreamPlayer: StreamPlayer {
     Task { @MainActor in
       do {
         let songs = try await SongCache.shared.songs(for: ids)
+        log("resolved \(songs.compactMap { $0 }.count) of \(ids.count) songs")
         guard generation == self.generation else { return }
-        var entries = [MusicPlayer.Queue.Entry]()
+        var entries = [MusicKit.MusicPlayer.Queue.Entry]()
         var runIndex = [Int]()
-        var start: MusicPlayer.Queue.Entry?
+        var start: MusicKit.MusicPlayer.Queue.Entry?
         durations = [:]
         for (position, song) in songs.enumerated() {
           guard let song else { continue }
-          let entry = MusicPlayer.Queue.Entry(song)
+          let entry = MusicKit.MusicPlayer.Queue.Entry(song)
           entries.append(entry)
           runIndex.append(position)
           durations[position] = (song.duration ?? 0) * 1000
@@ -95,13 +107,16 @@ final class MusicKitStreamPlayer: StreamPlayer {
         entryRunIndex = runIndex
         player.queue = ApplicationMusicPlayer.Queue(entries, startingAt: start)
         observeQueue()
+        log("queue set, preparing")
         try await player.prepareToPlay()
+        log("prepared, wantsPlay \(wantsPlay)")
         guard generation == self.generation else { return }
         loading = false
         if positionMs > 0 { player.playbackTime = positionMs / 1000 }
         if wantsPlay { await startPlaying(generation) } else { starting = false }
         onEvent?(.changed)
       } catch {
+        log("load failed: \(Self.describe(error))")
         guard generation == self.generation else { return }
         loading = false
         // Superseded by a newer request; that one reports for itself.
@@ -117,9 +132,13 @@ final class MusicKitStreamPlayer: StreamPlayer {
   /// Starts the player, once: a cancelled start is tried again a moment
   /// later, and only another failure counts as the song's.
   private func startPlaying(_ generation: Int, retried: Bool = false) async {
+    log("play()\(retried ? " again" : "")")
     do {
       try await player.play()
+      log("play() returned, status \(status)")
+      watchStart(generation)
     } catch {
+      log("play() failed: \(Self.describe(error))")
       guard generation == self.generation, wantsPlay else { return }
       if Self.isCancellation(error), !retried {
         try? await Task.sleep(nanoseconds: 300_000_000)
@@ -132,6 +151,33 @@ final class MusicKitStreamPlayer: StreamPlayer {
     }
   }
 
+  /// If the player still isn't playing a moment after starting, asks once
+  /// more: right after a new queue it can take the request and not start.
+  private func watchStart(_ generation: Int) {
+    DispatchQueue.main.asyncAfter(deadline: .now() + 1.5) { [weak self] in
+      guard let self, generation == self.generation, self.wantsPlay, !self.isPlaying,
+            self.player.state.playbackStatus != .interrupted else { return }
+      self.log("not playing 1.5 s after play(), status \(self.status): asking again")
+      Task { @MainActor in
+        do {
+          try await self.player.play()
+          self.log("second play() returned, status \(self.status)")
+        } catch {
+          self.log("second play() failed: \(Self.describe(error))")
+        }
+      }
+    }
+  }
+
+  private var status: String { "\(player.state.playbackStatus)" }
+
+  private func log(_ line: String) { AppleMusicLog.shared.add(line) }
+
+  static func describe(_ error: Error) -> String {
+    let ns = error as NSError
+    return "\(ns.domain) \(ns.code): \(error.localizedDescription)"
+  }
+
   /// A request a newer one replaced, not a song that can't play.
   static func isCancellation(_ error: Error) -> Bool {
     if error is CancellationError { return true }
@@ -141,6 +187,7 @@ final class MusicKitStreamPlayer: StreamPlayer {
   }
 
   func skip(to index: Int, play: Bool) {
+    log("skip to \(index), play \(play)")
     guard let position = entryRunIndex.firstIndex(of: index) else {
       load(run, index: index, positionMs: 0, play: play)
       return
@@ -167,12 +214,12 @@ final class MusicKitStreamPlayer: StreamPlayer {
       guard let songs = try? await SongCache.shared.songs(for: ids), generation == self.generation,
             let current = player.queue.currentEntry
       else { return }
-      var entries: [MusicPlayer.Queue.Entry] = [current]
+      var entries: [MusicKit.MusicPlayer.Queue.Entry] = [current]
       var runIndex = [0]
       durations = [0: currentDuration ?? 0]
       for (offset, song) in songs.enumerated() {
         guard let song else { continue }
-        entries.append(MusicPlayer.Queue.Entry(song))
+        entries.append(MusicKit.MusicPlayer.Queue.Entry(song))
         runIndex.append(offset + 1)
         durations[offset + 1] = (song.duration ?? 0) * 1000
       }
@@ -182,6 +229,7 @@ final class MusicKitStreamPlayer: StreamPlayer {
   }
 
   func play() {
+    log("engine play, loading \(loading), status \(status)")
     pausedOnRequest = false
     wantsPlay = true
     if !isPlaying { starting = true }
@@ -193,6 +241,7 @@ final class MusicKitStreamPlayer: StreamPlayer {
   }
 
   func pause() {
+    log("engine pause, loading \(loading)")
     pausedOnRequest = true
     wantsPlay = false
     starting = false
@@ -201,6 +250,7 @@ final class MusicKitStreamPlayer: StreamPlayer {
   }
 
   func stop() {
+    log("stop")
     generation += 1
     pausedOnRequest = true
     wantsPlay = false
@@ -236,6 +286,7 @@ final class MusicKitStreamPlayer: StreamPlayer {
   }
 
   private func stateChanged() {
+    log("state \(status), entry \(player.queue.currentEntry?.title ?? "none"), at \(Int(positionMs)) ms")
     guard !run.isEmpty else { return }
     if isPlaying { starting = false }
     if !isPlaying, !starting, !pausedOnRequest {
@@ -280,6 +331,7 @@ final class MusicKitStreamPlayer: StreamPlayer {
   }
 
   private func fail(_ index: Int, _ error: Error) {
+    log("failed song \(index): \(Self.describe(error))")
     starting = false
     onEvent?(.failed(index: index, message: Self.message(error)))
   }

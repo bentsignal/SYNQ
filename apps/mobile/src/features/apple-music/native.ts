@@ -93,6 +93,8 @@ declare class SynqAppleMusicModule extends NativeModule {
   addToLibrary(ids: string[]): Promise<void>;
   /** Missing in dev clients built before it. */
   check?(): Promise<AppleMusicCheck>;
+  /** What SYNQ asked of MusicKit's player and what it reported, lately. */
+  log?(): Promise<string>;
 }
 
 /**

@@ -323,7 +323,8 @@ A native form (`FieldGroup`):
 - **Playback**: Haptics toggle.
 - **Library**: Backup & Restore (Back Up Library shares a zip; Restore
   from Backup picks one, including 2.5.2 backups; Erase Library, whose native
-  alert's button stays off until "I want to erase my library" is typed). A task
+  alert's button stays off until "I want to erase my library" is typed, and
+  takes the Library and Search tabs back to their first page). A task
   that finishes within 0.5 s shows nothing, so a small library doesn't flicker;
   a longer one shows its progress.
 - **SYNQ**: Rate SYNQ, Contact Support, Source Code, X, Instagram, Discord, and

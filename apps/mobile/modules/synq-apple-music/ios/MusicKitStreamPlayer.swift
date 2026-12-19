@@ -26,6 +26,12 @@ final class MusicKitStreamPlayer: StreamPlayer {
   private var generation = 0
   /// Play was asked for and hasn't started: shown as loading.
   private var starting = false
+  /// A load is between setting the queue and starting it. Play and pause
+  /// meanwhile only change `wantsPlay`: a second `play()` while the player
+  /// prepares cancels the first (MPMusicPlayerControllerErrorDomain 6).
+  private var loading = false
+  /// Whether the load should start playing once it's ready.
+  private var wantsPlay = false
   /// Paused on request, so a pause at the end of the run isn't mistaken for
   /// one, and the reverse.
   private var pausedOnRequest = true
@@ -62,6 +68,8 @@ final class MusicKitStreamPlayer: StreamPlayer {
     self.index = index
     starting = play
     pausedOnRequest = !play
+    wantsPlay = play
+    loading = true
     onEvent?(.changed)
     Task { @MainActor in
       do {
@@ -80,6 +88,7 @@ final class MusicKitStreamPlayer: StreamPlayer {
           if position == index { start = entry }
         }
         guard let start else {
+          loading = false
           fail(index, AppleMusicError.unavailable)
           return
         }
@@ -88,14 +97,47 @@ final class MusicKitStreamPlayer: StreamPlayer {
         observeQueue()
         try await player.prepareToPlay()
         guard generation == self.generation else { return }
+        loading = false
         if positionMs > 0 { player.playbackTime = positionMs / 1000 }
-        if play { try await player.play() } else { starting = false }
+        if wantsPlay { await startPlaying(generation) } else { starting = false }
         onEvent?(.changed)
       } catch {
         guard generation == self.generation else { return }
+        loading = false
+        // Superseded by a newer request; that one reports for itself.
+        if Self.isCancellation(error) {
+          if wantsPlay { await startPlaying(generation) }
+          return
+        }
         fail(self.index, error)
       }
     }
+  }
+
+  /// Starts the player, once: a cancelled start is tried again a moment
+  /// later, and only another failure counts as the song's.
+  private func startPlaying(_ generation: Int, retried: Bool = false) async {
+    do {
+      try await player.play()
+    } catch {
+      guard generation == self.generation, wantsPlay else { return }
+      if Self.isCancellation(error), !retried {
+        try? await Task.sleep(nanoseconds: 300_000_000)
+        guard generation == self.generation, wantsPlay, !isPlaying else { return }
+        await startPlaying(generation, retried: true)
+        return
+      }
+      if Self.isCancellation(error) { return }
+      fail(index, error)
+    }
+  }
+
+  /// A request a newer one replaced, not a song that can't play.
+  static func isCancellation(_ error: Error) -> Bool {
+    if error is CancellationError { return true }
+    let error = error as NSError
+    return error.code == 6
+      && (error.domain == "MPMusicPlayerControllerErrorDomain" || error.domain == "MPErrorDomain")
   }
 
   func skip(to index: Int, play: Bool) {
@@ -141,27 +183,28 @@ final class MusicKitStreamPlayer: StreamPlayer {
 
   func play() {
     pausedOnRequest = false
+    wantsPlay = true
     if !isPlaying { starting = true }
     onEvent?(.changed)
-    Task { @MainActor in
-      do {
-        try await player.play()
-      } catch {
-        fail(index, error)
-      }
-    }
+    // The load starts it when it's ready.
+    guard !loading, !isPlaying else { return }
+    let generation = generation
+    Task { @MainActor in await startPlaying(generation) }
   }
 
   func pause() {
     pausedOnRequest = true
+    wantsPlay = false
     starting = false
-    player.pause()
+    if !loading { player.pause() }
     onEvent?(.changed)
   }
 
   func stop() {
     generation += 1
     pausedOnRequest = true
+    wantsPlay = false
+    loading = false
     starting = false
     run = []
     entryRunIndex = []

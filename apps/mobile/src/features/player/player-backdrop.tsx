@@ -5,8 +5,8 @@ import { useIsFocused } from "expo-router";
 // eslint-disable-next-line no-restricted-imports -- The colors come from an async native read of the cover, not the library; the previous song's gradient stays up until the next one's is ready.
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
 
-import type { ArtworkSource } from "~/components/artwork";
-import { artworkCacheKey } from "~/components/artwork";
+import type { ArtworkSource } from "~/components/artwork-source";
+import { artworkCacheKey } from "~/components/artwork-source";
 import { synqMedia, synqMediaAvailable } from "~/features/media/native";
 import { coverFileUri, useArtworkAnalysis } from "./artwork-analysis";
 import { backdropColors } from "./backdrop-colors";

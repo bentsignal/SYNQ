@@ -4,8 +4,8 @@ import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { artworkPath } from "@synq/db";
 import { documentFile } from "@synq/db/expo";
 
-import type { ArtworkSource } from "~/components/artwork";
-import { artworkCacheKey } from "~/components/artwork";
+import type { ArtworkSource } from "~/components/artwork-source";
+import { artworkCacheKey } from "~/components/artwork-source";
 import { queryClient } from "~/lib/query-client";
 import { analyzeArtwork } from "./native-backdrop";
 

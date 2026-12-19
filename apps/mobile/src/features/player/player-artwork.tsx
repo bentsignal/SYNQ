@@ -4,7 +4,7 @@ import Animated, {
   withTiming,
 } from "react-native-reanimated";
 
-import type { ArtworkSource } from "~/components/artwork";
+import type { ArtworkSource } from "~/components/artwork-source";
 import { SeamlessArtwork } from "~/components/artwork";
 import { useArtworkAnalysis } from "./artwork-analysis";
 import { cornerZoom } from "./backdrop-palette";

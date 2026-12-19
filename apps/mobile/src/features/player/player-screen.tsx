@@ -5,7 +5,7 @@ import { useIsFocused } from "expo-router";
 
 import type { SongListItem } from "@synq/db";
 
-import type { ArtworkSource } from "~/components/artwork";
+import type { ArtworkSource } from "~/components/artwork-source";
 import type { AppleMusicSong } from "~/features/apple-music/native";
 import { useAppleMusicArtwork } from "~/features/apple-music/library";
 import {

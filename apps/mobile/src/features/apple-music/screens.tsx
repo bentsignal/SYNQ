@@ -17,7 +17,7 @@ import {
   useAuthorization,
 } from "./library";
 import { APPLE_MUSIC_ROWS, openAppleMusic } from "./links";
-import { Loaded, playAll } from "./loaded";
+import { Loaded, PlayAllButtons } from "./loaded";
 import { playAppleMusic } from "./playback";
 import {
   AppleMusicCollectionRow,
@@ -88,7 +88,9 @@ export function AppleMusicSongsScreen() {
           getFixedItemSize={() => SONG_ROW_HEIGHT}
           estimatedItemSize={SONG_ROW_HEIGHT}
           ListHeaderComponent={
-            songs !== undefined && songs.length > 0 ? playAll(songs) : null
+            songs !== undefined && songs.length > 0 ? (
+              <PlayAllButtons songs={songs} />
+            ) : null
           }
           ListEmptyComponent={<EmptyState icon="music.note" title="No Songs" />}
           renderItem={({ item, index }) => (

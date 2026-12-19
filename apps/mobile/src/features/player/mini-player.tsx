@@ -4,7 +4,7 @@ import { NativeTabs } from "expo-router/unstable-native-tabs";
 
 import type { SongListItem } from "@synq/db";
 
-import type { ArtworkSource } from "~/components/artwork";
+import type { ArtworkSource } from "~/components/artwork-source";
 import { SeamlessArtwork } from "~/components/artwork";
 import { useAppleMusicArtwork } from "~/features/apple-music/library";
 import {

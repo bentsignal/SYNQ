@@ -1,6 +1,7 @@
 import { Pressable, Text, View } from "react-native";
 
-import type { ArtworkPlaceholder, ArtworkSource } from "~/components/artwork";
+import type { ArtworkPlaceholder } from "~/components/artwork";
+import type { ArtworkSource } from "~/components/artwork-source";
 import type { MenuGroups } from "~/components/menu";
 import { Artwork } from "~/components/artwork";
 import { ChoiceMark } from "~/components/choice-mark";

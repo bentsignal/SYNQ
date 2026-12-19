@@ -42,11 +42,16 @@ export function Loaded({
   );
 }
 
-export function playAll(songs: readonly AppleMusicSong[] | undefined) {
+/** Play and Shuffle for a list of Apple Music songs. */
+export function PlayAllButtons({
+  songs,
+}: {
+  songs: readonly AppleMusicSong[];
+}) {
   return (
     <PlayShuffleRow
-      onPlay={() => playAppleMusic(songs ?? [], { shuffle: false })}
-      onShuffle={() => playAppleMusic(songs ?? [], { shuffle: true })}
+      onPlay={() => playAppleMusic(songs, { shuffle: false })}
+      onShuffle={() => playAppleMusic(songs, { shuffle: true })}
     />
   );
 }

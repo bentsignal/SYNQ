@@ -22,7 +22,8 @@ import { LegendList } from "@legendapp/list/react-native";
 
 import type { AlbumListItem } from "@synq/db";
 
-import type { ArtworkPlaceholder, ArtworkSource } from "~/components/artwork";
+import type { ArtworkPlaceholder } from "~/components/artwork";
+import type { ArtworkSource } from "~/components/artwork-source";
 import type { MenuAction } from "~/components/menu";
 import { Artwork } from "~/components/artwork";
 import { MenuItems } from "~/components/menu-items";

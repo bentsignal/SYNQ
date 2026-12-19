@@ -3,32 +3,13 @@ import { useState } from "react";
 import { View } from "react-native";
 import { Image } from "expo-image";
 
-import type { ArtworkRef, ArtworkSize } from "@synq/db";
+import type { ArtworkSize } from "@synq/db";
 import { artworkUri } from "@synq/db";
 import { documentsUri } from "@synq/db/expo";
 
+import type { ArtworkSource } from "./artwork-source";
 import { SymbolIcon } from "~/components/symbol-icon";
 import { cn } from "~/lib/cn";
-
-/**
- * A cover file from outside the library, such as an Apple Music song's,
- * written to Caches (`features/apple-music/artwork.ts`). `id` names it.
- */
-export interface FileArtwork {
-  kind: "file";
-  id: string;
-  uri: string;
-}
-
-/** A library cover or a cover file. */
-export type ArtworkSource = ArtworkRef | FileArtwork;
-
-/** A key that changes whenever the cover does, for caches. */
-export function artworkCacheKey(artwork: ArtworkSource) {
-  return artwork.kind === "file"
-    ? `file:${artwork.id}`
-    : `${artwork.kind}:${artwork.id}:${artwork.version}`;
-}
 
 /** What the placeholder shows when there's no artwork. */
 export type ArtworkPlaceholder =

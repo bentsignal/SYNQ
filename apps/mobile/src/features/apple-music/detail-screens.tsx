@@ -31,7 +31,7 @@ import {
   useAppleMusicPlaylists,
 } from "./library";
 import { openAppleMusic } from "./links";
-import { Loaded, playAll } from "./loaded";
+import { Loaded, PlayAllButtons } from "./loaded";
 import { playAppleMusic } from "./playback";
 import {
   AppleMusicArtwork,
@@ -105,7 +105,7 @@ function SongsPage({
                 />
               }
             >
-              {songs.length > 0 && playAll(songs)}
+              {songs.length > 0 && <PlayAllButtons songs={songs} />}
               {extra}
             </CollectionHeader>
           }

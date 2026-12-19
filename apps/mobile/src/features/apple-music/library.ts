@@ -1,7 +1,7 @@
 // eslint-disable-next-line no-restricted-imports -- The Apple Music library is an async native read of the Music library, not SQLite: a screen shows at once and its rows fade in when they're ready.
 import { useQuery } from "@tanstack/react-query";
 
-import type { FileArtwork } from "~/components/artwork";
+import type { FileArtwork } from "~/components/artwork-source";
 import { queryClient } from "~/lib/query-client";
 import { appleMusicNative } from "./native";
 

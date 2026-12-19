@@ -1,5 +1,6 @@
 #if targetEnvironment(simulator)
 import Foundation
+import MusicKit
 import SynqAudio
 
 /// The simulator can't reach Apple Music, so it gets a small made-up library
@@ -39,6 +40,8 @@ struct SimulatedSource: AppleMusicSource {
   }
 
   func requestAuthorization() async -> String {
+    // The catalog is real in the simulator (`search`), and needs this.
+    _ = await MusicAuthorization.request()
     UserDefaults.standard.set("authorized", forKey: Self.authorizationKey)
     return "authorized"
   }
@@ -57,7 +60,11 @@ struct SimulatedSource: AppleMusicSource {
     [PlaylistInfo(id: "p.late", name: "Late Night", songIds: ["9003", "9022", "9001", "9012"])]
   }
 
+  /// Apple Music's real catalog when the simulator can reach it (it can't
+  /// play it), so search, covers, and catalog pages are tested for real;
+  /// the made-up one otherwise.
   func search(_ term: String, limit: Int) async throws -> SearchResults {
+    if let real = try? await MusicKitSource().search(term, limit: limit) { return real }
     try await Task.sleep(nanoseconds: 300_000_000)
     let query = term.lowercased()
     let songs = Self.catalog.filter {
@@ -81,6 +88,7 @@ struct SimulatedSource: AppleMusicSource {
   }
 
   func album(_ id: String) async throws -> (AlbumInfo, [SongInfo])? {
+    if !id.hasPrefix("a-") { return try await MusicKitSource().album(id) }
     let songs = Self.catalog.filter { $0.albumId == id }
     guard let first = songs.first else { return nil }
     let album = AlbumInfo(
@@ -91,6 +99,7 @@ struct SimulatedSource: AppleMusicSource {
   }
 
   func artist(_ id: String) async throws -> (ArtistInfo, [SongInfo], [AlbumInfo])? {
+    if !id.hasPrefix("r-") { return try await MusicKitSource().artist(id) }
     let songs = Self.catalog.filter { "r-\($0.artist)" == id }
     guard let first = songs.first else { return nil }
     var albums = [String: AlbumInfo]()

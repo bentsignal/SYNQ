@@ -3,12 +3,13 @@
  * `apple_music_id` and, unless the same song is also a file, no file. They
  * join artists and albums by name like an imported file does.
  */
-import { and, eq, inArray, isNotNull, isNull } from "drizzle-orm";
+import { and, eq, inArray, isNotNull, isNull, min } from "drizzle-orm";
 
 import type { LibraryDb } from "../client.ts";
 import type { LibraryTable } from "./changes.ts";
 import type { AddSongsOptions, SongTags } from "./song-writes.ts";
 import { albums, albumSongs, artists, songArtists, songs } from "../schema.ts";
+import { artworkDir } from "./artwork.ts";
 import { nowFrom, written } from "./changes.ts";
 import { EntityResolver } from "./find-or-create.ts";
 import { insertSong } from "./song-writes.ts";
@@ -106,6 +107,36 @@ export function listAppleMusicIds(db: LibraryDb) {
       .all()
       .flatMap((row) => (row.appleMusicId === null ? [] : [row.appleMusicId])),
   );
+}
+
+/**
+ * Albums with Apple Music songs and no cover (its download failed, or
+ * couldn't run yet), each with one of its songs' Apple Music ids, whose
+ * artwork the app can write for it.
+ */
+export function appleMusicAlbumsWithoutCovers(db: LibraryDb) {
+  return db
+    .select({ albumId: albums.id, appleMusicId: min(songs.appleMusicId) })
+    .from(albums)
+    .innerJoin(albumSongs, eq(albumSongs.albumId, albums.id))
+    .innerJoin(songs, eq(songs.id, albumSongs.songId))
+    .where(and(isNull(albums.artworkVersion), isNotNull(songs.appleMusicId)))
+    .groupBy(albums.id)
+    .all()
+    .flatMap(({ albumId, appleMusicId }) =>
+      appleMusicId === null
+        ? []
+        : [
+            {
+              appleMusicId,
+              target: {
+                dir: artworkDir("album", albumId),
+                id: albumId,
+                kind: "album" as const,
+              },
+            },
+          ],
+    );
 }
 
 /**

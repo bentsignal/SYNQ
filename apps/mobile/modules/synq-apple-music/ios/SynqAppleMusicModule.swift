@@ -60,6 +60,10 @@ public final class SynqAppleMusicModule: Module {
       return ["artist": artist.dictionary, "songs": songs.map(\.dictionary), "albums": albums.map(\.dictionary)]
     }
 
+    AsyncFunction("check") { () async -> [String: Any?] in
+      await MusicKitCheck.run()
+    }
+
     AsyncFunction("addToLibrary") { (ids: [String]) async throws in
       try await Self.source.addToLibrary(ids)
     }

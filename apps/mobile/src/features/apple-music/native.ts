@@ -64,6 +64,15 @@ export interface AppleMusicSubscription {
   hasCloudLibraryEnabled: boolean;
 }
 
+/** Each check is "ok" or what went wrong. */
+export interface AppleMusicCheck {
+  authorization: AuthorizationStatus;
+  /** MusicKit's developer token: needs the MusicKit service on the App ID. */
+  developerToken: string;
+  catalog: string;
+  canPlayCatalogContent?: boolean;
+}
+
 declare class SynqAppleMusicModule extends NativeModule {
   /** The simulator's made-up Apple Music. */
   readonly simulated: boolean;
@@ -82,6 +91,8 @@ declare class SynqAppleMusicModule extends NativeModule {
     albums: AppleMusicAlbum[];
   } | null>;
   addToLibrary(ids: string[]): Promise<void>;
+  /** Missing in dev clients built before it. */
+  check?(): Promise<AppleMusicCheck>;
 }
 
 /**

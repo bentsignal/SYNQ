@@ -29,8 +29,23 @@ function failed(error: unknown) {
   );
 }
 
-/** After linking: without a subscription, Apple Music songs can't play. */
+/**
+ * After linking: what would stop Apple Music songs from playing. Reading
+ * the library needs only permission; playing and the catalog also need
+ * MusicKit's developer token and a subscription.
+ */
 async function checkSubscription() {
+  const check = await appleMusic().check?.();
+  const problem = [check?.developerToken, check?.catalog].find(
+    (result) => result !== undefined && result !== "ok",
+  );
+  if (problem !== undefined) {
+    Alert.alert(
+      "Apple Music Isn't Reachable",
+      `Your library is in SYNQ, but Apple Music won't let SYNQ play songs or search its catalog.\n\n${problem}`,
+    );
+    return;
+  }
   const subscription = await appleMusic().subscription();
   if (subscription.canPlayCatalogContent) return;
   Alert.alert(

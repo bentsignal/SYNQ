@@ -2,6 +2,7 @@ import type { AppleMusicSongInput, LibraryDb } from "@synq/db";
 import {
   addAppleMusicSongs,
   addSongsToPlaylist,
+  appleMusicAlbumsWithoutCovers,
   createPlaylist,
   LibraryError,
   songIdsForAppleMusic,
@@ -72,6 +73,22 @@ export async function addToLibrary(
     await nextFrame();
   }
   return ids;
+}
+
+/**
+ * Albums whose cover couldn't be written before (no connection, or Apple
+ * Music wasn't reachable yet) try again with the covers just read.
+ */
+function retryCovers(songs: readonly AppleMusicSong[]) {
+  const urls = new Map(songs.map((song) => [song.id, song.artworkUrl]));
+  writeCovers(
+    appleMusicAlbumsWithoutCovers(libraryDb()).flatMap(
+      ({ appleMusicId, target }): CoverJob[] => {
+        const url = urls.get(appleMusicId);
+        return url == null ? [] : [{ ...target, url }];
+      },
+    ),
+  );
 }
 
 /**
@@ -151,6 +168,7 @@ async function runSync(playlists: boolean) {
   await addToLibrary(songs, (done) => {
     setSyncProgress({ done, phase: "adding", total: songs.length });
   });
+  retryCovers(songs);
   if (playlists) {
     setSyncProgress({ done: 0, phase: "playlists", total: 0 });
     copyPlaylists(await appleMusic().libraryPlaylists());

@@ -5,9 +5,11 @@ import type { LibraryDb } from "../client.ts";
 import {
   addAppleMusicSongs,
   addSongs,
+  appleMusicAlbumsWithoutCovers,
   getSong,
   listAlbumTracks,
   listAppleMusicIds,
+  setArtwork,
   songIdsForAppleMusic,
 } from "../index.ts";
 import { openMigratedLibrary } from "../testing/migrated-library.ts";
@@ -135,4 +137,28 @@ void test("adding the same Apple Music songs again changes nothing", () => {
     [...songIdsForAppleMusic(db, ["i.KoJeg8VCZLNZZq", "nope"])],
     [["i.KoJeg8VCZLNZZq", first.id]],
   );
+});
+
+void test("an Apple Music album whose cover failed is found again", () => {
+  const [song] = addAppleMusicSongs(
+    db,
+    [
+      {
+        appleMusicId: "1001",
+        title: "Overpass",
+        durationMs: 180_000,
+        artists: "Glass Harbor",
+        album: "Night Drive",
+      },
+    ],
+    { now: NOW },
+  ).value;
+  assert.ok(song?.artworkTarget);
+  assert.deepEqual(appleMusicAlbumsWithoutCovers(db), []);
+
+  setArtwork(db, { id: song.artworkTarget.id, kind: "album", present: false });
+
+  assert.deepEqual(appleMusicAlbumsWithoutCovers(db), [
+    { appleMusicId: "1001", target: song.artworkTarget },
+  ]);
 });

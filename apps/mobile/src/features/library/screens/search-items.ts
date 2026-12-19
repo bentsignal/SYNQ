@@ -56,7 +56,11 @@ function catalogOrNothing(catalog: Promise<AppleMusicSearchResults> | null) {
   const timeout = new Promise<AppleMusicSearchResults>((resolve) => {
     setTimeout(() => resolve(NO_CATALOG), CATALOG_WAIT_MS);
   });
-  return Promise.race([catalog.catch(() => NO_CATALOG), timeout]);
+  const answered = catalog.catch((error: unknown) => {
+    console.warn("Apple Music search failed", error);
+    return NO_CATALOG;
+  });
+  return Promise.race([answered, timeout]);
 }
 
 function nameKey(...parts: (string | undefined)[]) {

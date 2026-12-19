@@ -70,14 +70,6 @@ export const DOWNLOAD_ACTION =
     ? null
     : { label: "Download", onPress: () => router.push("/import/download") };
 
-/** What an empty page offers to get music in. */
-export const IMPORT_ACTIONS = [
-  { label: "Import Files", onPress: () => openImport("files") },
-  { label: "Import Folder", onPress: () => openImport("folder") },
-  { label: "Wi-Fi Transfer", onPress: () => openImport("wifi") },
-  ...(DOWNLOAD_ACTION === null ? [] : [DOWNLOAD_ACTION]),
-];
-
 /** Opens the New Playlist sheet. */
 export function openNewPlaylist() {
   router.push("/new-playlist");

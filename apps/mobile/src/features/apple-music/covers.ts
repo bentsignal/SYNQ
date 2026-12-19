@@ -35,11 +35,15 @@ export function writeCovers(jobs: readonly CoverJob[]) {
   }
 }
 
+/** One worker: takes the next cover when its last is written. */
 async function drain() {
-  for (let job = waiting.shift(); job !== undefined; job = waiting.shift()) {
-    await writeCover(job);
+  const job = waiting.shift();
+  if (job === undefined) {
+    running -= 1;
+    return;
   }
-  running -= 1;
+  await writeCover(job);
+  await drain();
 }
 
 async function writeCover(job: CoverJob) {

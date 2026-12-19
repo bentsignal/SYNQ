@@ -2,10 +2,8 @@ import { Text, View } from "react-native";
 
 import type { SearchItem } from "./search-items";
 import { openCatalog, playCatalogSongs } from "~/features/apple-music/catalog";
-import {
-  catalogArtwork,
-  CatalogSongRow,
-} from "~/features/apple-music/catalog-rows";
+import { catalogArtwork } from "~/features/apple-music/catalog-menu";
+import { CatalogSongRow } from "~/features/apple-music/catalog-rows";
 import { playSongs } from "~/features/player/actions";
 import { albumMenu, artistMenu, playlistMenu } from "../collection-menu";
 import { CollectionRow } from "../collection-row";

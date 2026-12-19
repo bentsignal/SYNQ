@@ -25,7 +25,8 @@ import {
   useCatalogAlbum,
   useCatalogArtist,
 } from "./catalog";
-import { catalogArtwork, CatalogSongRow } from "./catalog-rows";
+import { catalogArtwork } from "./catalog-menu";
+import { CatalogSongRow } from "./catalog-rows";
 import { saveAppleMusicSongs } from "./sync";
 
 function useIdParam() {

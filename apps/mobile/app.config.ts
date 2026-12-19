@@ -97,6 +97,9 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
       // and a download server may be on the local network.
       NSLocalNetworkUsageDescription:
         "SYNQ uses your local network for Wi-Fi Transfer and for download servers on your network.",
+      // Apple Music: the Music library, played in SYNQ (modules/synq-apple-music).
+      NSAppleMusicUsageDescription:
+        "SYNQ plays the songs, albums, and playlists in your Apple Music library.",
     },
   },
   plugins: [

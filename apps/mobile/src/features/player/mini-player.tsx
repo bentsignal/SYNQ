@@ -2,8 +2,7 @@ import { Pressable, View } from "react-native";
 import { router, useIsFocused } from "expo-router";
 import { NativeTabs } from "expo-router/unstable-native-tabs";
 
-import type { SongListItem } from "@synq/db";
-
+import type { PlayerSong } from "./songs";
 import { SeamlessArtwork } from "~/components/artwork";
 import { cn } from "~/lib/cn";
 import { skipToNext, skipToPrevious, togglePlayback } from "./commands";
@@ -94,7 +93,7 @@ export function MiniPlayer() {
 }
 
 /** What the accessory shows: the song, or Not Playing. */
-function describe(song: SongListItem | null) {
+function describe(song: PlayerSong | null) {
   if (song === null) {
     return { artwork: null, empty: true, subtitle: null, title: "Not Playing" };
   }

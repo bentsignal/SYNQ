@@ -28,11 +28,13 @@ import type { LegacySettings } from "./legacy/settings.ts";
 import type { LegacyImportWarning } from "./legacy/types.ts";
 
 /**
- * A song is one audio file under `Documents/library/{id}/`.
+ * A song is one audio file under `Documents/library/{id}/`, an Apple Music
+ * song (`apple_music_id`), or both (docs/rewrite.md → Sources).
  *
  * `file_path` is relative to `Documents/` because the app container path
- * changes across updates. It is null only for rows imported from 2.5.2
- * whose audio file could not be located (kept so nothing is silently lost).
+ * changes across updates. It is null for an Apple Music song without a file,
+ * and for rows imported from 2.5.2 whose audio file could not be located
+ * (kept so nothing is silently lost).
  */
 export const songs = sqliteTable(
   "songs",
@@ -60,8 +62,18 @@ export const songs = sqliteTable(
     lastPlayedAt: integer("last_played_at"),
     /** When it was pinned to the Library tab; null when it isn't. */
     pinnedAt: integer("pinned_at"),
+    /**
+     * The song in Apple Music: its catalog id, or its library id (`i.…`) for
+     * a song that isn't in the catalog (an upload). Null for a file alone.
+     */
+    appleMusicId: text("apple_music_id"),
   },
-  (t) => [index("songs_added_at_idx").on(t.addedAt)],
+  (t) => [
+    index("songs_added_at_idx").on(t.addedAt),
+    uniqueIndex("songs_apple_music_id_idx")
+      .on(t.appleMusicId)
+      .where(sql`${t.appleMusicId} IS NOT NULL`),
+  ],
 );
 
 export const artists = sqliteTable(

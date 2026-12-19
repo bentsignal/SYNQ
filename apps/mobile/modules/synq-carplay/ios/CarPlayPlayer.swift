@@ -287,6 +287,7 @@ final class CarPlayPlayer {
     Track(
       id: key,
       url: song.fileURL,
+      appleMusicId: song.appleMusicId,
       title: song.title,
       artist: song.artist,
       album: song.album,

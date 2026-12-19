@@ -20,9 +20,10 @@ import {
 } from "@expo/ui/swift-ui/modifiers";
 import { LegendList } from "@legendapp/list/react-native";
 
-import type { AlbumListItem, ArtworkRef } from "@synq/db";
+import type { AlbumListItem } from "@synq/db";
 
 import type { ArtworkPlaceholder } from "~/components/artwork";
+import type { ArtworkSource } from "~/components/artwork-source";
 import type { MenuAction } from "~/components/menu";
 import { Artwork } from "~/components/artwork";
 import { MenuItems } from "~/components/menu-items";
@@ -134,22 +135,27 @@ export function CollectionHeader({
   name,
   children,
   lines,
+  cover,
 }: {
-  artwork: ArtworkRef | null;
+  artwork: ArtworkSource | null;
   placeholder: ArtworkPlaceholder;
   name: string;
   /** Detail lines under the name. */
   lines?: ReactNode;
+  /** Drawn in place of `artwork` (Apple Music's covers load their own). */
+  cover?: ReactNode;
   children?: ReactNode;
 }) {
   return (
     <View style={{ paddingTop: TOP_PADDING }}>
       <View className="items-center px-6">
-        <Artwork
-          artwork={artwork}
-          placeholder={placeholder}
-          size={placeholder === "artist" ? ARTIST_ARTWORK_SIZE : ARTWORK_SIZE}
-        />
+        {cover ?? (
+          <Artwork
+            artwork={artwork}
+            placeholder={placeholder}
+            size={placeholder === "artist" ? ARTIST_ARTWORK_SIZE : ARTWORK_SIZE}
+          />
+        )}
         <Text
           numberOfLines={2}
           className="text-title text-foreground mt-4 text-center font-bold"

@@ -6,8 +6,7 @@ import Animated, {
   withTiming,
 } from "react-native-reanimated";
 
-import type { SongListItem } from "@synq/db";
-
+import type { PlayerSong } from "./songs";
 import type { QueueDragValues } from "./use-queue-drag";
 import type { QueueSwipeState } from "./use-queue-swipe";
 import { playEntry, upNextEntry } from "./commands";
@@ -49,7 +48,7 @@ export function UpNextRow({
   onAction,
 }: {
   entryKey: string;
-  song: SongListItem;
+  song: PlayerSong;
   values: QueueDragValues;
   swipe: QueueSwipeState;
   /** The list's one handler, which looks the entry up when it acts. */
@@ -188,7 +187,7 @@ export function FloatingRow({
   pickup,
   values: { floatY, floating, from, lift },
 }: {
-  song: SongListItem | undefined;
+  song: PlayerSong | undefined;
   /** Which pick-up this is: each mounts the row afresh. */
   pickup: number | undefined;
   values: QueueDragValues;

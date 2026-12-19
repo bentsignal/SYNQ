@@ -10,6 +10,8 @@ import { getPlayerState } from "./store";
 const BATCH_MS = 800;
 
 let pending = new Array<string | undefined>();
+/** Native's reason, for a failure that isn't a missing file (Apple Music). */
+let reason = reasonOf(undefined);
 let timer: ReturnType<typeof setTimeout> | undefined;
 /** Each entry (or session problem) is reported once. */
 const reported = new Set<string>();
@@ -20,12 +22,18 @@ function title(titles: readonly (string | undefined)[]) {
   return only === undefined ? "Couldn't Play Audio" : `Couldn't Play “${only}”`;
 }
 
+function reasonOf(value: string | undefined) {
+  return value;
+}
+
 function flush() {
   const titles = pending;
+  const message = reason ?? "The file is missing or can't be played.";
   pending = [];
+  reason = undefined;
   timer = undefined;
   errorFeedback();
-  Alert.alert(title(titles), "The file is missing or can't be played.");
+  Alert.alert(title(titles), message);
 }
 
 /**
@@ -41,5 +49,8 @@ export function reportPlaybackError(error: PlaybackError) {
     (item) => item.key === error.trackId,
   );
   pending.push(entry === undefined ? undefined : songTitle(entry.songId));
+  if (error.code !== "file-missing" && error.message !== "") {
+    reason ??= error.message;
+  }
   timer ??= setTimeout(flush, BATCH_MS);
 }

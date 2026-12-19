@@ -7,7 +7,7 @@ import { asc, eq, max } from "drizzle-orm";
 import type { LibraryDb } from "../client.ts";
 import type { LibraryTable } from "./changes.ts";
 import type { AlbumRef, EntityResolver } from "./find-or-create.ts";
-import type { NewSongInput } from "./song-writes.ts";
+import type { SongTags } from "./song-writes.ts";
 import { albumArtists, albums, albumSongs, songArtists } from "../schema.ts";
 import {
   chooseAlbum,
@@ -39,7 +39,7 @@ export function artistIdsFor(
 }
 
 /** The ids its album artist tag names; a compilation without one is by Various Artists. */
-function albumArtistIdsFor(resolver: EntityResolver, input: NewSongInput) {
+function albumArtistIdsFor(resolver: EntityResolver, input: SongTags) {
   const tagged = artistIdsFor(resolver, input.albumArtists);
   if (tagged.length > 0 || input.compilation !== true) return tagged;
   return [resolver.artist({ name: VARIOUS_ARTISTS })];
@@ -55,7 +55,7 @@ export function placeOnAlbum(
     songId: number;
     albumName: string;
     artistIds: number[];
-    input: NewSongInput;
+    input: SongTags;
     openAlbums: Set<number>;
   },
 ) {

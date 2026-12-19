@@ -2,8 +2,8 @@ import { useWindowDimensions, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useIsFocused } from "expo-router";
 
-import type { SongListItem } from "@synq/db";
-
+import type { PlayerSong } from "./songs";
+import { SaveCatalogSongButton } from "~/features/apple-music/save-button";
 import { usePlayer } from "./hooks";
 import { LikeButton } from "./like-button";
 import { MarqueeText } from "./marquee-text";
@@ -18,6 +18,7 @@ import {
 } from "./player-layout";
 import { Scrubber } from "./scrubber";
 import { SongMenuButton } from "./song-menu-button";
+import { isLibrarySong } from "./songs";
 import { isPlaying } from "./store";
 import { artistLine } from "./tracks";
 import { useCurrentSong } from "./use-player-songs";
@@ -80,7 +81,7 @@ function SongTitle({
   song,
   entryKey,
 }: {
-  song: SongListItem | null;
+  song: PlayerSong | null;
   entryKey: string | null;
 }) {
   // Not moving under the queue sheet or behind anything else.
@@ -104,12 +105,15 @@ function SongTitle({
           className="text-body text-muted"
         />
       </View>
-      {song !== null && (
-        <>
-          <LikeButton songId={song.id} />
-          <SongMenuButton song={song} />
-        </>
-      )}
+      {song !== null &&
+        (isLibrarySong(song) ? (
+          <>
+            <LikeButton songId={song.id} />
+            <SongMenuButton song={song} />
+          </>
+        ) : (
+          <SaveCatalogSongButton songId={song.id} />
+        ))}
     </View>
   );
 }

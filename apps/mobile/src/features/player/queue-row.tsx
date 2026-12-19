@@ -1,7 +1,6 @@
 import { Text, View } from "react-native";
 
-import type { SongListItem } from "@synq/db";
-
+import type { PlayerSong } from "./songs";
 import { Artwork, SeamlessArtwork } from "~/components/artwork";
 import { SymbolIcon } from "~/components/symbol-icon";
 import { artistLine } from "./tracks";
@@ -20,7 +19,7 @@ export function QueueRow({
   song,
   seamless = false,
 }: {
-  song: SongListItem;
+  song: PlayerSong;
   seamless?: boolean;
 }) {
   const Cover = seamless ? SeamlessArtwork : Artwork;

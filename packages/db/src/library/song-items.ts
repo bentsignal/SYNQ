@@ -44,6 +44,8 @@ export interface SongListItem {
   useAlbumArtwork: boolean;
   /** When it was pinned to the Library tab; null when it isn't. */
   pinnedAt: number | null;
+  /** The song in Apple Music (docs/rewrite.md → Sources); null for a file alone. */
+  appleMusicId: string | null;
 }
 
 /**
@@ -129,6 +131,7 @@ export function toSongItem(
     ownArtwork: artworkRef("song", row.id, row.artworkVersion),
     useAlbumArtwork: row.useAlbumArtwork,
     pinnedAt: row.pinnedAt,
+    appleMusicId: row.appleMusicId,
   };
 }
 

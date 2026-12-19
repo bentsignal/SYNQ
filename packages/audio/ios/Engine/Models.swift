@@ -1,9 +1,11 @@
 import Foundation
 
-/// A playable item. `url` is an absolute local file URL.
+/// A playable item: a local file (`url`, absolute) or an Apple Music song
+/// (`appleMusicId`), which the engine's `StreamPlayer` plays.
 public struct Track: Equatable, Sendable {
   public var id: String
-  public var url: URL
+  public var url: URL?
+  public var appleMusicId: String?
   public var title: String
   public var artist: String
   public var album: String?
@@ -14,7 +16,8 @@ public struct Track: Equatable, Sendable {
 
   public init(
     id: String,
-    url: URL,
+    url: URL?,
+    appleMusicId: String? = nil,
     title: String,
     artist: String,
     album: String? = nil,
@@ -24,6 +27,7 @@ public struct Track: Equatable, Sendable {
   ) {
     self.id = id
     self.url = url
+    self.appleMusicId = appleMusicId
     self.title = title
     self.artist = artist
     self.album = album
@@ -31,6 +35,9 @@ public struct Track: Equatable, Sendable {
     self.durationMs = durationMs
     self.equalizer = equalizer
   }
+
+  /// Played by the stream player rather than from a file.
+  public var isStream: Bool { url == nil && appleMusicId != nil }
 }
 
 public enum RepeatMode: String, Sendable, CaseIterable {

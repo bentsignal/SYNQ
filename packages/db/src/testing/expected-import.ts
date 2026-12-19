@@ -147,7 +147,8 @@ export const EXPECTED_LIBRARY = {
       modifiedSinceExport: false,
       useAlbumArtwork: true,
     },
-  ],
+    // Imported songs are files, with no Apple Music id.
+  ].map((song) => ({ ...song, appleMusicId: null })),
   artists: [
     {
       id: 1,

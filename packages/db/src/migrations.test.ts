@@ -118,7 +118,15 @@ void test("0004 adds equalizer choices and leaves a library from before it as it
   }
   const library = dump();
 
-  await migrate(db, libraryMigrations);
+  await migrate(db, {
+    ...libraryMigrations,
+    journal: {
+      ...libraryMigrations.journal,
+      entries: libraryMigrations.journal.entries.filter(
+        (entry) => entry.tag < "0005",
+      ),
+    },
+  });
 
   assert.deepEqual(dump(), library);
   // Everything follows its album, and albums the global equalizer.
@@ -136,6 +144,38 @@ void test("0004 adds equalizer choices and leaves a library from before it as it
   assert.throws(() =>
     db.run(
       sql`INSERT INTO album_equalizers (album_id, mode) VALUES (1, 'album')`,
+    ),
+  );
+  client.closeSync();
+});
+
+void test("0005 adds Apple Music ids and leaves a library from before it as it was", async () => {
+  const before = libraryMigrations.journal.entries.filter(
+    (entry) => entry.tag < "0005",
+  );
+  const { db, client } = await openTestLibraryDb(":memory:", {
+    ...libraryMigrations,
+    journal: { ...libraryMigrations.journal, entries: before },
+  });
+  const { migrate } = await import("drizzle-orm/expo-sqlite/migrator");
+  db.run(sql`INSERT INTO songs (id, title, file_path, added_at) VALUES
+    (1, 'one', 'library/1/one.mp3', 0), (2, 'two', NULL, 0)`);
+  const songs = db.all(sql`SELECT * FROM songs`);
+
+  await migrate(db, libraryMigrations);
+
+  // Every song keeps its row and gains no Apple Music id.
+  assert.deepEqual(
+    db.all(sql`SELECT * FROM songs`),
+    songs.map((song) => Object.assign({}, song, { apple_music_id: null })),
+  );
+  db.run(sql`UPDATE songs SET apple_music_id = '1440857781' WHERE id = 1`);
+  db.run(sql`INSERT INTO songs (title, apple_music_id, added_at) VALUES
+    ('three', 'i.KoJeg8VCZLNZZq', 0), ('four', NULL, 0), ('five', NULL, 0)`);
+  // One row per Apple Music song.
+  assert.throws(() =>
+    db.run(
+      sql`INSERT INTO songs (title, apple_music_id, added_at) VALUES ('dup', '1440857781', 0)`,
     ),
   );
   client.closeSync();

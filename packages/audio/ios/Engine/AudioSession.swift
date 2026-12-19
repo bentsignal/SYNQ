@@ -18,6 +18,8 @@ final class AudioSessionController {
   private var observers: [NSObjectProtocol] = []
   private var configured = false
   private(set) var isActive = false
+  /// Activated mixing with other audio, which `stopMixing` undoes.
+  private var mixing = false
 
   func start(onEvent: @escaping @MainActor @Sendable (AudioSessionEvent) -> Void) {
     #if os(iOS)
@@ -65,10 +67,35 @@ final class AudioSessionController {
       configured = true
     }
     if !isActive {
-      try session.setActive(true)
+      do {
+        try session.setActive(true)
+      } catch let error as NSError where error.code == AVAudioSession.ErrorCode.cannotInterruptOthers.rawValue {
+        // In the background iOS won't let a session that doesn't mix start
+        // over other audio (MusicKit's player, after an Apple Music song):
+        // start mixing, and stop once this is what's playing.
+        try session.setCategory(.playback, mode: .default, policy: .default, options: [.mixWithOthers])
+        try session.setActive(true)
+        mixing = true
+      }
       isActive = true
     }
     #endif
+  }
+
+  /// Called once playback has started: a session that had to start mixing
+  /// takes over again, so it's what the lock screen controls.
+  func stopMixing() {
+    #if os(iOS)
+    guard mixing else { return }
+    mixing = false
+    try? AVAudioSession.sharedInstance().setCategory(.playback, mode: .default, policy: .default, options: [])
+    #endif
+  }
+
+  /// Another player (MusicKit's) may have had the audio: activate the session
+  /// again on the next play.
+  func invalidate() {
+    isActive = false
   }
 
   func stop() {

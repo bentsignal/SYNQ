@@ -18,6 +18,7 @@ struct Library {
     let id: Int
     let title: String
     let filePath: String?
+    let appleMusicId: String?
     let durationMs: Int
     let artists: String
     let albumName: String?
@@ -86,7 +87,7 @@ struct Library {
           SELECT ar.name FROM song_artists sa JOIN artists ar ON ar.id = sa.artist_id
           WHERE sa.song_id = s.id ORDER BY sa.position
         )),
-        al.id, al.name, al.artwork_version
+        al.id, al.name, al.artwork_version, s.apple_music_id
       FROM songs s
       LEFT JOIN album_songs als ON als.song_id = s.id
       LEFT JOIN albums al ON al.id = als.album_id
@@ -102,6 +103,7 @@ struct Library {
         id: id,
         title: row.text(1) ?? "",
         filePath: row.text(2),
+        appleMusicId: row.text(10),
         durationMs: row.int(3) ?? 0,
         artists: row.text(6) ?? "",
         albumName: row.text(8),
@@ -154,7 +156,7 @@ struct Library {
   /// The engine's track for a song; `key` is its queue entry's id.
   static func track(_ song: Song, key: String) -> Track {
     let documents = documents
-    let file = song.filePath ?? "library/\(song.id)/missing"
+    let file = song.filePath ?? (song.appleMusicId == nil ? "library/\(song.id)/missing" : nil)
     let artwork = song.artworkDir.flatMap { dir in
       ["full", "small"]
         .map { documents.appendingPathComponent("\(dir)/cover_\($0).jpg") }
@@ -162,7 +164,8 @@ struct Library {
     }
     return Track(
       id: key,
-      url: documents.appendingPathComponent(file),
+      url: file.map { documents.appendingPathComponent($0) },
+      appleMusicId: song.appleMusicId,
       title: song.title,
       artist: song.artists.isEmpty ? "Unknown Artist" : song.artists,
       album: song.albumName,

@@ -21,6 +21,7 @@ function song(id: number) {
     id,
     mimeType: "audio/mp4",
     modifiedSinceExport: false,
+    appleMusicId: null,
     pinnedAt: null,
     title: `Song ${id}`,
   } satisfies SongListItem;

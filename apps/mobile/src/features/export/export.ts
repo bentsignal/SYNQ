@@ -132,9 +132,21 @@ async function exportCopy(song: SongListItem, folder: Directory, name: string) {
   return destination;
 }
 
+/**
+ * The songs that have files: Apple Music songs are streamed, with nothing
+ * to export (docs/rewrite.md → Sources).
+ */
+function withFiles(songs: readonly SongListItem[]) {
+  const kept = songs.filter((song) => song.filePath !== null);
+  if (kept.length === 0 && songs.length > 0) {
+    throw new ExportError("Songs from Apple Music have no files to export.");
+  }
+  return kept;
+}
+
 function songsById(ids: readonly number[]) {
   const db = libraryDb();
-  return ids.flatMap((id) => getSong(db, id) ?? []);
+  return withFiles(ids.flatMap((id) => getSong(db, id) ?? []));
 }
 
 function clearExportDirectory() {
@@ -296,7 +308,7 @@ export async function exportSongs(songIds: readonly number[]) {
 export async function exportPlaylist(playlistId: number) {
   const db = libraryDb();
   const playlist = getPlaylist(db, playlistId);
-  const songs = listPlaylistSongs(db, playlistId);
+  const songs = withFiles(listPlaylistSongs(db, playlistId));
   await shareZip(
     songs,
     {
@@ -312,7 +324,7 @@ export async function exportPlaylist(playlistId: number) {
 export async function exportAlbum(albumId: number) {
   const db = libraryDb();
   const album = getAlbum(db, albumId);
-  const songs = listAlbumTracks(db, albumId);
+  const songs = withFiles(listAlbumTracks(db, albumId));
   await shareZip(
     songs,
     { kind: "album", name: album?.name ?? "Album" },
@@ -325,7 +337,7 @@ export async function exportArtist(artistId: number) {
   const db = libraryDb();
   const artist = getArtist(db, artistId);
   await shareZip(
-    getArtistDetail(db, artistId)?.songs ?? [],
+    withFiles(getArtistDetail(db, artistId)?.songs ?? []),
     { kind: "artist", name: artist?.name ?? "Artist" },
     (song) => titleFileName(song.title, songFile(song).name),
   );

@@ -1,9 +1,11 @@
 import type { Track } from "@synq/audio";
-import type { ArtworkRef, ArtworkSize, SongListItem } from "@synq/db";
+import type { ArtworkSize, SongListItem } from "@synq/db";
 import { artworkPath } from "@synq/db";
 import { documentFile } from "@synq/db/expo";
 
 import type { QueueEntry } from "./queue-model";
+import type { PlayerSong } from "./songs";
+import type { ArtworkSource } from "~/components/artwork-source";
 import {
   nativeEqualizerFor,
   sameEqualizer,
@@ -24,10 +26,14 @@ const artworkFiles = new Map<string, string | undefined>();
  * native (the lock screen), which reads files directly.
  */
 export function artworkFileUri(
-  artwork: ArtworkRef | null,
+  artwork: ArtworkSource | null,
   size: ArtworkSize = "full",
 ) {
   if (artwork === null) return undefined;
+  // A catalog song's cover is on the web: the lock screen goes without.
+  if (artwork.kind === "file") {
+    return artwork.uri.startsWith("file:") ? artwork.uri : undefined;
+  }
   const cacheKey = `${artwork.kind}/${artwork.id}/${artwork.version}/${size}`;
   if (artworkFiles.has(cacheKey)) return artworkFiles.get(cacheKey);
   const sizes =
@@ -57,12 +63,23 @@ function audioUrl(path: string) {
 }
 
 /**
- * The native track for a queue entry: its key is the track id, and the file
- * URL is built from path segments (`documentFile`), never concatenated, so
- * 2.5.2 file names with `#` or `%` resolve.
+ * Where native plays a song from: its file, or Apple Music for a song
+ * without one. The file URL is built from path segments (`documentFile`),
+ * never concatenated, so 2.5.2 file names with `#` or `%` resolve.
  */
-export function trackFor(entry: QueueEntry, song: SongListItem) {
+function audioOf(song: PlayerSong) {
+  if (song.filePath === null && song.appleMusicId !== null) {
+    return { appleMusicId: song.appleMusicId };
+  }
+  // A song without a file still gets a URL: native reports it missing and
+  // moves past it, like any other file that went away.
+  return { url: audioUrl(song.filePath ?? `library/${song.id}/missing`) };
+}
+
+/** The native track for a queue entry: its key is the track id. */
+export function trackFor(entry: QueueEntry, song: PlayerSong) {
   return {
+    ...audioOf(song),
     album: song.albums[0]?.name,
     artist: artistLine(song),
     artworkUrl: artworkFileUri(song.artwork),
@@ -70,9 +87,6 @@ export function trackFor(entry: QueueEntry, song: SongListItem) {
     equalizer: nativeEqualizerFor(song),
     id: entry.key,
     title: song.title,
-    // A song without a file still gets a URL: native reports it missing
-    // and moves past it, like any other file that went away.
-    url: audioUrl(song.filePath ?? `library/${song.id}/missing`),
   } satisfies Track;
 }
 
@@ -81,6 +95,7 @@ export function sameTrack(a: Track, b: Track) {
   return (
     a.id === b.id &&
     a.url === b.url &&
+    a.appleMusicId === b.appleMusicId &&
     a.title === b.title &&
     a.artist === b.artist &&
     a.album === b.album &&

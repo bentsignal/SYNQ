@@ -11,11 +11,26 @@ public final class PlaybackHub {
 
   private var observers: [UUID: @MainActor (EngineEvent) -> Void] = [:]
 
-  public private(set) lazy var engine: AudioEngine = {
+  private var created: AudioEngine?
+
+  public var engine: AudioEngine {
+    if let created { return created }
     let engine = AudioEngine(environment: .live)
     engine.onEvent = { [weak self] event in self?.broadcast(event) }
+    engine.streamPlayer = makeStreamPlayer?()
+    created = engine
     return engine
-  }()
+  }
+
+  /// Makes the engine's stream player (Apple Music). The app sets it at
+  /// launch, before anything plays, so CarPlay and Siri get it too.
+  public var makeStreamPlayer: (@MainActor () -> StreamPlayer?)? {
+    didSet {
+      if let created, created.streamPlayer == nil {
+        created.streamPlayer = makeStreamPlayer?()
+      }
+    }
+  }
 
   private init() {}
 

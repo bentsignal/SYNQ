@@ -46,17 +46,28 @@ export function PlayShuffleButtons({
   className?: string;
 }) {
   return (
+    <PlayShuffleRow
+      className={className}
+      onPlay={() => playSongs(songIds(), { source })}
+      onShuffle={() => playSongs(songIds(), { shuffle: true, source })}
+    />
+  );
+}
+
+/** The same two capsules, for songs that aren't the library's (Apple Music). */
+export function PlayShuffleRow({
+  onPlay,
+  onShuffle,
+  className,
+}: {
+  onPlay: () => void;
+  onShuffle: () => void;
+  className?: string;
+}) {
+  return (
     <View className={className ?? "flex-row gap-3 px-4 pt-2 pb-3"}>
-      <Capsule
-        icon="play.fill"
-        label="Play"
-        onPress={() => playSongs(songIds(), { source })}
-      />
-      <Capsule
-        icon="shuffle"
-        label="Shuffle"
-        onPress={() => playSongs(songIds(), { shuffle: true, source })}
-      />
+      <Capsule icon="play.fill" label="Play" onPress={onPlay} />
+      <Capsule icon="shuffle" label="Shuffle" onPress={onShuffle} />
     </View>
   );
 }

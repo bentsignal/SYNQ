@@ -5,8 +5,8 @@ import { useIsFocused } from "expo-router";
 // eslint-disable-next-line no-restricted-imports -- The colors come from an async native read of the cover, not the library; the previous song's gradient stays up until the next one's is ready.
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
 
-import type { ArtworkRef } from "@synq/db";
-
+import type { ArtworkSource } from "~/components/artwork-source";
+import { artworkCacheKey } from "~/components/artwork-source";
 import { synqMedia, synqMediaAvailable } from "~/features/media/native";
 import { coverFileUri, useArtworkAnalysis } from "./artwork-analysis";
 import { backdropColors } from "./backdrop-colors";
@@ -14,7 +14,7 @@ import { backdropPalette, CHARCOAL } from "./backdrop-palette";
 import { BackdropView } from "./native-backdrop";
 
 /** A cover's dimmed average colors, top and bottom (null: no art, or a build without the reader). */
-function useBackdropColors(artwork: ArtworkRef | null) {
+function useBackdropColors(artwork: ArtworkSource | null) {
   return useQuery({
     enabled: artwork !== null && synqMediaAvailable(),
     gcTime: Infinity,
@@ -24,7 +24,10 @@ function useBackdropColors(artwork: ArtworkRef | null) {
       const averages = await synqMedia().artworkColors?.(coverFileUri(artwork));
       return averages === undefined ? null : backdropColors(averages);
     },
-    queryKey: ["artwork-colors", artwork?.kind, artwork?.id, artwork?.version],
+    queryKey: [
+      "artwork-colors",
+      artwork === null ? null : artworkCacheKey(artwork),
+    ],
     select: (colors) => colors,
     staleTime: Infinity,
   }).data;
@@ -35,7 +38,7 @@ function useBackdropColors(artwork: ArtworkRef | null) {
  * modules/synq-backdrop), crossfading as songs change. It holds still while
  * something covers the player. Songs without art get a slow charcoal.
  */
-export function PlayerBackdrop({ artwork }: { artwork: ArtworkRef | null }) {
+export function PlayerBackdrop({ artwork }: { artwork: ArtworkSource | null }) {
   return BackdropView === null ? (
     <GradientBackdrop artwork={artwork} />
   ) : (
@@ -47,7 +50,7 @@ function MovingBackdrop({
   artwork,
   View: NativeBackdrop,
 }: {
-  artwork: ArtworkRef | null;
+  artwork: ArtworkSource | null;
   View: NonNullable<typeof BackdropView>;
 }) {
   const clusters = useArtworkAnalysis(artwork).data?.clusters;
@@ -72,7 +75,7 @@ function MovingBackdrop({
  * own colors, dimmed so white text reads over it (2.5.2's signature look),
  * crossfading as songs change. Songs without art get the plain background.
  */
-function GradientBackdrop({ artwork }: { artwork: ArtworkRef | null }) {
+function GradientBackdrop({ artwork }: { artwork: ArtworkSource | null }) {
   const colors = useBackdropColors(artwork);
   const shown = artwork === null ? null : colors;
   return (

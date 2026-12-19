@@ -69,6 +69,49 @@ function removeGroup(
   ] satisfies MenuItem[];
 }
 
+/** Edit Info, Equalizer, and Share. */
+function editGroup(song: SongListItem) {
+  // An Apple Music song has no file to share, and plays through Apple Music,
+  // past SYNQ's equalizer.
+  const hasFile = song.filePath !== null;
+  return [
+    {
+      icon: "pencil",
+      key: "edit",
+      label: "Edit Info",
+      onPress: () =>
+        router.push({
+          params: { id: String(song.id) },
+          pathname: "/edit-song/[id]",
+        }),
+    },
+    ...(supportsEqualizer && hasFile
+      ? [
+          {
+            icon: "slider.vertical.3",
+            key: "equalizer",
+            label: "Equalizer",
+            onPress: () =>
+              router.push({
+                params: { id: String(song.id) },
+                pathname: "/song-equalizer/[id]",
+              }),
+          } satisfies MenuAction,
+        ]
+      : []),
+    ...(hasFile
+      ? [
+          {
+            icon: "square.and.arrow.up",
+            key: "share",
+            label: "Share",
+            onPress: () => shareSong(song),
+          } satisfies MenuAction,
+        ]
+      : []),
+  ] satisfies MenuItem[];
+}
+
 /**
  * A song's actions (docs/ui.md → Song menu), as one definition for the
  * row's ellipsis menu and its long-press menu.
@@ -131,38 +174,7 @@ export function songMenu(song: SongListItem, place: SongMenuPlace) {
       song.artists.filter((artist) => artist.id !== place.artistId),
     ),
   ] satisfies MenuItem[];
-  const edit = [
-    {
-      icon: "pencil",
-      key: "edit",
-      label: "Edit Info",
-      onPress: () =>
-        router.push({
-          params: { id: String(song.id) },
-          pathname: "/edit-song/[id]",
-        }),
-    },
-    ...(supportsEqualizer
-      ? [
-          {
-            icon: "slider.vertical.3",
-            key: "equalizer",
-            label: "Equalizer",
-            onPress: () =>
-              router.push({
-                params: { id: String(song.id) },
-                pathname: "/song-equalizer/[id]",
-              }),
-          } satisfies MenuAction,
-        ]
-      : []),
-    {
-      icon: "square.and.arrow.up",
-      key: "share",
-      label: "Share",
-      onPress: () => shareSong(song),
-    },
-  ] satisfies MenuItem[];
+  const edit = editGroup(song);
   return [queue, keep, go, edit, removeGroup(song, place)].filter(
     (group) => group.length > 0,
   ) satisfies MenuGroups;

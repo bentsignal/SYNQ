@@ -5,11 +5,14 @@ import Animated, { FadeIn } from "react-native-reanimated";
 import { useQuery } from "@tanstack/react-query";
 
 import { SymbolIcon } from "~/components/symbol-icon";
+import { syncAppleMusicOnLaunch } from "~/features/apple-music/sync";
 import { openLibrary } from "./database";
 import { libraryOpened, revealApp } from "./launch-splash";
 
 /** A normal launch opens the library well before this, so it never shows. */
 const SHOW_PROGRESS_AFTER_MS = 600;
+
+const APPLE_MUSIC_SYNC_AFTER_MS = 4000;
 
 /**
  * Opens the library under the splash. A slow open (the 2.5.2 import) lifts it
@@ -21,6 +24,8 @@ function openUnderSplash() {
     (open) => {
       clearTimeout(slow);
       libraryOpened();
+      // Songs added to Apple Music since, once launch has settled.
+      setTimeout(syncAppleMusicOnLaunch, APPLE_MUSIC_SYNC_AFTER_MS);
       return open;
     },
     (error: unknown) => {

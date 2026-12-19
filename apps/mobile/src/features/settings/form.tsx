@@ -1,7 +1,10 @@
 import type { SymbolViewProps } from "expo-symbols";
 import type { ReactNode } from "react";
 import { FieldGroup, ListItem, Switch, Text } from "@expo/ui";
-import { scrollContentBackground } from "@expo/ui/swift-ui/modifiers";
+import {
+  accessibilityAddTraits,
+  scrollContentBackground,
+} from "@expo/ui/swift-ui/modifiers";
 
 import { HeaderGlass } from "~/components/header-glass";
 import { NativeHost, useNativeColor } from "~/components/native-host";
@@ -125,6 +128,45 @@ export function SwitchRow({
         <SymbolIcon name={icon} size={19} tintColorClassName="accent-accent" />
       }
       trailing={<Switch value={value} onValueChange={onValueChange} />}
+    >
+      <Text>{label}</Text>
+    </ListItem>
+  );
+}
+
+/** One of a few choices: a form row with an accent symbol, checked when chosen. */
+export function CheckRow({
+  icon,
+  label,
+  checked,
+  onPress,
+}: {
+  icon: SymbolViewProps["name"];
+  label: string;
+  checked: boolean;
+  onPress: () => void;
+}) {
+  return (
+    <ListItem
+      leading={
+        <SymbolIcon name={icon} size={19} tintColorClassName="accent-accent" />
+      }
+      trailing={
+        checked ? (
+          <SymbolIcon
+            name="checkmark"
+            size={15}
+            weight="semibold"
+            tintColorClassName="accent-accent"
+          />
+        ) : undefined
+      }
+      onPress={onPress}
+      modifiers={[
+        accessibilityAddTraits(
+          checked ? ["isButton", "isSelected"] : ["isButton"],
+        ),
+      ]}
     >
       <Text>{label}</Text>
     </ListItem>

@@ -250,14 +250,17 @@ hold, so they're page sheets, and Done saves everything the sheet changed
   the inline placement (tab bar minimized) it drops the artist line and
   `backward.fill`. "Not Playing" when the queue is empty. Its controls and
   artwork behave as the full player's do.
-- **Full player** (modal sheet, swipe down to close): dark in light mode
+- **Full player** (full screen over the app, as Apple Music's is; it
+  slides up, and a swipe down carries it off with the finger, the app
+  showing behind it with rounded corners, then it slides off or springs
+  back: `use-dismiss-drag.ts`): dark in light mode
   too, as Apple Music's is (`PlayerTheme`: the dark palette with brighter
   grays). Behind everything, soft pools of the artwork's own colors drifting
   slowly, never brighter than white text reads over at 7:1 and its gray text
   at 4.5:1 (with Increase Contrast, dimmer still, for 7:1) (`modules/synq-backdrop`, and the
   [player README](../apps/mobile/src/features/player/README.md#backdrop));
   binaries without it show a gradient in the artwork's colors. Large artwork
-  at the top of the sheet (screen width minus 52, at most 46% of the window's
+  at the top of the screen (screen width minus 52, at most 46% of the window's
   height, radius 12, soft shadow with the same radius) that eases to 85% scale
   when paused; a cover with its own rounded corners is
   zoomed until they're past the clip; title
@@ -330,8 +333,9 @@ key, or leave the screen.
 ## Settings
 
 A native form (`FieldGroup`):
-- **Appearance**: Theme (a row of the seven accent swatches, selected one
-  ringed), App Icon (opens the icon picker: the seven icons in a grid,
+- **Appearance**: Theme (a page with Appearance, Automatic, Light, or
+  Dark, checked, where Automatic follows the system; and Color, a row of the
+  seven accent swatches, the selected one ringed), App Icon (opens the icon picker: the seven icons in a grid,
   current one checked; the row itself doesn't repeat the current icon).
 - **Playback**: Haptics toggle.
 - **Library**: Backup & Restore (Back Up Library shares a zip; Restore

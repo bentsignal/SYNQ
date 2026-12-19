@@ -102,7 +102,8 @@ there is one, instead of restoring the session.
   fit, on the UI thread, in the player and the mini player. See
   [Marquee](#marquee).
 - `icon-button.tsx`: every control in the player and the mini player.
-- `player-screen.tsx` (route `/player`, a modal sheet): backdrop, artwork
+- `player-screen.tsx` (route `/player`, full screen over the tabs as a
+  transparent modal, closed by `use-dismiss-drag.ts`'s swipe down): backdrop, artwork
   (eases to 85% when paused), title, like and
   menu, `scrubber.tsx`, `player-controls.tsx` (transport, shuffle, repeat,
   AirPlay via `RoutePickerButton`, queue), `volume-slider.tsx`. The sizes and

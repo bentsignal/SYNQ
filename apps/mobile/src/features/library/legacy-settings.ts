@@ -1,6 +1,9 @@
 import type { LegacySettings } from "@synq/db/legacy";
 
-import { replacePreferences } from "~/features/preferences/store";
+import {
+  getPreference,
+  replacePreferences,
+} from "~/features/preferences/store";
 import { themeFromLegacyColor } from "~/features/preferences/themes";
 import { readJson, writeJson } from "~/lib/kv";
 
@@ -24,6 +27,8 @@ export function applyLegacySettings(
   if (readJson(APPLIED_KEY, (stored) => stored) === importId) return;
   if (settings !== null) {
     replacePreferences({
+      // 2.5.2 had no light mode to choose.
+      appearance: getPreference("appearance"),
       haptics: settings.preferences.haptics,
       theme:
         (settings.preferences.accent === null

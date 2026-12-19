@@ -138,8 +138,12 @@ function RootStack() {
       />
       <Stack.Screen
         name="player"
-        // A sheet over the tabs, closed with a swipe down.
-        options={{ presentation: "modal" }}
+        // Full screen over the tabs, which show as it's swiped down to close
+        // (use-dismiss-drag.ts).
+        options={{
+          animation: "slide_from_bottom",
+          presentation: "transparentModal",
+        }}
       />
       <Stack.Screen
         name="queue"

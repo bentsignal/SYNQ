@@ -530,7 +530,7 @@ pastes in one tap, without iOS asking to allow it.
 
 Native first, then SYNQ's tone on top:
 
-- Light and dark, following the system. Dark is SYNQ's tone: a near-black
+- Light and dark, following the system unless Settings → Theme picks one. Dark is SYNQ's tone: a near-black
   background (2.5.2 used `#141414`), iOS dark system grays for grouped and
   elevated surfaces, white primary text, gray secondary text, hairline
   separators. Light is iOS's white and light grays. The accent is the
@@ -568,7 +568,7 @@ Native first, then SYNQ's tone on top:
 - Playlist, album, artist: create, edit (name, artwork, year, artists),
   delete, export, album track reorder.
 - Player, mini player, queue with drag reordering, shuffle, repeat.
-- Settings: theme accent, app icon, haptics, backup / restore / erase,
+- Settings: theme (accent, and light or dark), app icon, haptics, backup / restore / erase,
   review, support and social links.
 - Not carried over: Premium, the paywall, Restore Purchases, the audio ad,
   the import wait, Facebook's SDK, and PostHog's analytics (see "Free").

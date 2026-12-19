@@ -1,5 +1,5 @@
-// eslint-disable-next-line no-restricted-imports -- Apple Music's catalog is a web read, not SQLite: a page shows at once and its rows fade in when they're ready.
 import { router } from "expo-router";
+// eslint-disable-next-line no-restricted-imports -- Apple Music's catalog is a web read, not SQLite: a page shows at once and its rows fade in when they're ready.
 import { useQuery } from "@tanstack/react-query";
 
 import type { AppleMusicSong } from "./native";

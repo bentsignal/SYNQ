@@ -22,8 +22,8 @@ numbers.
 
 ## Shared pieces
 
-- **Artwork**: `expo-image` of `cover_small.jpg` in lists and
-  `cover_full.jpg` in headers and the player, keyed by `artwork_version` so
+- **Artwork**: `expo-image` of the cover's 200 px preview in lists and the
+  whole cover in headers and the player, keyed by `artwork_version` so
   edits show at once; placeholder is a `fill` square with a subtle
   `music.note` (songs, albums), `music.note.list` (playlists),
   `music.microphone` (artists, circular), `heart.fill` in the accent (Liked

@@ -4,7 +4,7 @@ import type { AlbumListItem } from "@synq/db";
 import { createAlbum, setAlbumTracks, updateAlbum, written } from "@synq/db";
 
 import type { PickFor } from "./pick-created";
-import { offerToDeleteEmptyAlbums, tryWrite } from "~/features/library/actions";
+import { offerToDeleteEmptyAlbums, trySave } from "~/features/library/actions";
 import { copyCoverToAlbum } from "~/features/library/files";
 import { openLibraryScreen } from "~/features/library/links";
 import { coverFromTracks, draft, parseYear, trackIds } from "./album-draft";
@@ -16,7 +16,7 @@ import { pickNewAlbum, refreshPickedAlbum } from "./pick-created";
 export function saveEdits(album: AlbumListItem, saved: ReadonlySet<string>) {
   const edits = draft.get();
   const cover = coverFromTracks(edits, album.artwork !== null, saved);
-  const updated = tryWrite("Couldn't Save Album", (db) =>
+  const updated = trySave("Couldn't Save Album", (db) =>
     db.transaction((tx) => {
       const result = updateAlbum(tx, album.id, {
         artistIds: artistIds(tx, edits.artists),
@@ -45,7 +45,7 @@ export function saveEdits(album: AlbumListItem, saved: ReadonlySet<string>) {
 export function saveNew(pickFor: PickFor | undefined) {
   const edits = draft.get();
   const cover = coverFromTracks(edits, false, new Set());
-  const created = tryWrite("Couldn't Create Album", (db) =>
+  const created = trySave("Couldn't Create Album", (db) =>
     db.transaction((tx) => {
       const album = createAlbum(tx, {
         artistIds: artistIds(tx, edits.artists),

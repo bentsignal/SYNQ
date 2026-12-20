@@ -21,6 +21,14 @@ final class SQLiteReader {
     sqlite3_close(db)
   }
 
+  /// Whether `table` has `column`: a database the app hasn't migrated yet
+  /// (just after an update, before it first opens) can lack a new one.
+  func hasColumn(_ table: String, _ column: String) -> Bool {
+    var found = false
+    each("SELECT 1 FROM pragma_table_info(?) WHERE name = ?", [table, column]) { _ in found = true }
+    return found
+  }
+
   /// Runs `sql` with `bindings` (Int or String) and calls `read` for each row.
   func each(_ sql: String, _ bindings: [Any] = [], _ read: (SQLiteRow) -> Void) {
     var statement: OpaquePointer?

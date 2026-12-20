@@ -28,19 +28,23 @@ Only `@synq/db/expo` imports native modules (`expo-sqlite`,
 - **Writes report what changed.** Every write returns
   `{ value, changed: LibraryTable[] }`. Invalidate the queries that read
   those tables (see below). Writes that delete entities return
-  `deletePaths` (folders relative to `Documents/`) for the app to remove
-  **after** the call returns (the commit happened by then).
-- **Paths are relative to `Documents/`** (`library/12/song.mp3`,
-  `albums/3/cover_small.jpg`). Resolve them with `documentFile(path)` from
+  `deletePaths` (files and folders relative to `Documents/`) for the app to
+  remove **after** the call returns (the commit happened by then).
+- **Paths are relative to `Documents/`** (`Songs/Ana - Song.mp3`,
+  `Album Covers/Ana - Album.jpg`, or before they're named
+  `library/12/song.mp3`). Resolve them with `documentFile(path)` from
   `@synq/db/expo`, which joins **segments**. Never build a URI string by
   concatenation: expo-file-system parses a single string as a URL, so a
   2.5.2 file named `Song #2 & more.m4a` would be cut at the `#`.
-- **Artwork** is `ArtworkRef | null` (`{ kind, id, version }`); the files are
-  `cover_full.jpg` (≤1500 px) and `cover_small.jpg` (≤200 px) in the
-  entity's folder. `artworkUri(Paths.document.uri, ref, size)` adds
+- **Artwork** is `ArtworkRef | null` (`{ kind, id, version, path }`): one
+  JPEG (≤1500 px, with a 200 px preview in its header) at `path`, or with
+  `path` null a 2.5.2 pair (`cover_full.jpg`, `cover_small.jpg`) in the
+  entity's id folder. `artworkUri(Paths.document.uri, ref, size)` adds
   `?v=version` so expo-image never shows a stale cover. After writing or
-  deleting cover files, call `setArtwork(db, { kind, id, present })`. A legacy
-  entity may have only one of the two sizes; fall back to the other.
+  deleting a cover, call `setArtwork(db, { kind, id, present, path })`. A
+  2.5.2 entity may have only one of the two sizes; fall back to the other.
+- **Organizing** (`organizeLibraryFiles`) names files for what they hold and
+  combines 2.5.2 cover pairs; docs/rewrite.md → On disk.
 - **Sorting and search run in JS** with `Intl.Collator` (ICU), because
   SQLite's `NOCASE`/`LOWER` fold only ASCII. Search matches every
   whitespace-separated term, ignoring case and accents.

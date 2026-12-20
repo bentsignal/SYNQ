@@ -75,6 +75,7 @@ export function selectPlaylists(db: LibraryDb, where?: SQL) {
       name: playlists.name,
       kind: playlists.kind,
       artworkVersion: playlists.artworkVersion,
+      artworkPath: playlists.artworkPath,
       createdAt: playlists.createdAt,
       updatedAt: playlists.updatedAt,
       pinnedAt: playlists.pinnedAt,
@@ -87,9 +88,9 @@ export function selectPlaylists(db: LibraryDb, where?: SQL) {
     .where(where)
     .groupBy(playlists.id)
     .all()
-    .map(({ artworkVersion, ...row }) => ({
+    .map(({ artworkVersion, artworkPath, ...row }) => ({
       ...row,
-      artwork: artworkRef("playlist", row.id, artworkVersion),
+      artwork: artworkRef("playlist", row.id, artworkVersion, artworkPath),
     }));
 }
 
@@ -260,9 +261,9 @@ export function renamePlaylist(
 
 /** Deletes a user playlist and its entries. Liked Songs can't be deleted. */
 export function deletePlaylist(db: LibraryDb, id: number) {
-  db.transaction((tx) => {
+  const artworkPath = db.transaction((tx) => {
     const row = tx
-      .select({ kind: playlists.kind })
+      .select({ artworkPath: playlists.artworkPath, kind: playlists.kind })
       .from(playlists)
       .where(eq(playlists.id, id))
       .get();
@@ -270,8 +271,10 @@ export function deletePlaylist(db: LibraryDb, id: number) {
     if (row.kind === "liked")
       throw new LibraryError("liked-playlist", "Liked Songs can't be deleted");
     tx.delete(playlists).where(eq(playlists.id, id)).run();
+    return row.artworkPath;
   });
-  return written({ deletePaths: [artworkDir("playlist", id)] }, [
+  const cover = artworkPath === null ? [] : [artworkPath];
+  return written({ deletePaths: [...cover, artworkDir("playlist", id)] }, [
     "playlists",
     "playlist_songs",
   ]);

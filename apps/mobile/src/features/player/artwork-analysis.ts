@@ -8,8 +8,12 @@ import { documentFile } from "@synq/db/expo";
 import { queryClient } from "~/lib/query-client";
 import { analyzeArtwork } from "./native-backdrop";
 
-/** The cover's smallest file: a 2.5.2 cover may exist in only one size. */
+/**
+ * The cover's file, whose preview native reads; of 2.5.2's pair the small
+ * one, or the full one when that's all there is.
+ */
 export function coverFileUri(artwork: ArtworkRef) {
+  if (artwork.path !== null) return documentFile(artwork.path).uri;
   const small = documentFile(artworkPath(artwork, "small"));
   return small.exists
     ? small.uri

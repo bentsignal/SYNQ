@@ -7,6 +7,7 @@ import { useQuery } from "@tanstack/react-query";
 import { SymbolIcon } from "~/components/symbol-icon";
 import { openLibrary } from "./database";
 import { libraryOpened, revealApp } from "./launch-splash";
+import { organizeAfterLaunch } from "./organize";
 
 /** A normal launch opens the library well before this, so it never shows. */
 const SHOW_PROGRESS_AFTER_MS = 600;
@@ -21,6 +22,7 @@ function openUnderSplash() {
     (open) => {
       clearTimeout(slow);
       libraryOpened();
+      organizeAfterLaunch();
       return open;
     },
     (error: unknown) => {

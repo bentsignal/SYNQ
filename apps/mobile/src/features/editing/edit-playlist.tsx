@@ -19,7 +19,7 @@ import type { ReorderRow } from "./reorder-list";
 import type { ArtworkPlaceholder } from "~/components/artwork";
 import { NativeHost } from "~/components/native-host";
 import { TextInput } from "~/components/text-input";
-import { tryWrite } from "~/features/library/actions";
+import { trySave } from "~/features/library/actions";
 import { libraryDb } from "~/features/library/database";
 import { songCount, songDetail } from "~/features/library/format";
 import { openLibraryScreen } from "~/features/library/links";
@@ -90,7 +90,7 @@ function songIds(edits: PlaylistDraft) {
 /** Saves the sheet: name and songs together, then (after it closes) artwork. */
 function saveEdits(playlist: PlaylistListItem) {
   const edits = draft.get();
-  const updated = tryWrite("Couldn't Save Playlist", (db) =>
+  const updated = trySave("Couldn't Save Playlist", (db) =>
     db.transaction((tx) => {
       if (edits.name !== playlist.name) {
         renamePlaylist(tx, playlist.id, edits.name);
@@ -113,7 +113,7 @@ function saveEdits(playlist: PlaylistListItem) {
  */
 function saveNew(fromAddToPlaylist: boolean) {
   const edits = draft.get();
-  const created = tryWrite("Couldn't Create Playlist", (db) =>
+  const created = trySave("Couldn't Create Playlist", (db) =>
     db.transaction((tx) => {
       const playlist = createPlaylist(tx, edits.name).value;
       setPlaylistSongs(tx, playlist.id, songIds(edits));

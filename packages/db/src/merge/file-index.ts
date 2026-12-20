@@ -12,6 +12,7 @@ import type { MergeIds } from "./plan-files.ts";
 import type { LibrarySnapshot, MergeFileSystem, MergeSide } from "./types.ts";
 import { artworkDir } from "../library/artwork.ts";
 import { songFilePath } from "./match-songs.ts";
+import { coverFilePath } from "./plan-files.ts";
 
 /** Answers whether a path exists, on either side. */
 export interface PathIndex {
@@ -29,16 +30,26 @@ function parentOf(path: string) {
 /** The folders a library's rows live in. */
 function rowFolders(library: LibrarySnapshot) {
   const folders = new Set<string>();
+  function add(
+    kind: ArtworkKind,
+    row: {
+      id: number;
+      artworkVersion: number | null;
+      artworkPath: string | null;
+    },
+  ) {
+    folders.add(artworkDir(kind, row.id));
+    const cover = coverFilePath(kind, row);
+    if (cover !== null) folders.add(parentOf(cover));
+  }
   for (const song of library.songs) {
-    folders.add(artworkDir("song", song.id));
+    add("song", song);
     const path = songFilePath(song);
     if (path !== null) folders.add(parentOf(path));
   }
-  for (const { id } of library.albums) folders.add(artworkDir("album", id));
-  for (const { id } of library.artists) folders.add(artworkDir("artist", id));
-  for (const { id } of library.playlists) {
-    folders.add(artworkDir("playlist", id));
-  }
+  for (const row of library.albums) add("album", row);
+  for (const row of library.artists) add("artist", row);
+  for (const row of library.playlists) add("playlist", row);
   return folders;
 }
 

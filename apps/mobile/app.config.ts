@@ -27,7 +27,7 @@ const EAS_PROJECT_ID = "df86bb9d-1587-48b7-a40e-85a09eee2a72";
  * every update and the change ships in the next store build. 3.0 starts at
  * `ios-1`; raise it to `ios-2` and so on.
  */
-const RUNTIME_VERSION = "ios-1";
+const RUNTIME_VERSION = "ios-2";
 
 /**
  * The 2.5.2 app icons, registered as iOS alternate icons under the names

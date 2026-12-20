@@ -50,6 +50,7 @@ function insertAlbumsAndArtists(db: LibraryDb, plan: MergePlan) {
         "id",
         "name",
         "artwork_version",
+        "artwork_path",
         "added_at",
         "last_played_at",
         "pinned_at",
@@ -60,6 +61,7 @@ function insertAlbumsAndArtists(db: LibraryDb, plan: MergePlan) {
       a.id,
       a.name,
       a.artworkVersion,
+      a.artworkPath,
       a.addedAt,
       a.lastPlayedAt,
       a.pinnedAt,
@@ -73,6 +75,7 @@ function insertAlbumsAndArtists(db: LibraryDb, plan: MergePlan) {
         "name",
         "year",
         "artwork_version",
+        "artwork_path",
         "added_at",
         "last_played_at",
         "pinned_at",
@@ -84,6 +87,7 @@ function insertAlbumsAndArtists(db: LibraryDb, plan: MergePlan) {
       a.name,
       a.year,
       a.artworkVersion,
+      a.artworkPath,
       a.addedAt,
       a.lastPlayedAt,
       a.pinnedAt,
@@ -102,6 +106,7 @@ function insertSongsAndPlaylists(db: LibraryDb, plan: MergePlan) {
         "mime_type",
         "duration_ms",
         "artwork_version",
+        "artwork_path",
         "use_album_artwork",
         "added_at",
         "modified_since_export",
@@ -117,6 +122,7 @@ function insertSongsAndPlaylists(db: LibraryDb, plan: MergePlan) {
       s.mimeType,
       s.durationMs,
       s.artworkVersion,
+      s.artworkPath,
       s.useAlbumArtwork ? 1 : 0,
       s.addedAt,
       s.modifiedSinceExport ? 1 : 0,
@@ -132,6 +138,7 @@ function insertSongsAndPlaylists(db: LibraryDb, plan: MergePlan) {
         "name",
         "kind",
         "artwork_version",
+        "artwork_path",
         "created_at",
         "updated_at",
         "last_played_at",
@@ -144,6 +151,7 @@ function insertSongsAndPlaylists(db: LibraryDb, plan: MergePlan) {
       p.name,
       p.kind,
       p.artworkVersion,
+      p.artworkPath,
       p.createdAt,
       p.updatedAt,
       p.lastPlayedAt,
@@ -235,34 +243,21 @@ function appendToPlaylists(db: LibraryDb, plan: MergePlan, now: number) {
 
 function fillArtwork(
   db: LibraryDb,
-  { id, kind }: MergePlan["fill"]["artwork"][number],
+  { artworkPath, id, kind }: MergePlan["fill"]["artwork"][number],
   now: number,
 ) {
-  switch (kind) {
-    case "song":
-      db.update(songs)
-        .set({ artworkVersion: now })
-        .where(and(eq(songs.id, id), isNull(songs.artworkVersion)))
-        .run();
-      break;
-    case "album":
-      db.update(albums)
-        .set({ artworkVersion: now })
-        .where(and(eq(albums.id, id), isNull(albums.artworkVersion)))
-        .run();
-      break;
-    case "artist":
-      db.update(artists)
-        .set({ artworkVersion: now })
-        .where(and(eq(artists.id, id), isNull(artists.artworkVersion)))
-        .run();
-      break;
-    case "playlist":
-      db.update(playlists)
-        .set({ artworkVersion: now, updatedAt: now })
-        .where(and(eq(playlists.id, id), isNull(playlists.artworkVersion)))
-        .run();
+  if (kind === "playlist") {
+    db.update(playlists)
+      .set({ artworkPath, artworkVersion: now, updatedAt: now })
+      .where(and(eq(playlists.id, id), isNull(playlists.artworkVersion)))
+      .run();
+    return;
   }
+  const table = { album: albums, artist: artists, song: songs }[kind];
+  db.update(table)
+    .set({ artworkPath, artworkVersion: now })
+    .where(and(eq(table.id, id), isNull(table.artworkVersion)))
+    .run();
 }
 
 /** Each update applies only while the value is still blank. */

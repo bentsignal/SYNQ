@@ -14,19 +14,36 @@
  */
 import type { Song } from "../schema.ts";
 import type { LibrarySnapshot, MergeFileSystem, MergeSide } from "./types.ts";
+import { LIBRARY_FOLDERS } from "../library/file-names.ts";
 import { nameKey } from "../library/text.ts";
 
 /** 2.5.2 floored durations to whole seconds. */
 const DURATION_TOLERANCE_MS = 1000;
 
-/** A song's path if it stays inside `library/`; a backup's rows aren't trusted. */
+/**
+ * A song's path if it stays inside `Songs/` or a `library/` id folder; a
+ * backup's rows aren't trusted.
+ */
 export function songFilePath(song: Pick<Song, "filePath">) {
-  const path = song.filePath;
+  return libraryPath(song.filePath, LIBRARY_FOLDERS.songs, "library");
+}
+
+/**
+ * A stored path, if it names a file directly in `folder` or somewhere inside
+ * one of `legacyFolder`'s id folders, with no `..` to climb out.
+ */
+export function libraryPath(
+  path: string | null,
+  folder: string,
+  legacyFolder: string,
+) {
   if (path === null) return null;
   const segments = path.split("/");
+  const inside =
+    (segments.length === 2 && segments[0] === folder) ||
+    (segments.length >= 3 && segments[0] === legacyFolder);
   const safe =
-    segments.length >= 3 &&
-    segments[0] === "library" &&
+    inside &&
     segments.every((part) => part !== "" && part !== "." && part !== "..");
   return safe ? path : null;
 }

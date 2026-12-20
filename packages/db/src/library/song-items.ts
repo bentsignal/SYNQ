@@ -22,6 +22,7 @@ export interface AlbumCredit {
   name: string;
   track: number | null;
   artworkVersion: number | null;
+  artworkPath: string | null;
 }
 
 export interface SongListItem {
@@ -86,6 +87,7 @@ export function loadSongItems(db: LibraryDb, where?: SQL) {
       name: albums.name,
       track: albumSongs.track,
       artworkVersion: albums.artworkVersion,
+      artworkPath: albums.artworkPath,
     })
     .from(albumSongs)
     .innerJoin(albums, eq(albums.id, albumSongs.albumId))
@@ -126,7 +128,7 @@ export function toSongItem(
     artists: artistCredits,
     albums: albumCredits,
     artwork: resolveSongArtwork(row, albumCredits),
-    ownArtwork: artworkRef("song", row.id, row.artworkVersion),
+    ownArtwork: artworkRef("song", row.id, row.artworkVersion, row.artworkPath),
     useAlbumArtwork: row.useAlbumArtwork,
     pinnedAt: row.pinnedAt,
   };
@@ -150,14 +152,22 @@ export function coverAlbum<Album extends { artworkVersion: number | null }>(
  * song's own, unless it's been told to use only its own.
  */
 export function resolveSongArtwork(
-  song: Pick<Song, "id" | "artworkVersion" | "useAlbumArtwork">,
+  song: Pick<Song, "id" | "artworkVersion" | "artworkPath" | "useAlbumArtwork">,
   albumCredits: readonly AlbumCredit[],
 ) {
-  const own = artworkRef("song", song.id, song.artworkVersion);
+  const own = artworkRef(
+    "song",
+    song.id,
+    song.artworkVersion,
+    song.artworkPath,
+  );
   if (!song.useAlbumArtwork) return own;
   const album = coverAlbum(albumCredits);
   if (album === undefined) return own;
-  return artworkRef("album", album.id, album.artworkVersion) ?? own;
+  return (
+    artworkRef("album", album.id, album.artworkVersion, album.artworkPath) ??
+    own
+  );
 }
 
 function group<R, V>(rows: readonly R[], split: (row: R) => [number, V]) {

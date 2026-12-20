@@ -114,6 +114,7 @@ export function ChoiceList({
     name: string;
     detail?: string;
     artworkVersion?: number | null;
+    artworkPath?: string | null;
   }[];
   picked: readonly Pick[];
   single?: boolean;

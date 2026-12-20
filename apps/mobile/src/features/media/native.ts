@@ -44,7 +44,20 @@ interface SynqMediaModule {
     fileUri: string,
     artworkUri: string,
   ) => Promise<NativeAudioInfo>;
-  writeCovers: (imageUri: string, directoryUri: string) => Promise<void>;
+  /**
+   * Renders an image as a library cover at `fileUri`: one JPEG, at most
+   * 1500 px, with a 200 px preview in its header.
+   */
+  writeCover: (imageUri: string, fileUri: string) => Promise<void>;
+  /**
+   * Writes 2.5.2's cover pair, or what's left of it, as one cover at
+   * `fileUri`, leaving the pair. False when neither file is there.
+   */
+  combineCover: (
+    fullUri: string | null,
+    smallUri: string | null,
+    fileUri: string,
+  ) => Promise<boolean>;
   /** A cover's average top and bottom colors (`#rrggbb`), or none. */
   artworkColors?: (imageUri: string) => Promise<string[]>;
   spliceFile: (

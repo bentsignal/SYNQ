@@ -18,6 +18,7 @@ import { offerToDeleteEmptyAlbums } from "~/features/library/actions";
 import { names, songCount } from "~/features/library/format";
 import { useIdParam } from "~/features/library/params";
 import { useLibraryQuery } from "~/features/library/queries";
+import { FormSection } from "~/features/settings/form";
 import {
   draft,
   editRoutes,
@@ -51,15 +52,15 @@ function AlbumFields({ artwork }: { artwork: AlbumListItem["artwork"] }) {
             onChange={(change) => draft.update(() => ({ artwork: change }))}
           />
         </FieldGroup.Section>
-        <FieldGroup.Section title="Name">
+        <FormSection title="Name">
           <TextInput
             defaultValue={edits.name}
             placeholder="Album Name"
             autoCapitalize="words"
             onChangeText={(name) => draft.update(() => ({ name }))}
           />
-        </FieldGroup.Section>
-        <FieldGroup.Section title="Year">
+        </FormSection>
+        <FormSection title="Year">
           <TextInput
             defaultValue={edits.year}
             placeholder="Year"
@@ -67,7 +68,7 @@ function AlbumFields({ artwork }: { artwork: AlbumListItem["artwork"] }) {
             maxLength={4}
             onChangeText={(year) => draft.update(() => ({ year }))}
           />
-        </FieldGroup.Section>
+        </FormSection>
         <FieldGroup.Section>
           <LinkRow
             label="Artists"

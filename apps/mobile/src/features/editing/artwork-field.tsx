@@ -120,10 +120,7 @@ export function ArtworkField({
   return (
     <VStack
       spacing={12}
-      modifiers={[
-        frame({ maxWidth: Infinity }),
-        listRowBackground("#00000000"),
-      ]}
+      modifiers={[frame({ maxWidth: Infinity }), listRowBackground("clear")]}
     >
       <RNHostView matchContents>
         <View style={{ height: SIZE, width: SIZE }}>

@@ -4,8 +4,10 @@
  * the colors as they were, which washed out its controls on light art).
  */
 
+import { PLAYER_BACKDROP_MAX_LUMINANCE } from "../preferences/palette.ts";
+
 /** The brightest a backdrop color may be, as relative luminance (0–1). */
-const MAX_LUMINANCE = 0.12;
+const MAX_LUMINANCE = PLAYER_BACKDROP_MAX_LUMINANCE.standard;
 
 function channels(hex: string) {
   const match = /^#?([0-9a-f]{6})$/i.exec(hex.trim());
@@ -34,17 +36,17 @@ function toHex(value: number) {
 }
 
 /**
- * `hex` scaled toward black until its luminance is at most
- * `MAX_LUMINANCE` (darker colors pass through unchanged).
+ * `hex` scaled toward black until its luminance is at most `max`
+ * (darker colors pass through unchanged).
  */
-export function dimmed(hex: string) {
+export function dimmed(hex: string, max: number = MAX_LUMINANCE) {
   const rgb = channels(hex);
   if (rgb === null) return null;
   const current = luminance(hex);
-  if (current <= MAX_LUMINANCE) return `#${rgb.map(toHex).join("")}`;
+  if (current <= max) return `#${rgb.map(toHex).join("")}`;
   // Luminance is roughly linear in the linearized channels, and scaling
   // linear channels by k scales luminance by k; convert k back to sRGB.
-  const k = MAX_LUMINANCE / current;
+  const k = max / current;
   const scaled = rgb.map((channel) => {
     const lin = linear(channel) * k;
     const srgb =
@@ -55,8 +57,11 @@ export function dimmed(hex: string) {
 }
 
 /** The two gradient stops for the player, or null to fall back. */
-export function backdropColors(averages: readonly string[]) {
-  const [top, bottom] = averages.map(dimmed);
+export function backdropColors(
+  averages: readonly string[],
+  max: number = MAX_LUMINANCE,
+) {
+  const [top, bottom] = averages.map((average) => dimmed(average, max));
   if (top === null || top === undefined) return null;
   return [top, bottom ?? top] as const;
 }

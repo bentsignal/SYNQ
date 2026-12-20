@@ -25,6 +25,7 @@ import { songCount, songDetail } from "~/features/library/format";
 import { openLibraryScreen } from "~/features/library/links";
 import { songIdsParam, useIdParam } from "~/features/library/params";
 import { useLibraryQuery } from "~/features/library/queries";
+import { FormSection } from "~/features/settings/form";
 import { KEEP_ARTWORK, saveArtworkChange } from "./artwork-change";
 import { ArtworkField } from "./artwork-field";
 import { createDraft } from "./draft";
@@ -150,14 +151,14 @@ function PlaylistFields({
             onChange={(change) => draft.update(() => ({ artwork: change }))}
           />
         </FieldGroup.Section>
-        <FieldGroup.Section title="Name">
+        <FormSection title="Name">
           <TextInput
             defaultValue={edits.name}
             placeholder="Playlist Name"
             autoCapitalize="words"
             onChangeText={(name) => draft.update(() => ({ name }))}
           />
-        </FieldGroup.Section>
+        </FormSection>
         <FieldGroup.Section>
           <LinkRow
             label={edits.songs.length === 0 ? "Add Songs" : "Add/Remove Songs"}

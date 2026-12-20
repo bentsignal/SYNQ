@@ -11,6 +11,7 @@ import { TextInput } from "~/components/text-input";
 import { trySave } from "~/features/library/actions";
 import { useIdParam } from "~/features/library/params";
 import { useLibraryQuery } from "~/features/library/queries";
+import { FormSection } from "~/features/settings/form";
 import { KEEP_ARTWORK, saveArtworkChange } from "./artwork-change";
 import { ArtworkField } from "./artwork-field";
 import { SheetToolbar } from "./sheet-toolbar";
@@ -48,14 +49,14 @@ function Form({ artist }: { artist: ArtistListItem }) {
               onChange={setArtwork}
             />
           </FieldGroup.Section>
-          <FieldGroup.Section title="Name">
+          <FormSection title="Name">
             <TextInput
               defaultValue={artist.name}
               placeholder="Artist Name"
               autoCapitalize="words"
               onChangeText={setTyped}
             />
-          </FieldGroup.Section>
+          </FormSection>
         </FieldGroup>
       </NativeHost>
     </>

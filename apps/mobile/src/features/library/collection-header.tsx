@@ -26,10 +26,8 @@ import type { ArtworkPlaceholder } from "~/components/artwork";
 import type { MenuAction } from "~/components/menu";
 import { Artwork } from "~/components/artwork";
 import { MenuItems } from "~/components/menu-items";
+import { NativeHost, useNativeColor } from "~/components/native-host";
 import { NativeRow } from "~/components/native-row";
-import { usePreference } from "~/features/preferences/store";
-import { themeAccent } from "~/features/preferences/themes";
-import { FormHost } from "~/features/settings/form";
 import { albumMenu } from "./collection-menu";
 import { dotted, names } from "./format";
 import { openLibraryScreen } from "./links";
@@ -181,7 +179,7 @@ export function ArtistLinks({
 }: {
   artists: readonly { id: number; name: string }[];
 }) {
-  const accent = themeAccent(usePreference("theme"));
+  const accent = useNativeColor("--color-accent");
   const [only] = artists;
   if (only === undefined) return null;
   if (artists.length === 1) {
@@ -213,7 +211,7 @@ export function ArtistLinks({
     ),
   ];
   return (
-    <FormHost
+    <NativeHost
       matchContents={{ vertical: true }}
       style={{ alignSelf: "stretch" }}
     >
@@ -222,7 +220,7 @@ export function ArtistLinks({
           <SwiftUIText
             modifiers={[
               font({ size: 17, weight: "medium" }),
-              foregroundStyle(accent),
+              ...(accent === undefined ? [] : [foregroundStyle(accent)]),
               lineLimit(ARTIST_LINES),
               multilineTextAlignment("center"),
             ]}
@@ -234,7 +232,7 @@ export function ArtistLinks({
       >
         <MenuItems groups={menu} />
       </Menu>
-    </FormHost>
+    </NativeHost>
   );
 }
 

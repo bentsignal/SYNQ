@@ -51,9 +51,13 @@ through `PRAGMA table_info`, so all of these import.
 
 ### Files
 
-Nothing moves. 3.0 reads audio and covers where 2.5.2 wrote them, via paths
-relative to `Documents/`. The importer only lists folders and stats cover
-files. `synq.db` is left in place (the app opens a copy, see below).
+The importer moves nothing: it records audio and covers where 2.5.2 wrote
+them, as paths relative to `Documents/`, and only lists folders and stats
+cover files. `synq.db` is left in place (the app opens a copy, see below).
+Once the import has committed, 3.6 and later name the files
+(`Songs/{Artists} - {Title}.mp3`, one JPEG per cover; docs/rewrite.md → On
+disk), song files before the library opens and cover pairs in the
+background.
 
 ### AsyncStorage keys
 
@@ -238,11 +242,14 @@ and the empty cover folders come from the backup zip. The failure run's
 copy also renames song 9's file to `Interlude #7.mp3` (in `synq.db` too),
 since the captured library has no `#` in a name.
 
-`packages/db/scripts/verify-upgrade.ts` then checks the container: every
-2.5.2 file byte for byte (PostHog's own files aside), the import recorded
-once, `library.db` against `real-fixture-assert.ts` (the same assertion
-as the node test, with the stored paths matching the on-disk NFD bytes),
-and the kv-store: settings applied once, haptics off, 2.5.2's session, and
+`packages/db/scripts/verify-upgrade.ts` then checks the container. 3.x
+names the library's files (docs/rewrite.md → On disk), so: every song's
+audio is its 2.5.2 file byte for byte under `Songs/` at the path its row
+stores, every cover is one JPEG in its named folder, nothing is left in
+2.5.2's id folders, and every other 2.5.2 file is untouched (PostHog's own
+aside). Then the import recorded once, `library.db` against
+`real-fixture-assert.ts` (the same assertion as the node test, after
+putting 2.5.2's paths back in its copy), and the kv-store: settings applied once, haptics off, 2.5.2's session, and
 2.5.2's purple theme, kept for good. Relaunches compare
 the library with the first launch's snapshot. Screenshots go to
 `.cache/evidence/upgrade-*.png`, results to `.cache/upgrade-test/`.

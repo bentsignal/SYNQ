@@ -113,6 +113,23 @@ function isLegacyFolder(path: string) {
   );
 }
 
+/**
+ * Removes 2.5.2's empty id folders (it made one for anything it showed, art
+ * or not), then its emptied folders of them. Anything with a file in it stays.
+ */
+function clearLegacyFolders(files: LibraryFiles) {
+  for (const root of LEGACY_LIBRARY_FOLDERS) {
+    try {
+      for (const name of files.list(root) ?? []) {
+        if (/^\d+$/u.test(name)) files.removeEmptyFolder(`${root}/${name}`);
+      }
+      files.removeEmptyFolder(root);
+    } catch {
+      // As in `tidy`.
+    }
+  }
+}
+
 /** The id folder a move emptied, if it did. */
 function tidy(files: LibraryFiles, move: PlannedMove) {
   const folder = move.kind === "cover" ? move.from : parentOf(move.from);
@@ -272,12 +289,7 @@ export async function organizeLibraryFiles(
   }
   const workers = Math.max(1, options.concurrency ?? 1);
   await Promise.all(Array.from({ length: workers }, worker));
-  for (const folder of LEGACY_LIBRARY_FOLDERS) {
-    try {
-      files.removeEmptyFolder(folder);
-    } catch {
-      // As in `tidy`.
-    }
-  }
-  return { moved, remaining: wanted.length - planned.length };
+  const remaining = wanted.length - planned.length;
+  if (remaining === 0) clearLegacyFolders(files);
+  return { moved, remaining };
 }

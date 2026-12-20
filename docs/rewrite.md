@@ -174,7 +174,8 @@ Documents/SQLite/synq.db                           the 2.5.2 database (left in p
   whatever is left in `file_moves`.
 - **When.** On the first launch after updating, song files move before the
   library opens (under the update screen if it takes a while), so the player
-  starts with their new paths. Cover pairs follow in the background, 40 at a
+  starts with their new paths; songs whose file is gone don't hold up later
+  launches. Cover pairs follow in the background, 40 at a
   time. After that, organizing runs after an edit, an import batch, a
   restore, or a new cover, and once shortly after each launch. One lock
   (`withLibraryFiles`) keeps it from overlapping an import, a cover write, a

@@ -18,7 +18,7 @@ import {
   songPath,
   songsLibrary,
 } from "../testing/organize-fixture.ts";
-import { hasUnorganizedSongs, planLibraryFiles } from "./organize-plan.ts";
+import { countUnorganizedSongs, planLibraryFiles } from "./organize-plan.ts";
 import { organizeLibraryFiles } from "./organize.ts";
 import { editSong } from "./song-writes.ts";
 
@@ -70,11 +70,11 @@ void describe("a run in parts", () => {
     assert.equal(songPath(lib.db, 3)?.filePath, "Songs/Ana - song.mp3");
   });
 
-  void test("knows at once whether songs are left to name", async (t) => {
+  void test("knows at once how many songs are left to name", async (t) => {
     const lib = await songsLibrary(t);
-    assert.equal(hasUnorganizedSongs(lib.db), true);
+    assert.equal(countUnorganizedSongs(lib.db), 3);
     await organizeLibraryFiles(lib.db, nodeLibraryFiles(lib.root));
-    assert.equal(hasUnorganizedSongs(lib.db), false);
+    assert.equal(countUnorganizedSongs(lib.db), 0);
   });
 });
 

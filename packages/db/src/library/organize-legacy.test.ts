@@ -5,7 +5,14 @@
  */
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
-import { cpSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
+import {
+  cpSync,
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  rmSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { describe, test } from "node:test";
@@ -60,6 +67,10 @@ void describe("the captured 2.5.2 install", () => {
     const root = mkdtempSync(join(tmpdir(), "synq-organize-"));
     t.after(() => rmSync(root, { force: true, recursive: true }));
     cpSync(fixture, root, { recursive: true });
+    // 2.5.2 made a folder for anything it showed; git keeps no empty ones.
+    for (const folder of ["albums/4", "artists/7", "playlists/4"]) {
+      mkdirSync(join(root, folder), { recursive: true });
+    }
     const { db } = await openTestLibraryDb();
     const legacy = openLegacyDatabaseFile(join(root, LEGACY_DB_PATH));
     await importLegacyLibrary({
@@ -114,6 +125,10 @@ void describe("the captured 2.5.2 install", () => {
       // Someone's own file in Documents stays where it is.
       "backup.zip",
     ]);
+    // 2.5.2's folders went with their files, the empty ones too.
+    for (const folder of ["library", "albums", "artists", "playlists"]) {
+      assert.equal(existsSync(join(root, folder)), false, folder);
+    }
     // Every song's audio, byte for byte, is where its row says.
     assert.deepEqual(audioHashes(db, root), audio);
     const dump = dumpLibrary(db);

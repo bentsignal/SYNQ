@@ -2,7 +2,7 @@
  * What `organizeLibraryFiles` will move: every file not yet named for what it
  * holds (`file-names.ts`), read from the library and its folders.
  */
-import { and, asc, eq, isNotNull, notLike } from "drizzle-orm";
+import { and, asc, count, eq, isNotNull, notLike } from "drizzle-orm";
 
 import type { LibraryDb } from "../client.ts";
 import type { FileMoveColumn, FileMoveKind, FileMoveTable } from "../schema.ts";
@@ -218,17 +218,17 @@ export function planLibraryFiles(db: LibraryDb, files: { list: ListFolder }) {
 }
 
 /**
- * Whether any song's file is still outside `Songs/` (2.5.2's id folders, or
- * an import or restore the app didn't live to name). Quick: the launch asks.
+ * How many songs' files are still outside `Songs/` (2.5.2's id folders, an
+ * import or restore the app didn't live to name, or a file that's gone).
+ * Quick: the launch asks.
  */
-export function hasUnorganizedSongs(db: LibraryDb) {
+export function countUnorganizedSongs(db: LibraryDb) {
   const folder = `${LIBRARY_FOLDERS.songs}/%`;
   return (
     db
-      .select({ id: songs.id })
+      .select({ n: count() })
       .from(songs)
       .where(and(isNotNull(songs.filePath), notLike(songs.filePath, folder)))
-      .limit(1)
-      .get() !== undefined
+      .get()?.n ?? 0
   );
 }

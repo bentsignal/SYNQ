@@ -4,9 +4,9 @@ import { Paths } from "expo-file-system";
 import type { LibraryDb } from "@synq/db";
 import type { LegacySettings } from "@synq/db/legacy";
 import {
+  countUnorganizedSongs,
   ensureLikedPlaylist,
   finishFileMoves,
-  hasUnorganizedSongs,
   organizeLibraryFiles,
 } from "@synq/db";
 import {
@@ -24,6 +24,7 @@ import {
 } from "@synq/db/legacy";
 
 import { recoverInterruptedRestore } from "~/features/backup/restore-files";
+import { readJson, writeJson } from "~/lib/kv";
 import { applyLegacySettings } from "./legacy-settings";
 import { libraryFiles } from "./library-files";
 
@@ -77,18 +78,27 @@ async function importLegacyInstall(db: LibraryDb) {
   });
 }
 
+/** Songs left unnamed after the last launch's run: files that are gone. */
+const UNNAMED_KEY = "unnamedSongFiles";
+
+function countFrom(stored: unknown) {
+  return typeof stored === "number" ? stored : -1;
+}
+
 /**
  * Before the library opens: finishes the moves the app didn't live to
  * finish, and names songs' files still in 2.5.2-style id folders (the first
- * launch after updating), so the player starts with their new paths. The
+ * launch after updating), so the player starts with their new paths. Songs
+ * that stay unnamed (their file is gone) don't hold up later launches. The
  * rest (cover pairs, names an edit changed) waits for `organizeLibrarySoon`.
  */
 async function organizeOnLaunch(db: LibraryDb) {
   try {
     await finishFileMoves(db, libraryFiles);
-    if (hasUnorganizedSongs(db)) {
-      await organizeLibraryFiles(db, libraryFiles, { kinds: ["move"] });
-    }
+    const unnamed = countUnorganizedSongs(db);
+    if (unnamed === 0 || unnamed === readJson(UNNAMED_KEY, countFrom)) return;
+    await organizeLibraryFiles(db, libraryFiles, { kinds: ["move"] });
+    writeJson(UNNAMED_KEY, countUnorganizedSongs(db));
   } catch {
     // Unnamed files still play; the next launch tries again.
   }

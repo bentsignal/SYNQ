@@ -145,10 +145,12 @@ export function assertExactLibrary(
   now = NOW,
   fileNames: Readonly<Record<number, string>> = {},
 ) {
-  assert.deepEqual(comparableLibrary(db), expectedLibrary(now, fileNames));
-  assert.deepEqual(db.all(sql`PRAGMA foreign_key_check`), []);
+  assertLibraryRows(db, now, fileNames);
+  assertSongFilesOnDisk(db, root);
+}
 
-  // The app opens each song by its stored path, so it must be the bytes on disk.
+/** The app opens each song by its stored path, so it must be the bytes on disk. */
+export function assertSongFilesOnDisk(db: LibraryDb, root: string) {
   for (const song of dumpLibrary(db).songs) {
     assert.ok(song.filePath, `song ${song.id} has a file`);
     const name = song.filePath.slice(song.filePath.lastIndexOf("/") + 1);
@@ -157,6 +159,16 @@ export function assertExactLibrary(
       `song ${song.id}: ${song.filePath} is the on-disk name`,
     );
   }
+}
+
+/** `assertExactLibrary` without looking at files. */
+export function assertLibraryRows(
+  db: LibraryDb,
+  now = NOW,
+  fileNames: Readonly<Record<number, string>> = {},
+) {
+  assert.deepEqual(comparableLibrary(db), expectedLibrary(now, fileNames));
+  assert.deepEqual(db.all(sql`PRAGMA foreign_key_check`), []);
 
   for (const [songId, expected] of Object.entries(EFFECTIVE_ARTWORK)) {
     const artwork = getSong(db, Number(songId))?.artwork ?? null;

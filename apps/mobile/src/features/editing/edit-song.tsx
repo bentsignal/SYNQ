@@ -20,6 +20,7 @@ import { libraryDb } from "~/features/library/database";
 import { dotted, names } from "~/features/library/format";
 import { useIdParam } from "~/features/library/params";
 import { useLibraryQuery } from "~/features/library/queries";
+import { FormSection } from "~/features/settings/form";
 import { useArtistOptions } from "./artist-options";
 import { KEEP_ARTWORK, saveArtworkChange } from "./artwork-change";
 import { ArtworkField } from "./artwork-field";
@@ -120,14 +121,14 @@ function Form({ song }: { song: SongDetail }) {
               />
             </FieldGroup.Section>
           )}
-          <FieldGroup.Section title="Title">
+          <FormSection title="Title">
             <TextInput
               defaultValue={song.title}
               placeholder="Title"
               autoCapitalize="words"
               onChangeText={(title) => draft.update(() => ({ title }))}
             />
-          </FieldGroup.Section>
+          </FormSection>
           <FieldGroup.Section>
             <LinkRow
               label="Artists"

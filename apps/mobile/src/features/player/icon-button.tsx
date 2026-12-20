@@ -98,7 +98,7 @@ export function IconButton({
         <Animated.View
           className={cn(
             "items-center justify-center rounded-full",
-            circle !== undefined && "bg-white/10",
+            circle !== undefined && "bg-foreground/10",
           )}
           style={[
             { height: circle ?? side, width: circle ?? side },

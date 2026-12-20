@@ -102,6 +102,13 @@ interface SynqMediaModule {
     phrase: string,
     confirmTitle: string,
   ) => Promise<boolean>;
+  /**
+   * Covers the screen with a picture of itself, then fades it out over
+   * what's there now: the crossfade between light and dark. Older binaries
+   * lack both.
+   */
+  holdScreen?: () => Promise<void>;
+  releaseScreen?: (seconds: number) => Promise<void>;
   wifiAddress: () => string | null;
   addListener: <Name extends keyof TransferEvents>(
     name: Name,
@@ -128,4 +135,11 @@ export function videoImportAvailable() {
 
 export function synqMediaAvailable() {
   return native !== null;
+}
+
+/** The screen crossfade, or null in a binary built before it. */
+export function screenCrossfade() {
+  const hold = native?.holdScreen;
+  const release = native?.releaseScreen;
+  return hold === undefined || release === undefined ? null : { hold, release };
 }

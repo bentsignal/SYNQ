@@ -71,12 +71,8 @@ function Pill({
       className="bg-accent flex-row items-center justify-center gap-2 rounded-full active:opacity-70"
       style={size}
     >
-      <SymbolIcon
-        name={icon}
-        size={17}
-        tintColorClassName="accent-background"
-      />
-      <Text className="text-background text-[17px]">{label}</Text>
+      <SymbolIcon name={icon} size={17} tintColorClassName="accent-on-accent" />
+      <Text className="text-on-accent text-[17px]">{label}</Text>
     </Pressable>
   );
 }
@@ -175,9 +171,9 @@ export function CurveActions({
   curve: EqualizerCurve;
   onChange: (curve: EqualizerCurve) => void;
 }) {
-  const [accent, background] = useCSSVariable([
+  const [accent, onAccent] = useCSSVariable([
     "--color-accent",
-    "--color-background",
+    "--color-on-accent",
   ]);
   const size = usePillSize();
   const saved = savedPresetFor(useSavedPresets(), curve);
@@ -252,7 +248,7 @@ export function CurveActions({
                   acceptedContentTypes={["plain-text"]}
                   backgroundColor={typeof accent === "string" ? accent : null}
                   foregroundColor={
-                    typeof background === "string" ? background : null
+                    typeof onAccent === "string" ? onAccent : null
                   }
                   cornerStyle="capsule"
                   displayMode="iconAndLabel"

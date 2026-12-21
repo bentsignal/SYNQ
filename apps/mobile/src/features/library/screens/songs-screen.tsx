@@ -4,7 +4,6 @@ import { EmptyState } from "~/components/empty-state";
 import { ScreenList } from "~/components/screen-list";
 import { TabTitle } from "~/components/tab-title";
 import { playSongs } from "~/features/player/actions";
-import { IMPORT_ACTIONS } from "../links";
 import { PlayShuffleButtons } from "../play-shuffle-buttons";
 import {
   LibrarySearchBar,
@@ -19,9 +18,7 @@ const SOURCE = { kind: "library" } as const;
 
 function Empty({ query }: { query: string }) {
   if (query !== "") return <NoResults query={query} />;
-  return (
-    <EmptyState icon="music.note" title="No Songs" actions={IMPORT_ACTIONS} />
-  );
+  return <EmptyState icon="music.note" title="No Songs" />;
 }
 
 /** Every song, sortable and searchable, with Play and Shuffle on top. */

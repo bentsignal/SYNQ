@@ -30,6 +30,7 @@ import { LIBRARY_ROWS, openLibraryScreen } from "../links";
 import { libraryQueryOptions } from "../queries";
 import { NoResults } from "../searchable-list";
 import { SONG_ROW_HEIGHT, SongRow } from "../song-row";
+import { usePopToRootOnErase } from "../use-pop-to-root-on-erase";
 
 const TITLE_HEIGHT = 48;
 
@@ -170,6 +171,7 @@ function Browse() {
  * in place), albums, artists, and playlists matching it, in sections.
  */
 export default function SearchScreen() {
+  usePopToRootOnErase();
   const { clear, onChangeText, query } = useSearchText();
   const typed = useRef("");
   const found = useSearchQuery({

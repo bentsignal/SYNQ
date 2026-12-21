@@ -17,7 +17,7 @@ import {
   scrollContentBackground,
 } from "@expo/ui/swift-ui/modifiers";
 
-import { NativeHost } from "~/components/native-host";
+import { NativeHost, useNativeColor } from "~/components/native-host";
 import { clampSeconds, CROSSFADE_SECONDS } from "./settings";
 import { setCrossfade, useCrossfade } from "./store";
 
@@ -70,8 +70,10 @@ function DurationRow({ seconds }: { seconds: number }) {
 /** Settings → Crossfade. */
 export function CrossfadeScreen() {
   const { enabled, seconds, gaplessAlbums } = useCrossfade();
+  // The other settings screens' grouped background (settings/form.tsx).
+  const background = useNativeColor("--color-background-grouped");
   return (
-    <NativeHost style={{ flex: 1 }} className="bg-background">
+    <NativeHost style={{ backgroundColor: background, flex: 1 }}>
       <Form modifiers={[scrollContentBackground("hidden")]}>
         <Section>
           <Toggle

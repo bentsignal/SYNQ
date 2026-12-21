@@ -23,14 +23,16 @@ public struct TransitionSettings: Equatable, Sendable {
     return crossfadeMs
   }
 
-  /// `to` is the track after `from` on the same album. Without track
-  /// numbers, any two tracks of one album count.
+  /// `to` comes after `from` on the same album: a later track number, or a
+  /// later disc. Numbers can skip (a compilation keeps its source's), so any
+  /// later one counts. Without track numbers, any two tracks of one album
+  /// count. Shuffle turns this off from JavaScript.
   static func isAlbumInOrder(_ from: Track, _ to: Track) -> Bool {
     guard let album = from.albumId, album == to.albumId else { return false }
     guard let fromTrack = from.trackNumber, let toTrack = to.trackNumber else { return true }
     let fromDisc = from.discNumber ?? 1
     let toDisc = to.discNumber ?? 1
-    if toDisc == fromDisc { return toTrack == fromTrack + 1 }
-    return toDisc == fromDisc + 1 && toTrack == 1
+    if toDisc == fromDisc { return toTrack > fromTrack }
+    return toDisc > fromDisc
   }
 }

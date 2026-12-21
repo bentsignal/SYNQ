@@ -6,7 +6,6 @@ import { FieldGroup, Text } from "@expo/ui";
 import { supportsCrossfade, supportsEqualizer } from "@synq/audio";
 
 import { useNativeColor } from "~/components/native-host";
-import { useCrossfade } from "~/features/crossfade/store";
 import { setPreference, usePreference } from "~/features/preferences/store";
 import { contactSupport } from "~/features/support/contact-support";
 import { FormSection, Row, SwitchRow } from "./form";
@@ -44,7 +43,6 @@ export function AppearanceSection() {
 export function PlaybackSection() {
   const router = useRouter();
   const haptics = usePreference("haptics");
-  const crossfade = useCrossfade();
   return (
     <FormSection title="Playback">
       {supportsEqualizer && (
@@ -58,7 +56,6 @@ export function PlaybackSection() {
         <Row
           icon="arrow.triangle.merge"
           label="Crossfade"
-          detail={crossfade.enabled ? `${crossfade.seconds} s` : "Off"}
           onPress={() => router.push("/settings/crossfade")}
         />
       )}

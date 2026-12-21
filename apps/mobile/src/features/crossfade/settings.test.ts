@@ -23,11 +23,16 @@ void test("keeps good values and replaces bad ones", () => {
 
 void test("off is gapless for native", () => {
   assert.deepEqual(
-    transitionsFor({ enabled: false, gaplessAlbums: true, seconds: 8 }),
+    transitionsFor({ enabled: false, gaplessAlbums: true, seconds: 8 }, false),
     { crossfadeMs: 0, gaplessAlbums: true },
   );
   assert.deepEqual(
-    transitionsFor({ enabled: true, gaplessAlbums: false, seconds: 8 }),
+    transitionsFor({ enabled: true, gaplessAlbums: false, seconds: 8 }, false),
     { crossfadeMs: 8000, gaplessAlbums: false },
+  );
+  assert.deepEqual(
+    transitionsFor({ enabled: true, gaplessAlbums: true, seconds: 8 }, true),
+    { crossfadeMs: 8000, gaplessAlbums: false },
+    "shuffle crossfades albums too",
   );
 });

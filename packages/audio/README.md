@@ -93,16 +93,22 @@ type PlaybackState = {
   open and waiting. It starts on its own player node at the exact sample where
   the current one ends, on the audio engine's clock, so there is no gap and no
   click. Nothing waits on JavaScript, so this works with the app backgrounded.
-  `AVAudioFile` trims the encoder padding from AAC, and from MP3s that record
-  it (a LAME or Xing header); an MP3 without that header keeps its padding,
-  which no player can know to remove.
+  `AVAudioFile` trims the encoder padding a file records (iTunSMPB, an MP4
+  edit list, a LAME or Xing header). A lossy file that records none (common
+  from ffmpeg and converters) has its padding as near-silence at each edge:
+  the decoder trims it (`EdgeSilence.swift`): up to 400 ms an edge below
+  -66 dBFS, then the codec's smear, sound within 30 ms of the edge that is
+  30 dB under the music beside it. Longer silence is the music's, and stays.
+  Lossless files, and files that record their padding, are never trimmed.
 - **Crossfade.** `setTransitions({ crossfadeMs })` overlaps each track with
   the next by that long (at most half of either track), with equal-power fades
-  written into the decoded audio. The next track takes over (state, Now
+  written into the decoded audio, eased so each track lingers at the ends
+  and the swap happens through the middle. The next track takes over (state, Now
   Playing) when it starts fading in. With `gaplessAlbums`, a track followed by
-  the next one on its album (`albumId`, then `trackNumber` + 1, or track 1 of
-  the next disc; any two tracks of the album when numbers are missing) joins
-  gaplessly instead. Repeat one never crossfades. A change applies to the
+  a later one on its album (`albumId`, then a higher `trackNumber` or a later
+  disc, since numbers can skip; any two tracks of the album when numbers are
+  missing) joins gaplessly instead. The app turns `gaplessAlbums` off while
+  shuffling. Repeat one never crossfades. A change applies to the
   next track change, and to the coming one if its fade hasn't started.
 - **Resampling.** The engine runs at the output's sample rate, and files at
   another rate are converted as they're decoded. The converter runs in
@@ -220,6 +226,7 @@ ios/
     AudioEngine.swift     the engine: queue, transitions, preload, state
     PlaybackQueue.swift   value type: entries with stable keys, next/previous rules
     Transitions.swift     crossfade settings, and which changes stay gapless
+    EdgeSilence.swift     padding in lossy files that don't record it
     Player.swift          the current and next item, on the main queue
     Renderer.swift        AVAudioEngine, decks (node + EQ), scheduling and fades
     Decoder.swift         one file as the engine's format, resampled if needed

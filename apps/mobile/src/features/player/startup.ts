@@ -92,11 +92,19 @@ function onSongsRefreshed(songs: PlayerSongs) {
   if (changed) resyncNative();
 }
 
-/** Crossfade or gapless, as set in Settings. */
+// Set by every push; startPlayer pushes first.
+let pushedShuffle = false;
+
+/** Crossfade or gapless, as set in Settings (and shuffle). */
 function pushTransitions() {
-  void Audio.setTransitions(transitionsFor(getCrossfade())).catch(
-    () => undefined,
-  );
+  pushedShuffle = getPlayerState().shuffle;
+  void Audio.setTransitions(
+    transitionsFor(getCrossfade(), pushedShuffle),
+  ).catch(() => undefined);
+}
+
+function onPlayerChange() {
+  if (getPlayerState().shuffle !== pushedShuffle) pushTransitions();
 }
 
 function onRefetched(songs: unknown) {
@@ -123,6 +131,7 @@ function startPlayer() {
   Audio.addListener("error", reportPlaybackError);
   pushTransitions();
   subscribeCrossfade(pushTransitions);
+  subscribePlayer(onPlayerChange);
   // Siri may have started something before JavaScript ran.
   if (adoptExternalPlay()) syncNativeState();
   else restoreSession();

@@ -52,10 +52,13 @@ export function crossfadeFrom(stored: unknown) {
   } satisfies CrossfadeSettings;
 }
 
-/** What native plays with: a crossfade of 0 is gapless. */
-export function transitionsFor(settings: CrossfadeSettings) {
+/**
+ * What native plays with: a crossfade of 0 is gapless. Shuffled, an album's
+ * tracks can still land in order by chance, so they crossfade like the rest.
+ */
+export function transitionsFor(settings: CrossfadeSettings, shuffle: boolean) {
   return {
     crossfadeMs: settings.enabled ? settings.seconds * 1000 : 0,
-    gaplessAlbums: settings.gaplessAlbums,
+    gaplessAlbums: settings.gaplessAlbums && !shuffle,
   };
 }

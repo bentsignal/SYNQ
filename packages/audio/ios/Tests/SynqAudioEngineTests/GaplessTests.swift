@@ -44,6 +44,50 @@ final class GaplessTests: OfflineEngineTestCase {
     try assertGapless(.aac, lossy: true)
   }
 
+  func testAACThatDoesntRecordItsPaddingIsGapless() throws {
+    try assertGapless(.aacUnmarked, lossy: true)
+  }
+
+  func testUnrecordedPaddingIsFoundOnlyInLossyFiles() throws {
+    let unmarked = try Tones.album("padding-unmarked", encoding: .aacUnmarked)[1]
+    let file = try AVAudioFile(forReading: unmarked)
+    XCTAssertFalse(EdgeSilence.recordsPadding(unmarked))
+    let padding = EdgeSilence.padding(of: file, url: unmarked)
+    XCTAssertGreaterThan(padding.start, 1000, "the encoder's priming")
+    XCTAssertGreaterThan(padding.end, 0, "the last packet's remainder")
+    for encoding in [Tones.Encoding.aac, .wav, .alac, .flac] {
+      let url = try Tones.album("padding-\(encoding.rawValue)", encoding: encoding)[1]
+      let padding = EdgeSilence.padding(of: try AVAudioFile(forReading: url), url: url)
+      XCTAssertEqual(padding.start, 0, "\(encoding)")
+      XCTAssertEqual(padding.end, 0, "\(encoding)")
+    }
+  }
+
+  func testAPauseLongerThanPaddingIsKept() throws {
+    let url = Fixtures.directory.appendingPathComponent("padding-pause.aac")
+    if !FileManager.default.fileExists(atPath: url.path) {
+      let rate = 44_100.0
+      let file = try AVAudioFile(
+        forWriting: url,
+        settings: Tones.Encoding.aacUnmarked.settings(sampleRate: rate, channels: 2),
+        commonFormat: .pcmFormatFloat32,
+        interleaved: false
+      )
+      // A second of silence, then a second of tone.
+      let frames = Int(rate * 2)
+      let buffer = AVAudioPCMBuffer(pcmFormat: file.processingFormat, frameCapacity: AVAudioFrameCount(frames))!
+      buffer.frameLength = AVAudioFrameCount(frames)
+      for frame in 0..<frames {
+        let value: Float = frame < Int(rate) ? 0 : Float(0.5 * sin(2 * .pi * 440 * Double(frame) / rate))
+        buffer.floatChannelData![0][frame] = value
+        buffer.floatChannelData![1][frame] = value
+      }
+      try file.write(from: buffer)
+    }
+    let padding = EdgeSilence.padding(of: try AVAudioFile(forReading: url), url: url)
+    XCTAssertEqual(padding.start, 0, "a pause longer than any padding is the music's")
+  }
+
   func testMonoIsGaplessAndInBothChannels() throws {
     try assertGapless(.wav, channels: 1)
   }
@@ -188,6 +232,20 @@ final class CrossfadeTests: OfflineEngineTestCase {
     XCTAssertLessThan(samples.map(abs).max() ?? 0, 0.31)
   }
 
+  func testTheFadeIsEasedAndHoldsLoudness() {
+    XCTAssertEqual(Renderer.fadeGain(0), 0)
+    XCTAssertEqual(Renderer.fadeGain(1), 1, accuracy: 1e-6)
+    for step in 0...20 {
+      let t = Double(step) / 20
+      let fadingIn = Renderer.fadeGain(t)
+      let fadingOut = Renderer.fadeGain(1 - t)
+      XCTAssertEqual(fadingIn * fadingIn + fadingOut * fadingOut, 1, accuracy: 1e-5, "equal power at \(t)")
+    }
+    // Eased: quieter early in, louder late, than a plain equal-power fade.
+    XCTAssertLessThan(Renderer.fadeGain(0.15), Float(sin(Double.pi / 2 * 0.15)))
+    XCTAssertGreaterThan(Renderer.fadeGain(0.85), Float(sin(Double.pi / 2 * 0.85)))
+  }
+
   func testRulesForWhatStaysGapless() {
     var one = track("1", Fixtures.missing)
     var two = track("2", Fixtures.missing)
@@ -198,11 +256,14 @@ final class CrossfadeTests: OfflineEngineTestCase {
     let settings = TransitionSettings(crossfadeMs: 3000)
     XCTAssertEqual(settings.crossfadeMs(from: one, to: two, repeatsTrack: false), 0, "next on the album")
     XCTAssertEqual(settings.crossfadeMs(from: two, to: one, repeatsTrack: false), 3000, "backwards")
-    two.trackNumber = 9
-    XCTAssertEqual(settings.crossfadeMs(from: one, to: two, repeatsTrack: false), 3000, "skips ahead")
+    two.trackNumber = 12
+    XCTAssertEqual(settings.crossfadeMs(from: one, to: two, repeatsTrack: false), 0, "numbers that skip")
+    two.trackNumber = 3
+    XCTAssertEqual(settings.crossfadeMs(from: one, to: two, repeatsTrack: false), 3000, "back a track")
     two.discNumber = 2
     two.trackNumber = 1
     XCTAssertEqual(settings.crossfadeMs(from: one, to: two, repeatsTrack: false), 0, "onto the next disc")
+    XCTAssertEqual(settings.crossfadeMs(from: two, to: one, repeatsTrack: false), 3000, "back a disc")
     two.albumId = "y"
     XCTAssertEqual(settings.crossfadeMs(from: one, to: two, repeatsTrack: false), 3000, "another album")
     XCTAssertEqual(settings.crossfadeMs(from: one, to: one, repeatsTrack: true), 0, "repeat one")

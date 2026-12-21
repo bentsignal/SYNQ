@@ -10,6 +10,9 @@ enum Tones {
   enum Encoding: String {
     case wav
     case aac
+    /// AAC with nothing recording its padding (raw ADTS), like files from
+    /// ffmpeg and many converters.
+    case aacUnmarked
     case alac
     case flac
 
@@ -18,6 +21,7 @@ enum Tones {
       case .wav: "wav"
       case .aac, .alac: "m4a"
       case .flac: "flac"
+      case .aacUnmarked: "aac"
       }
     }
 
@@ -29,7 +33,7 @@ enum Tones {
         settings[AVLinearPCMBitDepthKey] = 16
         settings[AVLinearPCMIsFloatKey] = false
         settings[AVLinearPCMIsBigEndianKey] = false
-      case .aac:
+      case .aac, .aacUnmarked:
         settings[AVFormatIDKey] = kAudioFormatMPEG4AAC
         settings[AVEncoderBitRateKey] = 256_000
       case .alac:

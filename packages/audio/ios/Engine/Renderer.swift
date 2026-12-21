@@ -521,6 +521,20 @@ final class Renderer: @unchecked Sendable {
     prepareHandoff()
   }
 
+  /// How far eased toward a smoothstep the crossfade is: 0 is plain
+  /// equal-power, 1 a full S-curve. Partway, each track lingers near full
+  /// (or near silent) at the ends and the swap happens through the middle.
+  static let fadeEasing = 0.6
+
+  /// A fading-in track's gain `t` of the way through a crossfade (0 to 1).
+  /// The fading-out track's is `fadeGain(1 - t)`; the two squared sum to 1,
+  /// so loudness holds through the overlap.
+  static func fadeGain(_ t: Double) -> Float {
+    let t = min(max(t, 0), 1)
+    let eased = t + fadeEasing * (t * t * (3 - 2 * t) - t)
+    return Float(sin(Double.pi / 2 * eased))
+  }
+
   private func applyFades(_ buffer: AVAudioPCMBuffer, from first: AVAudioFramePosition, voice: Voice) {
     let count = Int(buffer.frameLength)
     let fadeIn = voice.fadeIn
@@ -534,14 +548,14 @@ final class Renderer: @unchecked Sendable {
       let position = first + AVAudioFramePosition(frame)
       var gain: Float = 1
       if touchesFadeIn, position < fadeIn {
-        gain *= Float(sin(Double.pi / 2 * Double(position) / Double(fadeIn)))
+        gain *= Self.fadeGain(Double(position) / Double(fadeIn))
       }
       if touchesRamp, position < rampEnd {
         gain *= Float(max(0, position - voice.startOffset)) / Float(voice.rampIn)
       }
       if let fadeOut, position >= fadeOut.start {
         let progress = min(1, Double(position - fadeOut.start) / Double(fadeOut.frames))
-        gain *= Float(cos(Double.pi / 2 * progress))
+        gain *= Self.fadeGain(1 - progress)
       }
       if gain == 1 { continue }
       for channel in 0..<Int(buffer.format.channelCount) {

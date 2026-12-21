@@ -2,12 +2,16 @@ import AVFoundation
 import Foundation
 
 /// Reads one audio file as the engine's format (32-bit float, stereo, at the
-/// engine's rate). `AVAudioFile` trims the encoder's padding from AAC and from
-/// MP3s that record it (a LAME or Xing header), so consecutive files join
-/// without silence. Used only on the renderer's queue.
+/// engine's rate). `AVAudioFile` trims the encoder padding a file records
+/// (iTunSMPB, an MP4 edit list, a LAME or Xing header); `EdgeSilence` trims
+/// it from lossy files that record none. Consecutive files join without
+/// silence. Used only on the renderer's queue.
 final class Decoder {
   let file: AVAudioFile
   let format: AVAudioFormat
+  /// The part of the file that plays, in file frames: past the padding.
+  private let start: AVAudioFramePosition
+  private let end: AVAudioFramePosition
   /// Nil when the file is already in the engine's format.
   private let converter: AVAudioConverter?
   private let input: AVAudioPCMBuffer?
@@ -27,6 +31,10 @@ final class Decoder {
     guard file.length > 0, source.sampleRate > 0, source.channelCount > 0 else {
       throw DecoderError.empty
     }
+    let padding = EdgeSilence.padding(of: file, url: url)
+    start = padding.start
+    end = file.length - padding.end
+    file.framePosition = start
     if source.sampleRate == format.sampleRate, source.channelCount == format.channelCount {
       converter = nil
       input = nil
@@ -47,7 +55,7 @@ final class Decoder {
       self.input = input
     }
     let ratio = format.sampleRate / source.sampleRate
-    length = AVAudioFramePosition((Double(file.length) * ratio).rounded())
+    length = AVAudioFramePosition((Double(end - start) * ratio).rounded())
   }
 
   var durationMs: Double {
@@ -58,7 +66,7 @@ final class Decoder {
   func seek(to frame: AVAudioFramePosition) {
     let clamped = min(max(frame, 0), length)
     let ratio = file.processingFormat.sampleRate / format.sampleRate
-    file.framePosition = min(AVAudioFramePosition((Double(clamped) * ratio).rounded()), file.length)
+    file.framePosition = min(start + AVAudioFramePosition((Double(clamped) * ratio).rounded()), end)
     converter?.reset()
     position = clamped
     finished = clamped >= length
@@ -72,13 +80,15 @@ final class Decoder {
       var conversionError: NSError?
       var readError: Error?
       let file = file
+      let end = end
       let status = converter.convert(to: buffer, error: &conversionError) { _, status in
-        if file.framePosition >= file.length {
+        let remaining = end - file.framePosition
+        if remaining <= 0 {
           status.pointee = .endOfStream
           return nil
         }
         do {
-          try file.read(into: input, frameCount: input.frameCapacity)
+          try file.read(into: input, frameCount: AVAudioFrameCount(min(AVAudioFramePosition(input.frameCapacity), remaining)))
         } catch {
           readError = error
           status.pointee = .endOfStream
@@ -95,13 +105,13 @@ final class Decoder {
       if status == .error { throw conversionError ?? DecoderError.unsupported }
       if status == .endOfStream { finished = true }
     } else {
-      let remaining = file.length - file.framePosition
+      let remaining = end - file.framePosition
       guard remaining > 0 else {
         finished = true
         return nil
       }
       try file.read(into: buffer, frameCount: AVAudioFrameCount(min(AVAudioFramePosition(frames), remaining)))
-      if file.framePosition >= file.length { finished = true }
+      if file.framePosition >= end { finished = true }
     }
     guard buffer.frameLength > 0 else {
       finished = true

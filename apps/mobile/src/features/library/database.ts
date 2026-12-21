@@ -20,6 +20,7 @@ import {
 
 import { recoverInterruptedRestore } from "~/features/backup/restore-files";
 import { applyLegacySettings } from "./legacy-settings";
+import { watchNativeLibraryChanges } from "./native-changes";
 
 /**
  * The bundle id that owns the AsyncStorage folder the importer reads: 2.5.2's, on
@@ -94,6 +95,7 @@ export async function openLibrary() {
   ensureLikedPlaylist(db);
   current = db;
   currentClient = client;
+  watchNativeLibraryChanges();
   return true;
 }
 

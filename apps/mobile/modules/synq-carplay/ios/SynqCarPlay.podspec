@@ -12,8 +12,8 @@ Pod::Spec.new do |s|
   s.dependency 'ExpoModulesCore'
   # The shared playback engine (packages/audio, PlaybackHub).
   s.dependency 'SynqAudio'
-  # expo-sqlite's SQLite, the copy JavaScript uses (LibraryReader.swift).
-  s.dependency 'ExpoSQLite'
+  # The library database, shared with Siri (modules/synq-library).
+  s.dependency 'SynqLibrary'
 
   s.source_files = '**/*.swift'
   s.frameworks = 'CarPlay', 'MediaPlayer'

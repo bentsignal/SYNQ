@@ -1,5 +1,6 @@
 import Foundation
 import SynqAudio
+import SynqLibrary
 
 /// One queue entry, as JavaScript's queue model has it (`queue-model.ts`).
 /// `key` is the native track id; its leading digits are the song id.
@@ -116,7 +117,7 @@ final class CarPlayPlayer {
       play: true
     )
     LibraryReader.recordPlayed(source, songId: start.map { songs[$0].id })
-    emit?("library", [:])
+    LibraryChanges.post()
     onChange?()
   }
 
@@ -154,9 +155,9 @@ final class CarPlayPlayer {
   /// nothing could be written.
   func toggleLike() -> Bool? {
     guard let songId = currentSongId else { return nil }
-    let liked = !LibraryReader.isLiked(songId: songId)
-    guard LibraryReader.setLiked(songId: songId, liked) else { return nil }
-    emit?("library", [:])
+    let liked = !LibraryStore.app.isLiked(songId: songId)
+    guard LibraryStore.app.setLiked(songId: songId, liked) else { return nil }
+    LibraryChanges.post()
     return liked
   }
 
@@ -369,34 +370,5 @@ extension Character {
 extension Array {
   subscript(safe index: Int) -> Element? {
     indices.contains(index) ? self[index] : nil
-  }
-}
-
-/// The kv store JavaScript keeps small values in (`~/lib/kv`: expo-sqlite's
-/// `SQLiteStorage("preferences.db")`, one `storage` table).
-enum SessionStore {
-  static let key = "synq.player.session"
-
-  private static var url: URL {
-    documentsURL.appendingPathComponent("SQLite/preferences.db")
-  }
-
-  static func read() -> [String: Any]? {
-    guard let db = Database(url: url, readOnly: true),
-      let raw = try? db.rows("SELECT value FROM storage WHERE key = ?1", [key], map: { $0.text(0) }).first,
-      let data = raw?.data(using: .utf8)
-    else { return nil }
-    return (try? JSONSerialization.jsonObject(with: data)) as? [String: Any]
-  }
-
-  static func write(_ session: [String: Any]) {
-    guard let db = Database(url: url, readOnly: false),
-      let data = try? JSONSerialization.data(withJSONObject: session),
-      let json = String(data: data, encoding: .utf8)
-    else { return }
-    try? db.run(
-      "INSERT INTO storage (key, value) VALUES (?1, ?2) ON CONFLICT(key) DO UPDATE SET value = excluded.value",
-      [key, json]
-    )
   }
 }

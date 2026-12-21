@@ -1,5 +1,6 @@
 import Foundation
 import Intents
+import SynqLibrary
 
 /// What a Siri request plays, carried from resolving the intent to handling it
 /// as the media item's identifier.
@@ -67,12 +68,6 @@ struct MediaMatch {
 /// wins, and a request of one kind that finds nothing tries the others, since
 /// Siri often guesses the kind wrong for a library of the person's own files.
 enum MediaResolver {
-  private static let likedNames: Set<String> = [
-    "liked", "liked songs", "my liked songs", "likes", "my likes", "liked music",
-    "favorites", "my favorites", "favorite songs", "my favorite songs",
-    "favourites", "my favourites", "loved", "loved songs",
-  ]
-
   private static let libraryNames: Set<String> = [
     "music", "my music", "library", "my library", "songs", "my songs", "all songs",
     "all my songs", "all music", "all my music", "everything", "anything", "something",
@@ -105,7 +100,7 @@ enum MediaResolver {
     }
 
     let playlists = library.playlists()
-    if likedNames.contains(key), let liked = playlists.first(where: \.liked) {
+    if Names.likedSongs.contains(key), let liked = playlists.first(where: \.liked) {
       return MediaMatch(selection: .liked(playlistId: liked.id), title: liked.name, type: .playlist)
     }
 
@@ -132,7 +127,7 @@ enum MediaResolver {
     return candidates.max { score($0.title, key) < score($1.title, key) }
   }
 
-  private static func song(_ name: String, artist: String?, in library: Library) -> MediaMatch? {
+  static func song(_ name: String, artist: String?, in library: Library) -> MediaMatch? {
     let songs = library.songs().values.filter { song in
       guard let artist else { return true }
       return score(song.artists, normalized(artist)) > 0
@@ -169,26 +164,11 @@ enum MediaResolver {
     return MediaMatch(selection: selection, title: item.name, type: type)
   }
 
-  /// 3 for the same name, 2 when one starts the other, 1 when one contains the
-  /// other, else 0.
   static func score(_ candidate: String, _ key: String) -> Int {
-    let name = normalized(candidate)
-    guard !name.isEmpty, !key.isEmpty else { return 0 }
-    if name == key { return 3 }
-    if name.hasPrefix(key) || key.hasPrefix(name) { return 2 }
-    if name.contains(key) || key.contains(name) { return 1 }
-    return 0
+    Names.score(candidate, key)
   }
 
   static func normalized(_ text: String) -> String {
-    let folded = text.folding(options: [.caseInsensitive, .diacriticInsensitive, .widthInsensitive], locale: nil)
-      .lowercased()
-      .replacingOccurrences(of: "&", with: " and ")
-    let spaced = String(folded.map { (character: Character) -> Character in
-      character.isLetter || character.isNumber ? character : " "
-    })
-    let words: [String] = spaced.split(separator: " ").map { String($0) }
-    let trimmed = words.first == "the" && words.count > 1 ? Array(words.dropFirst()) : words
-    return trimmed.joined(separator: " ")
+    Names.spoken(text)
   }
 }

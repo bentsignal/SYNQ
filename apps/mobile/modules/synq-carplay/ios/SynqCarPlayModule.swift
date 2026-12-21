@@ -1,9 +1,10 @@
 import ExpoModulesCore
 
 /// What CarPlay changed, for JavaScript: `session` when it replaced the queue
-/// or its order (the stored session and the native keys of its entries), and
-/// `library` when it wrote to the library (a like, a play for Recents).
-/// JavaScript: `src/features/player/car-play.ts`.
+/// or its order (the stored session and the native keys of its entries).
+/// JavaScript: `src/features/player/car-play.ts`. CarPlay's writes to the
+/// library reach JavaScript through `SynqLibrary`'s `change` event now;
+/// `library` stays declared for JavaScript that still listens to it.
 public final class SynqCarPlayModule: Module {
   /// The module JavaScript listens to. A reload (or an update) makes a new
   /// module that starts listening before the old one is torn down, so only

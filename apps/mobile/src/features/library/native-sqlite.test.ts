@@ -16,19 +16,17 @@ const NATIVE_DIRS = ["apps/mobile/modules", "packages"];
 const DATABASE = "apps/mobile/modules/synq-library/ios/Store/Database.swift";
 const SYSTEM_SQLITE = /\bimport SQLite3\b|(?<![\w])sqlite3_[a-z]\w*\s*\(/;
 
-function swiftFiles(dir: string): string[] {
-  return readdirSync(dir, { withFileTypes: true }).flatMap((entry) => {
-    const full = path.join(dir, entry.name);
-    if (entry.isDirectory()) {
-      // Build output, dependencies, and the Swift package's macOS tests, which
-      // make their fixture databases with the system SQLite.
-      if (["node_modules", ".build", "Pods", "Tests"].includes(entry.name)) {
-        return [];
-      }
-      return swiftFiles(full);
-    }
-    return entry.name.endsWith(".swift") ? [full] : [];
-  });
+/**
+ * Build output, dependencies, and the Swift package's macOS tests, which make
+ * their fixture databases with the system SQLite.
+ */
+const SKIPPED = new Set(["node_modules", ".build", "Pods", "Tests"]);
+
+function swiftFiles(dir: string) {
+  return readdirSync(dir, { recursive: true, encoding: "utf8" })
+    .filter((file) => file.endsWith(".swift"))
+    .filter((file) => !file.split(path.sep).some((part) => SKIPPED.has(part)))
+    .map((file) => path.join(dir, file));
 }
 
 /** Database.swift's macOS stand-in for `swift test`, where expo-sqlite isn't. */

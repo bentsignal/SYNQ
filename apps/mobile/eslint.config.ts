@@ -1,6 +1,7 @@
 import type { Rule } from "eslint";
 import { defineConfig } from "eslint/config";
 
+import { accessibilityConfig } from "@synq/eslint-config/accessibility";
 import { baseConfig, strictConfig } from "@synq/eslint-config/base";
 import { reactConfig } from "@synq/eslint-config/react";
 import { createStrictSyntax } from "@synq/eslint-config/syntax";
@@ -300,6 +301,55 @@ const noLayoutAnimation: Rule.RuleModule = {
   },
 };
 
+/** A color written out: hex, or a CSS color function. */
+const COLOR_LITERAL =
+  /#(?:[\da-f]{3,4}|[\da-f]{6}|[\da-f]{8})\b|\b(?:rgba?|hsla?|hwb|oklch|oklab|lab|lch)\(/i;
+/** A color named outright, as a whole string. */
+const NAMED_COLOR = /^(?:white|black|gr[ae]y)$/i;
+/** A Tailwind palette color in a class name (`bg-white/10`, `text-gray-500`). */
+const PALETTE_CLASS =
+  /\b(?:bg|text|border(?:-[trblxy])?|accent|tint|fill|stroke|ring|outline|decoration|divide|shadow|placeholder|caret|from|via|to)-(?:white|black|(?:slate|gray|zinc|neutral|stone|red|orange|amber|yellow|lime|green|emerald|teal|cyan|sky|blue|indigo|violet|purple|fuchsia|pink|rose)-\d{2,3})\b/;
+/** A shadow (`0 6px 18px rgba(0, 0, 0, 0.45)`): black in every mode. */
+const SHADOW = /\dpx\b/;
+
+const colorMessage =
+  'Use a theme token (`text-muted`, `useNativeColor("--color-muted")`, ...) instead of a fixed color, so it follows light and dark mode and Increase Contrast. New colors go in src/features/preferences/palette.ts, where palette.test.ts checks their contrast.';
+
+/**
+ * Every color comes from the theme tokens (palette.ts and global.css), which
+ * have light, dark, and Increase Contrast values that meet WCAG contrast. A
+ * color written anywhere else is the same in every mode, so this flags hex
+ * and CSS color strings, "white" and "black", and Tailwind palette classes.
+ * Shadows, black in every mode, are fine.
+ */
+const noHardCodedColor: Rule.RuleModule = {
+  meta: {
+    type: "problem",
+    docs: { description: "Disallow colors outside the theme tokens" },
+    schema: [],
+  },
+  create(context) {
+    function inspect(node: Rule.Node, value: string) {
+      if (SHADOW.test(value)) return;
+      if (
+        COLOR_LITERAL.test(value) ||
+        NAMED_COLOR.test(value.trim()) ||
+        PALETTE_CLASS.test(value)
+      ) {
+        context.report({ message: colorMessage, node });
+      }
+    }
+    return {
+      Literal(node) {
+        if (typeof node.value === "string") inspect(node, node.value);
+      },
+      TemplateElement(node) {
+        inspect(node, node.value.raw);
+      },
+    };
+  },
+};
+
 export default defineConfig(
   // Expo config plugins are build-time CommonJS scripts, and dev/ holds the
   // sample library's generator, a plain Node script.
@@ -307,6 +357,7 @@ export default defineConfig(
   baseConfig,
   strictConfig,
   reactConfig,
+  accessibilityConfig,
   createStrictSyntax({ ts: true, react: true }),
   {
     files: ["src/**/*.ts", "src/**/*.tsx"],
@@ -314,13 +365,27 @@ export default defineConfig(
       synq: {
         rules: {
           "debounced-search": debouncedSearch,
+          "no-hard-coded-color": noHardCodedColor,
           "no-layout-animation": noLayoutAnimation,
         },
       },
     },
     rules: {
       "synq/debounced-search": "error",
+      "synq/no-hard-coded-color": "error",
       "synq/no-layout-animation": "error",
     },
+  },
+  {
+    // The theme tokens themselves; the player's backdrop, computed from the
+    // cover; Wi-Fi Transfer's web page, with its own stylesheet; and tests.
+    files: [
+      "src/features/preferences/palette.ts",
+      "src/features/player/backdrop-*.ts",
+      "src/features/import/transfer-page*",
+      "src/features/import/transfer-page-source/**",
+      "src/**/*.test.ts",
+    ],
+    rules: { "synq/no-hard-coded-color": "off" },
   },
 );

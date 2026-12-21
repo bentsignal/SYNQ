@@ -18,6 +18,11 @@ README (`docs/images/readme-header.jpg`, its panorama at a third of the size); t
 folders and the loose files beside them are earlier rounds. `v7/` is `v5/` with the fifth panel
 recaptured as one phone showing the Library's add menu.
 
+Two link preview images are made from the README header by scaling it to their width and
+extending its top and bottom rows: synq.cc's `apps/marketing-site/src/app/opengraph-image.jpg`
+(1200×630) and the repository's GitHub social preview (1280×640, uploaded in Settings → General).
+Update both when the header changes.
+
 - `demo-library/`: the made-up albums, artists, and playlists, with Unsplash photos for covers
   (`SOURCES.txt`). It uses the same format as `apps/mobile/dev/sample-library`, so
   `synqDev.seed()` loads it into a simulator.

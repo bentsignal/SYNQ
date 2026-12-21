@@ -1,6 +1,7 @@
 import { Text, View } from "react-native";
 import { Stack } from "expo-router";
 
+import { useNativeColor } from "~/components/native-host";
 import { clearUpNext, cycleRepeat, toggleShuffle } from "./commands";
 import { usePlayer } from "./hooks";
 import { Transport } from "./player-controls";
@@ -56,9 +57,6 @@ export function QueueScreen() {
   );
 }
 
-/** Over the player, the theme's accent can clash with the song's colors. */
-const TOOLBAR_TINT = "rgba(255, 255, 255, 0.75)";
-
 function SectionTitle({ title }: { title: string }) {
   return (
     <Text className="text-subhead text-muted px-4 pt-4 pb-1 font-semibold">
@@ -70,6 +68,8 @@ function SectionTitle({ title }: { title: string }) {
 function QueueToolbar({ canClear }: { canClear: boolean }) {
   const shuffle = usePlayer((state) => state.shuffle);
   const repeat = usePlayer((state) => state.repeat);
+  // Over the player, the theme's accent can clash with the song's colors.
+  const tint = useNativeColor("--color-foreground");
   return (
     <>
       <Stack.Toolbar placement="left">
@@ -77,14 +77,14 @@ function QueueToolbar({ canClear }: { canClear: boolean }) {
           icon="shuffle"
           accessibilityLabel="Shuffle"
           selected={shuffle}
-          tintColor={TOOLBAR_TINT}
+          tintColor={tint}
           onPress={toggleShuffle}
         />
         <Stack.Toolbar.Button
           icon={repeat === "one" ? "repeat.1" : "repeat"}
           accessibilityLabel="Repeat"
           selected={repeat !== "off"}
-          tintColor={TOOLBAR_TINT}
+          tintColor={tint}
           onPress={cycleRepeat}
         />
       </Stack.Toolbar>

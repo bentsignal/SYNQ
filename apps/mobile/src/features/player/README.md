@@ -102,7 +102,8 @@ there is one, instead of restoring the session.
   fit, on the UI thread, in the player and the mini player. See
   [Marquee](#marquee).
 - `icon-button.tsx`: every control in the player and the mini player.
-- `player-screen.tsx` (route `/player`, a modal sheet): backdrop, artwork
+- `player-screen.tsx` (route `/player`, full screen over the tabs as a
+  transparent modal, closed by `use-dismiss-drag.ts`'s swipe down): backdrop, artwork
   (eases to 85% when paused), title, like and
   menu, `scrubber.tsx`, `player-controls.tsx` (transport, shuffle, repeat,
   AirPlay via `RoutePickerButton`, queue), `volume-slider.tsx`. The sizes and
@@ -223,7 +224,13 @@ colors it chooses instead, so the ring carries the backdrop.
   fades). The shader is compiled from source at run time, off the main thread,
   so the pod needs no Metal resource bundle.
 - Binaries without the module keep `GradientBackdrop`, the gradient of the
-  cover's average colors (`backdrop-colors.ts`, `ArtworkColors.swift`).
+  cover's average colors (`backdrop-colors.ts`, `ArtworkColors.swift`),
+  under the same cap.
+- The cap (`PLAYER_BACKDROP_MAX_LUMINANCE` in `preferences/palette.ts`)
+  keeps white at 7:1 over the backdrop, and the player's own brighter gray
+  (`PlayerTheme`) at 4.5:1. With Increase Contrast, `player-backdrop.tsx`
+  dims every color to a lower cap, for 7:1. The player is dark in light
+  mode too, as Apple Music's is.
 
 ### Choosing colors
 

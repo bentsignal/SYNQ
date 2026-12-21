@@ -7,6 +7,7 @@ import { labelsHidden } from "@expo/ui/swift-ui/modifiers";
 
 import type { WifiTransferState } from "~/features/import/wifi-transfer";
 import { EmptyState } from "~/components/empty-state";
+import { NativeHost } from "~/components/native-host";
 import { SymbolIcon } from "~/components/symbol-icon";
 import { onTransferStart } from "~/features/import/session";
 import { displayAddress } from "~/features/import/transfer-link";
@@ -19,7 +20,6 @@ import {
   setTransfersOn,
   useWifiTransfer,
 } from "~/features/import/wifi-transfer";
-import { FormHost } from "~/features/settings/form";
 import { cn } from "~/lib/cn";
 import { selectionTick } from "~/lib/haptics";
 
@@ -99,11 +99,11 @@ function SheetRow({ children }: { children: ReactNode }) {
 }
 
 function RowLine() {
-  return <View className="ml-4 bg-white/15" style={{ height: 1 }} />;
+  return <View className="bg-foreground/15 ml-4" style={{ height: 1 }} />;
 }
 
 function Card({ children }: { children: ReactNode }) {
-  return <View className="rounded-[25px] bg-white/10">{children}</View>;
+  return <View className="bg-foreground/10 rounded-[25px]">{children}</View>;
 }
 
 /**
@@ -156,14 +156,14 @@ export default function ImportWifiScreen() {
           <Card>
             <SheetRow>
               <Text className="text-body text-foreground">Allow Transfers</Text>
-              <FormHost matchContents>
+              <NativeHost matchContents>
                 <Toggle
                   label="Allow Transfers"
                   isOn={on}
                   modifiers={[labelsHidden()]}
                   onIsOnChange={setTransfersOn}
                 />
-              </FormHost>
+              </NativeHost>
             </SheetRow>
           </Card>
           {/* An older binary's server runs only while transfers are on. */}

@@ -52,16 +52,20 @@ enum Tones {
   static let highHz = 700.0
 
   /// A tone rising from `lowHz` to `highHz` over the whole album, cut into
-  /// `count` tracks of `seconds` each.
+  /// `count` tracks of `seconds` each. `padded` adds silence the file doesn't
+  /// mark (50 ms before, 30 ms after), like a lossy file decoded to WAV.
   static func album(
     _ name: String,
     encoding: Encoding,
     sampleRate: Double = 44_100,
     channels: Int = 2,
     count: Int = 3,
-    seconds: Double = 1.0
+    seconds: Double = 1.0,
+    padded: Bool = false
   ) throws -> [URL] {
     let framesPerTrack = Int(seconds * sampleRate)
+    let lead = padded ? Int(0.05 * sampleRate) : 0
+    let tail = padded ? Int(0.03 * sampleRate) : 0
     let total = Double(framesPerTrack * count)
     let rise = (highHz - lowHz) / (total / sampleRate)
     return try (0..<count).map { index in
@@ -73,12 +77,16 @@ enum Tones {
         commonFormat: .pcmFormatFloat32,
         interleaved: false
       )
-      let buffer = AVAudioPCMBuffer(pcmFormat: file.processingFormat, frameCapacity: AVAudioFrameCount(framesPerTrack))!
-      buffer.frameLength = AVAudioFrameCount(framesPerTrack)
+      let written = lead + framesPerTrack + tail
+      let buffer = AVAudioPCMBuffer(pcmFormat: file.processingFormat, frameCapacity: AVAudioFrameCount(written))!
+      buffer.frameLength = AVAudioFrameCount(written)
+      for channel in 0..<channels {
+        buffer.floatChannelData![channel].update(repeating: 0, count: written)
+      }
       for frame in 0..<framesPerTrack {
         let t = Double(index * framesPerTrack + frame) / sampleRate
         let value = Float(amplitude * sin(2 * .pi * (lowHz * t + rise / 2 * t * t)))
-        for channel in 0..<channels { buffer.floatChannelData![channel][frame] = value }
+        for channel in 0..<channels { buffer.floatChannelData![channel][lead + frame] = value }
       }
       try file.write(from: buffer)
       return url

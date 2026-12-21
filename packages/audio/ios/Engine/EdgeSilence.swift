@@ -1,21 +1,24 @@
 import AVFoundation
-import AudioToolbox
 
-/// Encoder padding in lossy files that don't record it. An AAC or MP3 encoder
-/// adds silence before and after the music; most write down how much
-/// (iTunSMPB, an MP4 edit list, a LAME or Xing header) and `AVAudioFile` trims
-/// it. Files from ffmpeg and many converters write nothing, so the padding
-/// plays: tens of milliseconds at each edge, often more after a transcode,
-/// and a clear gap between tracks that should run together.
+/// Silence at a file's edges that isn't the music: encoder padding, and what a
+/// lossy codec smears around it. Encoders add silence before and after the
+/// music. Many record how much (iTunSMPB, an MP4 edit list, a LAME header) and
+/// `AVAudioFile` trims that, but plenty don't (ffmpeg, converters), some
+/// record it wrong, and a file decoded and re-encoded (or saved as WAV)
+/// carries its old padding as plain audio. So SYNQ doesn't trust any of it:
+/// every file's edges are read when it opens, and what's found is trimmed.
 ///
-/// For those files, near-silence at each edge is trimmed, up to `maxSeconds`.
-/// Silence longer than that is the music's (a pause before the next track),
-/// and stays. Lossless files and files that record their padding are left
-/// alone: what they decode to is the recording.
+/// What counts: near-silence at an edge, up to `maxSeconds`, then the codec's
+/// smear beside it. Silence longer than that is the music's (a pause before
+/// the next track) and stays, and music that starts or ends right at the edge
+/// (a correctly trimmed gapless file) is left exactly as it is.
 enum EdgeSilence {
-  /// The most trimmed from one edge. Padding is under 100 ms even after a
-  /// couple of transcodes; a pause meant to be heard is longer.
+  /// The most trimmed from one edge. Padding is under 150 ms even after a
+  /// few transcodes; a pause meant to be heard is longer.
   static let maxSeconds = 0.4
+  /// Less silence than this at an edge is the music's own waveform (a zero
+  /// crossing), not padding, which is never under ~10 ms.
+  static let minSeconds = 0.002
   /// About -66 dBFS: under it, encoder padding; music fading out sits above
   /// it until the last few milliseconds.
   static let threshold: Float = 0.0005
@@ -28,23 +31,21 @@ enum EdgeSilence {
   static let smearSeconds = 0.03
 
   /// Frames to skip at the start and the end, in file frames.
-  static func padding(of file: AVAudioFile, url: URL) -> (start: AVAudioFramePosition, end: AVAudioFramePosition) {
-    guard isLossy(file.fileFormat), !recordsPadding(url) else { return (0, 0) }
-    let window = min(
-      AVAudioFramePosition(file.processingFormat.sampleRate * maxSeconds),
-      file.length / 4
-    )
+  static func padding(of file: AVAudioFile) -> (start: AVAudioFramePosition, end: AVAudioFramePosition) {
+    let rate = file.processingFormat.sampleRate
+    let window = min(AVAudioFramePosition(rate * maxSeconds), file.length / 4)
     guard window > 0 else { return (0, 0) }
     defer { file.framePosition = 0 }
-    let smear = Int(file.processingFormat.sampleRate * smearSeconds)
+    let shortest = Int(rate * minSeconds)
+    let smear = Int(rate * smearSeconds)
     let start = read(file, at: 0, frames: window).flatMap { buffer -> AVAudioFramePosition? in
-      guard let first = firstLoud(in: buffer) else { return nil }
+      guard let first = firstLoud(in: buffer), first >= shortest else { return nil }
       let span = first..<min(first + smear, Int(buffer.frameLength))
       let music = peak(buffer, span) * smearBelow
       return AVAudioFramePosition(span.first { loudest(buffer, $0) > music } ?? first)
     } ?? 0
     let end = read(file, at: file.length - window, frames: window).flatMap { buffer -> AVAudioFramePosition? in
-      guard let last = lastLoud(in: buffer) else { return nil }
+      guard let last = lastLoud(in: buffer), Int(buffer.frameLength) - 1 - last >= shortest else { return nil }
       let span = max(0, last - smear + 1)..<(last + 1)
       let music = peak(buffer, span) * smearBelow
       let edge = span.reversed().first { loudest(buffer, $0) > music } ?? last
@@ -65,26 +66,6 @@ enum EdgeSilence {
 
   private static func peak(_ buffer: AVAudioPCMBuffer, _ frames: Range<Int>) -> Float {
     frames.reduce(0) { max($0, loudest(buffer, $1)) }
-  }
-
-  /// Not PCM, ALAC, or FLAC, which have no encoder padding.
-  static func isLossy(_ format: AVAudioFormat) -> Bool {
-    switch format.streamDescription.pointee.mFormatID {
-    case kAudioFormatLinearPCM, kAudioFormatAppleLossless, kAudioFormatFLAC: false
-    default: true
-    }
-  }
-
-  /// The file says how much padding it has (Core Audio's packet table, read
-  /// from iTunSMPB, an edit list, or a LAME header).
-  static func recordsPadding(_ url: URL) -> Bool {
-    var id: AudioFileID?
-    guard AudioFileOpenURL(url as CFURL, .readPermission, 0, &id) == noErr, let id else { return false }
-    defer { AudioFileClose(id) }
-    var table = AudioFilePacketTableInfo()
-    var size = UInt32(MemoryLayout<AudioFilePacketTableInfo>.size)
-    guard AudioFileGetProperty(id, kAudioFilePropertyPacketTableInfo, &size, &table) == noErr else { return false }
-    return table.mPrimingFrames > 0 || table.mRemainderFrames > 0
   }
 
   private static func read(_ file: AVAudioFile, at position: AVAudioFramePosition, frames: AVAudioFramePosition) -> AVAudioPCMBuffer? {

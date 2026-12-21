@@ -2,10 +2,8 @@ import AVFoundation
 import Foundation
 
 /// Reads one audio file as the engine's format (32-bit float, stereo, at the
-/// engine's rate). `AVAudioFile` trims the encoder padding a file records
-/// (iTunSMPB, an MP4 edit list, a LAME or Xing header); `EdgeSilence` trims
-/// it from lossy files that record none. Consecutive files join without
-/// silence. Used only on the renderer's queue.
+/// engine's rate), without the silence `EdgeSilence` finds at its edges, so
+/// consecutive files join without a gap. Used only on the renderer's queue.
 final class Decoder {
   let file: AVAudioFile
   let format: AVAudioFormat
@@ -31,7 +29,7 @@ final class Decoder {
     guard file.length > 0, source.sampleRate > 0, source.channelCount > 0 else {
       throw DecoderError.empty
     }
-    let padding = EdgeSilence.padding(of: file, url: url)
+    let padding = EdgeSilence.padding(of: file)
     start = padding.start
     end = file.length - padding.end
     file.framePosition = start

@@ -11,11 +11,12 @@ final class GaplessTests: OfflineEngineTestCase {
     sampleRate fileRate: Double = 44_100,
     channels: Int = 2,
     lossy: Bool = false,
+    padded: Bool = false,
     file: StaticString = #filePath,
     line: UInt = #line
   ) throws {
-    let name = "gapless-\(encoding.rawValue)-\(Int(fileRate))-\(channels)"
-    let urls = try Tones.album(name, encoding: encoding, sampleRate: fileRate, channels: channels)
+    let name = "gapless-\(encoding.rawValue)-\(Int(fileRate))-\(channels)\(padded ? "-padded" : "")"
+    let urls = try Tones.album(name, encoding: encoding, sampleRate: fileRate, channels: channels, padded: padded)
     let samples = render(albumTracks(urls, album: name), seconds: 3.5, file: file, line: line)
     let report = Continuity(samples, sampleRate: sampleRate)
     XCTAssertEqual(report.seconds, 3.0, accuracy: lossy ? 0.01 : 0.002, "length: nothing added or lost", file: file, line: line)
@@ -48,16 +49,24 @@ final class GaplessTests: OfflineEngineTestCase {
     try assertGapless(.aacUnmarked, lossy: true)
   }
 
-  func testUnrecordedPaddingIsFoundOnlyInLossyFiles() throws {
+  func testPaddingDecodedIntoAWAVIsTrimmed() throws {
+    try assertGapless(.wav, padded: true)
+  }
+
+  func testEveryFileIsReadForPaddingWhateverItRecords() throws {
     let unmarked = try Tones.album("padding-unmarked", encoding: .aacUnmarked)[1]
-    let file = try AVAudioFile(forReading: unmarked)
-    XCTAssertFalse(EdgeSilence.recordsPadding(unmarked))
-    let padding = EdgeSilence.padding(of: file, url: unmarked)
-    XCTAssertGreaterThan(padding.start, 1000, "the encoder's priming")
+    let padding = EdgeSilence.padding(of: try AVAudioFile(forReading: unmarked))
+    XCTAssertEqual(padding.start, 2112, accuracy: 8, "the encoder's priming")
     XCTAssertGreaterThan(padding.end, 0, "the last packet's remainder")
+    let padded = try Tones.album("padding-wav-padded", encoding: .wav, padded: true)[1]
+    let wav = EdgeSilence.padding(of: try AVAudioFile(forReading: padded))
+    XCTAssertEqual(wav.start, 2205, accuracy: 2, "50 ms the file doesn't mark")
+    XCTAssertEqual(wav.end, 1323, accuracy: 2, "30 ms the file doesn't mark")
+    // Music right at the edges (trimmed by the file's own record, or cut
+    // there) stays exactly as it is.
     for encoding in [Tones.Encoding.aac, .wav, .alac, .flac] {
       let url = try Tones.album("padding-\(encoding.rawValue)", encoding: encoding)[1]
-      let padding = EdgeSilence.padding(of: try AVAudioFile(forReading: url), url: url)
+      let padding = EdgeSilence.padding(of: try AVAudioFile(forReading: url))
       XCTAssertEqual(padding.start, 0, "\(encoding)")
       XCTAssertEqual(padding.end, 0, "\(encoding)")
     }
@@ -84,7 +93,7 @@ final class GaplessTests: OfflineEngineTestCase {
       }
       try file.write(from: buffer)
     }
-    let padding = EdgeSilence.padding(of: try AVAudioFile(forReading: url), url: url)
+    let padding = EdgeSilence.padding(of: try AVAudioFile(forReading: url))
     XCTAssertEqual(padding.start, 0, "a pause longer than any padding is the music's")
   }
 

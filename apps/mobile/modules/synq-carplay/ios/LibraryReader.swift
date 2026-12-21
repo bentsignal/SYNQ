@@ -1,5 +1,5 @@
+import ExpoSQLite
 import Foundation
-import SQLite3
 
 // Reads the library (`Documents/SQLite/library.db`, written by JavaScript
 // through expo-sqlite and drizzle; schema in packages/db/src/schema.ts)
@@ -10,6 +10,13 @@ import SQLite3
 //
 // Self-contained on purpose: another native entry point (Siri) may grow its own
 // reader, and whichever lands second should move onto the first.
+//
+// It uses expo-sqlite's SQLite (`ExpoSQLite`, functions prefixed `exsqlite3_`),
+// never the system's: JavaScript holds library.db and preferences.db open
+// through that copy, and two copies of SQLite in one process don't see each
+// other's locks. Closing a system-SQLite connection dropped JavaScript's
+// locks and checkpointed the WAL under it, so JavaScript read a mix of old
+// and new pages until the app restarted (sqlite.org/howtocorrupt.html, 2.2.1).
 
 /// `Documents/`, which stored paths are relative to.
 let documentsURL = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask)[0]
@@ -378,35 +385,35 @@ final class Database {
     guard FileManager.default.fileExists(atPath: url.path) else { return nil }
     // Read-write even to read: a read-only connection can't open a WAL
     // database whose `-shm` file isn't there yet. `query_only` keeps reads reads.
-    guard sqlite3_open_v2(url.path, &handle, SQLITE_OPEN_READWRITE | SQLITE_OPEN_NOMUTEX, nil) == SQLITE_OK else {
-      sqlite3_close(handle)
+    guard exsqlite3_open_v2(url.path, &handle, SQLITE_OPEN_READWRITE | SQLITE_OPEN_NOMUTEX, nil) == SQLITE_OK else {
+      exsqlite3_close(handle)
       handle = nil
       return nil
     }
     // JavaScript may be writing at the same moment.
-    sqlite3_busy_timeout(handle, 3000)
+    exsqlite3_busy_timeout(handle, 3000)
     try? run(readOnly ? "PRAGMA query_only = ON" : "PRAGMA foreign_keys = ON")
   }
 
   deinit {
-    sqlite3_close_v2(handle)
+    exsqlite3_close_v2(handle)
   }
 
-  var changes: Int { Int(sqlite3_changes(handle)) }
+  var changes: Int { Int(exsqlite3_changes(handle)) }
 
   func run(_ sql: String, _ args: [Any] = []) throws {
     let statement = try prepare(sql, args)
-    defer { sqlite3_finalize(statement) }
-    let result = sqlite3_step(statement)
+    defer { exsqlite3_finalize(statement) }
+    let result = exsqlite3_step(statement)
     guard result == SQLITE_DONE || result == SQLITE_ROW else { throw error() }
   }
 
   func rows<T>(_ sql: String, _ args: [Any] = [], map: (Row) throws -> T) throws -> [T] {
     let statement = try prepare(sql, args)
-    defer { sqlite3_finalize(statement) }
+    defer { exsqlite3_finalize(statement) }
     var results: [T] = []
     while true {
-      let result = sqlite3_step(statement)
+      let result = exsqlite3_step(statement)
       if result == SQLITE_DONE { break }
       guard result == SQLITE_ROW else { throw error() }
       results.append(try map(Row(statement: statement)))
@@ -416,25 +423,25 @@ final class Database {
 
   private func prepare(_ sql: String, _ args: [Any]) throws -> OpaquePointer? {
     var statement: OpaquePointer?
-    guard sqlite3_prepare_v2(handle, sql, -1, &statement, nil) == SQLITE_OK else { throw error() }
+    guard exsqlite3_prepare_v2(handle, sql, -1, &statement, nil) == SQLITE_OK else { throw error() }
     for (offset, arg) in args.enumerated() {
       let index = Int32(offset + 1)
       switch arg {
       case let value as Int:
-        sqlite3_bind_int64(statement, index, Int64(value))
+        exsqlite3_bind_int64(statement, index, Int64(value))
       case let value as Double:
-        sqlite3_bind_double(statement, index, value)
+        exsqlite3_bind_double(statement, index, value)
       case let value as String:
-        sqlite3_bind_text(statement, index, value, -1, SQLITE_TRANSIENT_DESTRUCTOR)
+        exsqlite3_bind_text(statement, index, value, -1, SQLITE_TRANSIENT_DESTRUCTOR)
       default:
-        sqlite3_bind_null(statement, index)
+        exsqlite3_bind_null(statement, index)
       }
     }
     return statement
   }
 
   private func error() -> SQLiteError {
-    SQLiteError(message: String(cString: sqlite3_errmsg(handle)))
+    SQLiteError(message: String(cString: exsqlite3_errmsg(handle)))
   }
 }
 
@@ -442,15 +449,15 @@ struct Row {
   let statement: OpaquePointer?
 
   func isNull(_ column: Int32) -> Bool {
-    sqlite3_column_type(statement, column) == SQLITE_NULL
+    exsqlite3_column_type(statement, column) == SQLITE_NULL
   }
 
   func int(_ column: Int32) -> Int {
-    Int(sqlite3_column_int64(statement, column))
+    Int(exsqlite3_column_int64(statement, column))
   }
 
   func text(_ column: Int32) -> String? {
-    guard let pointer = sqlite3_column_text(statement, column) else { return nil }
+    guard let pointer = exsqlite3_column_text(statement, column) else { return nil }
     return String(cString: pointer)
   }
 }

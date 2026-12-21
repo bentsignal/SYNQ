@@ -36,7 +36,11 @@ CarPlay scene (`CarPlaySceneDelegate`, registered by
 `plugins/with-carplay.cjs`) never touches JavaScript:
 
 - `LibraryReader.swift` reads `Documents/SQLite/library.db` with SQLite,
-  opening it per call (a backup restore replaces the file). Its one write is
+  opening it per call (a backup restore replaces the file). It uses
+  expo-sqlite's copy of SQLite (`import ExpoSQLite`, `exsqlite3_*`), never
+  the system's: two copies in one process don't see each other's locks, and
+  each native close checkpointed the WAL under JavaScript's open connection,
+  which then read stale, mixed pages until the app restarted. Its one write is
   a like, made as `setSongLiked` makes it, plus `last_played_at` for Recents.
   It never creates Liked Songs: JavaScript does that after the first
   launch's 2.5.2 import.
@@ -60,7 +64,9 @@ opens, when JavaScript takes the queue over and applies them).
 `session` (CarPlay started a queue or reshuffled it) hands JavaScript the
 session and native's keys, and it takes the queue over (`adoptSession`), so
 the song playing carries on; `library` refreshes the library queries.
-While it listens, JavaScript saves the session and native doesn't.
+While it listens, JavaScript saves the session and native doesn't. A
+reload makes a new module that starts listening before the old one is torn
+down, so only the module listening last can detach.
 
 At launch, `restoreSession` asks native for its queue first: if it holds the
 session's songs (CarPlay played before React Native started), JavaScript

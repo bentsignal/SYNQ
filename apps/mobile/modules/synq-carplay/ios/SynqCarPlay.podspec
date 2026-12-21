@@ -12,10 +12,11 @@ Pod::Spec.new do |s|
   s.dependency 'ExpoModulesCore'
   # The shared playback engine (packages/audio, PlaybackHub).
   s.dependency 'SynqAudio'
+  # expo-sqlite's SQLite, the copy JavaScript uses (LibraryReader.swift).
+  s.dependency 'ExpoSQLite'
 
   s.source_files = '**/*.swift'
   s.frameworks = 'CarPlay', 'MediaPlayer'
-  s.libraries = 'sqlite3'
   s.pod_target_xcconfig = {
     'DEFINES_MODULE' => 'YES',
   }

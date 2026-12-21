@@ -6,6 +6,8 @@ import * as Audio from "@synq/audio";
 
 import type { PlayerSongs } from "./songs";
 import { onLibraryErased } from "~/features/backup/backup";
+import { transitionsFor } from "~/features/crossfade/settings";
+import { getCrossfade, subscribeCrossfade } from "~/features/crossfade/store";
 import {
   subscribeEqualizerPreview,
   watchEqualizerChoices,
@@ -90,6 +92,13 @@ function onSongsRefreshed(songs: PlayerSongs) {
   if (changed) resyncNative();
 }
 
+/** Crossfade or gapless, as set in Settings. */
+function pushTransitions() {
+  void Audio.setTransitions(transitionsFor(getCrossfade())).catch(
+    () => undefined,
+  );
+}
+
 function onRefetched(songs: unknown) {
   if (songs instanceof Map) onSongsRefreshed(songs);
 }
@@ -112,6 +121,8 @@ function watchLibrary() {
 function startPlayer() {
   Audio.addListener("state", onNativeState);
   Audio.addListener("error", reportPlaybackError);
+  pushTransitions();
+  subscribeCrossfade(pushTransitions);
   // Siri may have started something before JavaScript ran.
   if (adoptExternalPlay()) syncNativeState();
   else restoreSession();

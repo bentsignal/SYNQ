@@ -7,6 +7,10 @@ public struct Track: Equatable, Sendable {
   public var title: String
   public var artist: String
   public var album: String?
+  /// Identifies the album, so its tracks played in order can stay gapless.
+  public var albumId: String?
+  public var discNumber: Int?
+  public var trackNumber: Int?
   public var artworkURL: URL?
   public var durationMs: Double?
   /// Applied while it plays; nil is flat.
@@ -18,6 +22,9 @@ public struct Track: Equatable, Sendable {
     title: String,
     artist: String,
     album: String? = nil,
+    albumId: String? = nil,
+    discNumber: Int? = nil,
+    trackNumber: Int? = nil,
     artworkURL: URL? = nil,
     durationMs: Double? = nil,
     equalizer: Equalizer? = nil
@@ -27,6 +34,9 @@ public struct Track: Equatable, Sendable {
     self.title = title
     self.artist = artist
     self.album = album
+    self.albumId = albumId
+    self.discNumber = discNumber
+    self.trackNumber = trackNumber
     self.artworkURL = artworkURL
     self.durationMs = durationMs
     self.equalizer = equalizer

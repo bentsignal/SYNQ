@@ -8,10 +8,11 @@ import {
   accessibilityLabel,
 } from "@expo/ui/swift-ui/modifiers";
 
-import { supportsEqualizer } from "@synq/audio";
+import { supportsCrossfade, supportsEqualizer } from "@synq/audio";
 
 import type { ThemeId } from "~/features/preferences/themes";
 import { SymbolIcon } from "~/components/symbol-icon";
+import { useCrossfade } from "~/features/crossfade/store";
 import { setPreference, usePreference } from "~/features/preferences/store";
 import { THEMES } from "~/features/preferences/themes";
 import { contactSupport } from "~/features/support/contact-support";
@@ -110,6 +111,7 @@ export function AppearanceSection() {
 export function PlaybackSection() {
   const router = useRouter();
   const haptics = usePreference("haptics");
+  const crossfade = useCrossfade();
   return (
     <FieldGroup.Section title="Playback">
       {supportsEqualizer && (
@@ -117,6 +119,14 @@ export function PlaybackSection() {
           icon="slider.vertical.3"
           label="Equalizer"
           onPress={() => router.push("/settings/equalizer")}
+        />
+      )}
+      {supportsCrossfade && (
+        <Row
+          icon="arrow.triangle.merge"
+          label="Crossfade"
+          detail={crossfade.enabled ? `${crossfade.seconds} s` : "Off"}
+          onPress={() => router.push("/settings/crossfade")}
         />
       )}
       <SwitchRow

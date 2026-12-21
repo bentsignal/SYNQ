@@ -111,6 +111,31 @@ final class SystemTests: EngineTestCase {
     waitForStatus(.playing)
   }
 
+  func testANewOutputKeepsPlayingFromWhereItWas() {
+    engine.setQueue([Tracks.long, Tracks.b], play: true)
+    waitUntil("past 1 s") { engine.positionMs > 1000 }
+    let before = engine.positionMs
+    engine.player.simulateConfigurationChange()
+    run(for: 0.6)
+    XCTAssertEqual(engine.status, .playing)
+    XCTAssertGreaterThan(engine.positionMs, before)
+    XCTAssertLessThan(engine.positionMs, before + 1500)
+  }
+
+  func testANewOutputWhilePausedResumesFromThere() {
+    engine.setQueue([Tracks.long], play: true)
+    waitUntil("past 1 s") { engine.positionMs > 1000 }
+    engine.pause()
+    waitForStatus(.paused)
+    let before = engine.positionMs
+    engine.player.simulateConfigurationChange()
+    run(for: 0.4)
+    XCTAssertEqual(engine.positionMs, before, accuracy: 1)
+    engine.play()
+    waitForStatus(.playing)
+    waitUntil("moving") { engine.positionMs > before + 100 }
+  }
+
   func testMediaServicesResetRebuildsThePlayer() {
     engine.setQueue([Tracks.long, Tracks.b], play: true)
     waitUntil("past 1 s") { engine.positionMs > 1000 }

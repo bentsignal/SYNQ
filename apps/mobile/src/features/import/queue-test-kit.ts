@@ -8,7 +8,7 @@ const READ = {
   albumArtists: null,
   artists: null,
   compilation: false,
-  covers: null,
+  cover: null,
   durationMs: 1000,
   mimeType: null,
   title: "Song",

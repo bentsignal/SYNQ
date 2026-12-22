@@ -25,7 +25,10 @@ export function artworkAlbum({ albums, useAlbumArtwork }: SongArtworkChoice) {
   if (album === undefined) return undefined;
   const { artworkVersion, pick } = album;
   return {
-    cover: "id" in pick ? artworkRef("album", pick.id, artworkVersion) : null,
+    cover:
+      "id" in pick
+        ? artworkRef("album", pick.id, artworkVersion, pick.artworkPath ?? null)
+        : null,
     key: pickKey(pick),
     name: pick.name,
   };

@@ -6,11 +6,12 @@ this is what's checked to back that up.
 
 ## What editing does
 
-**An edit changes the database and nothing else.** Audio files stay exactly as
-they were imported, under `Documents/library/{id}/`, which is what the 2.5.2
-rule asks and what lets a restore recognize a song by its bytes. Editing a song
-marks it `modified_since_export`. Editing a cover replaces the library's
-`cover_full.jpg`, not anything in the audio file.
+**An edit changes the database and nothing else.** Audio files keep exactly
+the bytes they were imported with, which is what the 2.5.2 rule asks and what
+lets a restore recognize a song by its bytes; a new title or artist only
+renames the file in `Documents/Songs/` (docs/rewrite.md → On disk). Editing a
+song marks it `modified_since_export`. Editing a cover replaces the library's
+cover file, not anything in the audio file.
 
 **Export is where tags reach a file.** It makes a copy in the cache, writes the
 library's current title, artists, album, album artists, year, track, and cover

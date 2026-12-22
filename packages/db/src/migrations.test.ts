@@ -37,6 +37,7 @@ void test("migrations apply through drizzle's expo-sqlite migrator and are re-ru
     "album_songs",
     "albums",
     "artists",
+    "file_moves",
     "legacy_import",
     "playlist_songs",
     "playlists",
@@ -98,6 +99,9 @@ void test("0004 adds equalizer choices and leaves a library from before it as it
   const before = libraryMigrations.journal.entries.filter(
     (entry) => entry.tag < "0004",
   );
+  const through = libraryMigrations.journal.entries.filter(
+    (entry) => entry.tag < "0005",
+  );
   const { db, client } = await openTestLibraryDb(":memory:", {
     ...libraryMigrations,
     journal: { ...libraryMigrations.journal, entries: before },
@@ -118,7 +122,10 @@ void test("0004 adds equalizer choices and leaves a library from before it as it
   }
   const library = dump();
 
-  await migrate(db, libraryMigrations);
+  await migrate(db, {
+    ...libraryMigrations,
+    journal: { ...libraryMigrations.journal, entries: through },
+  });
 
   assert.deepEqual(dump(), library);
   // Everything follows its album, and albums the global equalizer.
@@ -138,5 +145,52 @@ void test("0004 adds equalizer choices and leaves a library from before it as it
       sql`INSERT INTO album_equalizers (album_id, mode) VALUES (1, 'album')`,
     ),
   );
+  client.closeSync();
+});
+
+void test("0005 adds cover paths and the move journal, leaving every row as it was", async () => {
+  const before = libraryMigrations.journal.entries.filter(
+    (entry) => entry.tag < "0005",
+  );
+  const { db, client } = await openTestLibraryDb(":memory:", {
+    ...libraryMigrations,
+    journal: { ...libraryMigrations.journal, entries: before },
+  });
+  const { migrate } = await import("drizzle-orm/expo-sqlite/migrator");
+  db.run(
+    sql`INSERT INTO artists (id, name, artwork_version, added_at) VALUES (1, 'Ana', 3, 0)`,
+  );
+  db.run(
+    sql`INSERT INTO albums (id, name, artwork_version, added_at) VALUES (1, 'A', 4, 0)`,
+  );
+  db.run(
+    sql`INSERT INTO playlists (id, name, kind, artwork_version, created_at, updated_at) VALUES (1, 'Mix', 'user', 5, 0, 0)`,
+  );
+  db.run(sql`INSERT INTO songs (id, title, file_path, artwork_version, added_at) VALUES
+    (1, 'one', 'library/1/one.mp3', 6, 0), (2, 'two', 'library/2/two.m4a', NULL, 0)`);
+  function dump() {
+    return {
+      albums: db.all<Record<string, unknown>>(sql`SELECT * FROM albums`),
+      artists: db.all<Record<string, unknown>>(sql`SELECT * FROM artists`),
+      playlists: db.all<Record<string, unknown>>(sql`SELECT * FROM playlists`),
+      songs: db.all<Record<string, unknown>>(sql`SELECT * FROM songs`),
+    };
+  }
+  function withoutPaths(rows: Record<string, unknown>[]) {
+    return rows.map(({ artwork_path: path, ...rest }) => {
+      assert.equal(path, null);
+      return rest;
+    });
+  }
+  const library = dump();
+
+  await migrate(db, libraryMigrations);
+
+  const after = dump();
+  assert.deepEqual(withoutPaths(after.albums), library.albums);
+  assert.deepEqual(withoutPaths(after.artists), library.artists);
+  assert.deepEqual(withoutPaths(after.playlists), library.playlists);
+  assert.deepEqual(withoutPaths(after.songs), library.songs);
+  assert.deepEqual(db.all(sql`SELECT * FROM file_moves`), []);
   client.closeSync();
 });

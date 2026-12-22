@@ -3,11 +3,13 @@ import Foundation
 import ImageIO
 import UniformTypeIdentifiers
 
-/// Writes an entity's artwork the way 2.5.2 stored it: `cover_full.jpg`
-/// (at most 1500 px) and `cover_small.jpg` (at most 200 px). Non-square
-/// images are center-cropped to a square, keeping their aspect (2.5.2
-/// stretched them). Each file is written beside its target and moved into
-/// place, so a reader never sees half a cover.
+/// Writes library covers: one JPEG at most 1500 px with a 200 px preview in
+/// its EXIF header (`CoverPreview`), as cameras store a photo's thumbnail.
+/// Rows read the preview, as fast as 2.5.2's separate `cover_small.jpg`, and
+/// any other app sees an ordinary JPEG. Non-square images are center-cropped
+/// to a square, keeping their aspect (2.5.2 stretched them). Each file is
+/// written beside its target and moved into place, so a reader never sees
+/// half a cover.
 enum Covers {
   enum CoverError: Error, CustomStringConvertible {
     case unreadable
@@ -24,7 +26,8 @@ enum Covers {
   static let fullSide = 1500
   static let smallSide = 200
 
-  static func write(imageURL: URL, directoryURL: URL) throws {
+  /// Renders an image as a cover at `fileURL`.
+  static func write(imageURL: URL, fileURL: URL) throws {
     guard let source = CGImageSourceCreateWithURL(imageURL as CFURL, nil),
       let properties = CGImageSourceCopyPropertiesAtIndex(source, 0, nil) as? [CFString: Any],
       let width = properties[kCGImagePropertyPixelWidth] as? Int,
@@ -57,9 +60,58 @@ enum Covers {
       let small = render(square, side: min(side, smallSide))
     else { throw CoverError.unreadable }
 
-    try FileManager.default.createDirectory(at: directoryURL, withIntermediateDirectories: true)
-    try writeJPEG(full, to: directoryURL.appendingPathComponent("cover_full.jpg"), quality: 0.9)
-    try writeJPEG(small, to: directoryURL.appendingPathComponent("cover_small.jpg"), quality: 0.85)
+    guard let fullData = jpegData(full, quality: 0.9) else { throw CoverError.unwritable }
+    try place(CoverPreview.embedding(try preview(small), in: fullData), at: fileURL)
+  }
+
+  /// Writes 2.5.2's pair (`cover_full.jpg` and `cover_small.jpg`), or what's
+  /// left of it, as one cover at `fileURL`, leaving the pair. The full
+  /// cover's pixels are kept as they are: its bytes are copied, with the
+  /// small one put in its header. False when neither file is there.
+  static func combine(fullURL: URL?, smallURL: URL?, fileURL: URL) throws -> Bool {
+    let full = fullURL.flatMap { try? Data(contentsOf: $0) }.flatMap { $0.isEmpty ? nil : $0 }
+    let small = smallURL.flatMap { try? Data(contentsOf: $0) }.flatMap { $0.isEmpty ? nil : $0 }
+    guard let base = full ?? small else { return false }
+    let jpeg = CoverPreview.isJPEG(base) ? base : try reencoded(base)
+    let previewData: Data
+    if let small, CoverPreview.isJPEG(small), small.count <= CoverPreview.maxBytes {
+      previewData = small
+    } else {
+      guard let image = decode(small ?? jpeg, maxPixel: smallSide) else { throw CoverError.unreadable }
+      previewData = try preview(image)
+    }
+    try place(CoverPreview.embedding(previewData, in: jpeg), at: fileURL)
+    return true
+  }
+
+  /// A 2.5.2 cover whose bytes aren't JPEG (a PNG saved as `.jpg`), as JPEG.
+  private static func reencoded(_ data: Data) throws -> Data {
+    guard let image = decode(data, maxPixel: fullSide), let jpeg = jpegData(image, quality: 0.9)
+    else { throw CoverError.unreadable }
+    return jpeg
+  }
+
+  private static func decode(_ data: Data, maxPixel: Int) -> CGImage? {
+    guard let source = CGImageSourceCreateWithData(data as CFData, nil) else { return nil }
+    let options: [CFString: Any] = [
+      kCGImageSourceCreateThumbnailFromImageAlways: true,
+      kCGImageSourceCreateThumbnailWithTransform: true,
+      kCGImageSourceThumbnailMaxPixelSize: maxPixel,
+      kCGImageSourceShouldCacheImmediately: true,
+    ]
+    guard let image = CGImageSourceCreateThumbnailAtIndex(source, 0, options as CFDictionary)
+    else { return nil }
+    return render(image, side: min(image.width, image.height, maxPixel))
+  }
+
+  /// The small cover as a JPEG that fits in an EXIF header.
+  private static func preview(_ image: CGImage) throws -> Data {
+    for quality in [0.85, 0.7, 0.5] {
+      if let data = jpegData(image, quality: quality), data.count <= CoverPreview.maxBytes {
+        return data
+      }
+    }
+    throw CoverError.unwritable
   }
 
   /// How many pixels to crop from each side of art with its own transparent
@@ -120,23 +172,32 @@ enum Covers {
     return context.makeImage()
   }
 
-  private static func writeJPEG(_ image: CGImage, to url: URL, quality: Double) throws {
-    let temporary = url.deletingLastPathComponent()
-      .appendingPathComponent(".\(UUID().uuidString)-\(url.lastPathComponent)")
+  private static func jpegData(_ image: CGImage, quality: Double) -> Data? {
+    let data = NSMutableData()
     guard
-      let destination = CGImageDestinationCreateWithURL(
-        temporary as CFURL, UTType.jpeg.identifier as CFString, 1, nil)
-    else { throw CoverError.unwritable }
+      let destination = CGImageDestinationCreateWithData(
+        data as CFMutableData, UTType.jpeg.identifier as CFString, 1, nil)
+    else { return nil }
     CGImageDestinationAddImage(
       destination, image, [kCGImageDestinationLossyCompressionQuality: quality] as CFDictionary)
-    guard CGImageDestinationFinalize(destination) else {
+    return CGImageDestinationFinalize(destination) ? data as Data : nil
+  }
+
+  /// Writes `data` beside `url` and moves it into place, replacing what's there.
+  private static func place(_ data: Data, at url: URL) throws {
+    let folder = url.deletingLastPathComponent()
+    try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+    let temporary = folder.appendingPathComponent(".\(UUID().uuidString)-\(url.lastPathComponent)")
+    do {
+      try data.write(to: temporary)
+      if FileManager.default.fileExists(atPath: url.path) {
+        _ = try FileManager.default.replaceItemAt(url, withItemAt: temporary)
+      } else {
+        try FileManager.default.moveItem(at: temporary, to: url)
+      }
+    } catch {
       try? FileManager.default.removeItem(at: temporary)
-      throw CoverError.unwritable
-    }
-    if FileManager.default.fileExists(atPath: url.path) {
-      _ = try FileManager.default.replaceItemAt(url, withItemAt: temporary)
-    } else {
-      try FileManager.default.moveItem(at: temporary, to: url)
+      throw error
     }
   }
 }

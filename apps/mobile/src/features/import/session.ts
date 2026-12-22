@@ -2,6 +2,7 @@ import { useSyncExternalStore } from "react";
 import { Alert } from "react-native";
 
 import type { ImportState } from "./queue";
+import { organizeLibrarySoon } from "~/features/library/organize";
 import { successFeedback } from "~/lib/haptics";
 import { queryClient } from "~/lib/query-client";
 import {
@@ -34,6 +35,7 @@ installImportQueue({
   clearStaging: clearImportStaging,
   discard: discardSource,
   onFinished: ({ appeared, failed, isImporting, received }) => {
+    organizeLibrarySoon();
     recordFinishedImport({
       appeared,
       isImporting,

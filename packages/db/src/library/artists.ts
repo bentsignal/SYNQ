@@ -18,7 +18,7 @@ import {
 } from "../schema.ts";
 import { loadAlbumItems, sortAlbums } from "./albums.ts";
 import { artworkDir, artworkRef } from "./artwork.ts";
-import { changesOf, nowFrom, written } from "./changes.ts";
+import { nowFrom, written } from "./changes.ts";
 import { LibraryError } from "./errors.ts";
 import { assertUniqueName, requireName } from "./find-or-create.ts";
 import { loadSongItems, songSearchFields } from "./song-items.ts";
@@ -109,6 +109,7 @@ export function loadArtistItems(db: LibraryDb, where?: SQL) {
       id: artists.id,
       name: artists.name,
       artworkVersion: artists.artworkVersion,
+      artworkPath: artists.artworkPath,
       addedAt: artists.addedAt,
       pinnedAt: artists.pinnedAt,
       songCount: sql<number>`coalesce(${songCount.count}, 0)`,
@@ -120,9 +121,9 @@ export function loadArtistItems(db: LibraryDb, where?: SQL) {
     .where(where)
     .orderBy(asc(artists.id))
     .all()
-    .map(({ artworkVersion, ...row }) => ({
+    .map(({ artworkVersion, artworkPath, ...row }) => ({
       ...row,
-      artwork: artworkRef("artist", row.id, artworkVersion),
+      artwork: artworkRef("artist", row.id, artworkVersion, artworkPath),
     }));
 }
 
@@ -237,9 +238,15 @@ export function renameArtist(db: LibraryDb, id: number, name: string) {
 
 /** Deletes an artist and its song and album credits; the songs and albums stay. */
 export function deleteArtist(db: LibraryDb, id: number) {
-  const deleted = changesOf(db.delete(artists).where(eq(artists.id, id)).run());
-  if (deleted === 0) throw new LibraryError("not-found", `No artist ${id}`);
-  return written({ deletePaths: [artworkDir("artist", id)] }, [
+  const [deleted] = db
+    .delete(artists)
+    .where(eq(artists.id, id))
+    .returning({ artworkPath: artists.artworkPath })
+    .all();
+  if (deleted === undefined)
+    throw new LibraryError("not-found", `No artist ${id}`);
+  const photo = deleted.artworkPath === null ? [] : [deleted.artworkPath];
+  return written({ deletePaths: [...photo, artworkDir("artist", id)] }, [
     "artists",
     "song_artists",
     "album_artists",

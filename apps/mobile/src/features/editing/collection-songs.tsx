@@ -9,7 +9,7 @@ import {
   written,
 } from "@synq/db";
 
-import { offerToDeleteEmptyAlbums, tryWrite } from "~/features/library/actions";
+import { offerToDeleteEmptyAlbums, trySave } from "~/features/library/actions";
 import { copyCoverToAlbum } from "~/features/library/files";
 import { useIdParam } from "~/features/library/params";
 import { useLibraryQuery } from "~/features/library/queries";
@@ -37,7 +37,7 @@ export function PlaylistSongsScreen() {
       present={present}
       onCancel={close}
       onDone={({ kept, added }) => {
-        const saved = tryWrite("Couldn't Save Playlist", (db) =>
+        const saved = trySave("Couldn't Save Playlist", (db) =>
           db.transaction((tx) => {
             setPlaylistSongs(tx, id, [
               ...kept,
@@ -79,7 +79,7 @@ export function AlbumSongsScreen() {
       onCancel={close}
       onDone={({ kept, added }) => {
         const wanted = [...kept, ...added.map((song) => song.id)];
-        const updated = tryWrite("Couldn't Save Album", (db) =>
+        const updated = trySave("Couldn't Save Album", (db) =>
           setAlbumTracks(db, id, wanted),
         );
         if (updated === undefined) return false;

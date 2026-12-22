@@ -29,13 +29,21 @@ const FONT_SCALES = [
 
 const SONG = {
   addedAt: 1,
-  albums: [{ artworkVersion: null, id: 1, name: "Northbound", track: 3 }],
+  albums: [
+    {
+      artworkPath: null,
+      artworkVersion: null,
+      id: 1,
+      name: "Northbound",
+      track: 3,
+    },
+  ],
   artists: [{ id: 1, name: "Mara Lind" }],
   artwork: null,
   ownArtwork: null,
   useAlbumArtwork: true,
   durationMs: 200_000,
-  filePath: "library/1/song.m4a",
+  filePath: "Songs/Mara Lind - Cold Light.m4a",
   id: 1,
   mimeType: "audio/mp4",
   modifiedSinceExport: false,

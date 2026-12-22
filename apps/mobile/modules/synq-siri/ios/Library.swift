@@ -23,8 +23,23 @@ struct Library {
     let durationMs: Int
     let artists: String
     let albumName: String?
-    /// `Documents/`-relative cover folder (`library/12`, `albums/3`), if any.
-    let artworkDir: String?
+    /// The cover it shows, if any.
+    let artwork: Cover?
+  }
+
+  /// A cover: its one file (`Album Covers/x.jpg`), or 2.5.2's pair
+  /// (`cover_full.jpg`, `cover_small.jpg`) in an id folder it hasn't left yet.
+  struct Cover {
+    let path: String?
+    let folder: String
+
+    /// The first of its files that's there, `Documents/`-relative paths.
+    var url: URL? {
+      let candidates = path.map { [$0] } ?? ["full", "small"].map { "\(folder)/cover_\($0).jpg" }
+      return candidates
+        .map { Library.documents.appendingPathComponent($0) }
+        .first { FileManager.default.fileExists(atPath: $0.path) }
+    }
   }
 
   static var documents: URL { documentsURL }
@@ -77,6 +92,9 @@ struct Library {
   /// Every song, by id.
   func songs() -> [Int: Song] {
     var result: [Int: Song] = [:]
+    // Before the app's first launch after an update, covers have no paths yet.
+    let named = db.hasColumn("songs", "artwork_path")
+    let paths = named ? "s.artwork_path, al.artwork_path" : "NULL, NULL"
     each(
       """
       SELECT s.id, s.title, s.file_path, s.duration_ms, s.artwork_version, s.use_album_artwork,
@@ -84,7 +102,7 @@ struct Library {
           SELECT ar.name FROM song_artists sa JOIN artists ar ON ar.id = sa.artist_id
           WHERE sa.song_id = s.id ORDER BY sa.position
         )),
-        al.id, al.name, al.artwork_version
+        al.id, al.name, al.artwork_version, \(paths)
       FROM songs s
       LEFT JOIN album_songs als ON als.song_id = s.id
       LEFT JOIN albums al ON al.id = als.album_id
@@ -93,8 +111,10 @@ struct Library {
       guard let id = row.int(0) else { return }
       // The song's cover, as `coverArtwork` picks it: the album's first unless
       // the song says otherwise, then its own.
-      let own = row.int(4) != nil ? "library/\(id)" : nil
-      let album = row.int(7).flatMap { albumId in row.int(9) != nil ? "albums/\(albumId)" : nil }
+      let own = row.int(4) != nil ? Cover(path: row.text(10), folder: "library/\(id)") : nil
+      let album = row.int(7).flatMap { albumId in
+        row.int(9) != nil ? Cover(path: row.text(11), folder: "albums/\(albumId)") : nil
+      }
       let useAlbum = (row.int(5) ?? 1) != 0
       result[id] = Song(
         id: id,
@@ -103,7 +123,7 @@ struct Library {
         durationMs: row.int(3) ?? 0,
         artists: row.text(6) ?? "",
         albumName: row.text(8),
-        artworkDir: useAlbum ? album ?? own : own
+        artwork: useAlbum ? album ?? own : own
       )
     }
     return result
@@ -158,11 +178,7 @@ struct Library {
   static func track(_ song: Song, key: String) -> Track {
     let documents = documents
     let file = song.filePath ?? "library/\(song.id)/missing"
-    let artwork = song.artworkDir.flatMap { dir in
-      ["full", "small"]
-        .map { documents.appendingPathComponent("\(dir)/cover_\($0).jpg") }
-        .first { FileManager.default.fileExists(atPath: $0.path) }
-    }
+    let artwork = song.artwork?.url
     return Track(
       id: key,
       url: documents.appendingPathComponent(file),

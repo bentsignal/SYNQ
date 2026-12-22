@@ -57,7 +57,7 @@ export function planSongs(context: SongsContext) {
     if (audio !== null && filePath !== null) files.move(audio, filePath);
     songs.push({
       ...song,
-      artworkVersion: files.newCovers("song", song, id),
+      ...files.newCovers("song", song, id),
       filePath,
       id,
     });

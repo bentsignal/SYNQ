@@ -1,19 +1,12 @@
 import type { File } from "expo-file-system";
 
 import type { LibraryDb } from "@synq/db";
-import {
-  addSongsToPlaylist,
-  artworkDir,
-  createPlaylist,
-  LibraryError,
-  setArtwork,
-} from "@synq/db";
+import { addSongsToPlaylist, createPlaylist, LibraryError } from "@synq/db";
 
 import { nextPlaylistName } from "~/features/export/export-manifest";
 import { failed } from "~/features/library/actions";
 import { libraryDb } from "~/features/library/database";
-import { documentDirectory } from "~/features/library/files";
-import { synqMedia } from "~/features/media/native";
+import { writeArtwork } from "~/features/library/files";
 
 /** Enough "Road Trip 2"s for anyone; past it the songs just import. */
 const MAX_NAME_ATTEMPTS = 100;
@@ -35,14 +28,7 @@ function createNamedPlaylist(db: LibraryDb, name: string) {
 /** Gives the new playlist the zip's cover. A nicety: a failure goes without. */
 async function addCover(playlistId: number, cover: File) {
   try {
-    const folder = documentDirectory(artworkDir("playlist", playlistId));
-    folder.create({ idempotent: true, intermediates: true });
-    await synqMedia().writeCovers(cover.uri, folder.uri);
-    setArtwork(libraryDb(), {
-      id: playlistId,
-      kind: "playlist",
-      present: true,
-    });
+    await writeArtwork({ id: playlistId, kind: "playlist", uri: cover.uri });
   } catch {
     // The playlist shows its placeholder, and can be given a cover in Edit.
   }

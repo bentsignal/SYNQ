@@ -7,7 +7,8 @@
  *
  * The files go where an import puts them (`Documents/library/{id}/`, and
  * covers into the album's or song's folder), through the same `addSongs`
- * and `setArtwork` writes, so seeded songs behave like imported ones.
+ * and `setArtwork` writes, and are named the same way (`organize.ts`), so
+ * seeded songs behave like imported ones.
  */
 import { File, Paths } from "expo-file-system";
 
@@ -25,6 +26,7 @@ import {
   listArtists,
   listPlaylists,
   listSongs,
+  organizeLibraryFiles,
   setArtwork,
   setSongLiked,
 } from "@synq/db";
@@ -35,6 +37,11 @@ import {
   deleteLibraryFolders,
   documentDirectory,
 } from "~/features/library/files";
+import {
+  libraryFiles,
+  withLibraryFiles,
+} from "~/features/library/library-files";
+import { organizeLibrarySoon } from "~/features/library/organize";
 import { queryClient } from "~/lib/query-client";
 import { readManifest, stagedFolder } from "./sample-manifest";
 
@@ -262,12 +269,28 @@ function seedSynthetic(
   });
 }
 
+/** The samples' files where naming them put them. */
+function namedNow(
+  db: LibraryDb,
+  samples: Map<string, { id: number; filePath: string }>,
+) {
+  const paths = new Map(
+    listSongs(db).map((song) => [song.id, song.filePath] as const),
+  );
+  return new Map(
+    [...samples].map(([file, { id, filePath }]) => [
+      file,
+      { filePath: paths.get(id) ?? filePath, id },
+    ]),
+  );
+}
+
 /**
  * `synqDev.seed()`: the sample library, into an empty library (pass
  * `reset: true` to erase what's there first). `songs` above the sample's
  * count adds made-up songs up to that many, e.g. `seed({ songs: 3000 })`.
  */
-export function seed(options: { songs?: number; reset?: boolean } = {}) {
+export async function seed(options: { songs?: number; reset?: boolean } = {}) {
   const started = Date.now();
   const db = libraryDb();
   if (options.reset === true) erase(db);
@@ -278,9 +301,12 @@ export function seed(options: { songs?: number; reset?: boolean } = {}) {
   }
   const manifest = readManifest();
   const samples = seedSamples(db, manifest);
+  // Named first: the made-up songs share the samples' files, which then stay.
+  await withLibraryFiles(() => organizeLibraryFiles(db, libraryFiles));
   const extra = (options.songs ?? 0) - manifest.songs.length;
-  if (extra > 0) seedSynthetic(db, extra, manifest, samples);
+  if (extra > 0) seedSynthetic(db, extra, manifest, namedNow(db, samples));
   void queryClient.invalidateQueries({ queryKey: ["library"] });
+  organizeLibrarySoon();
   return {
     ms: Date.now() - started,
     songs: listSongs(db).length,

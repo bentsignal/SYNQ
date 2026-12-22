@@ -52,13 +52,14 @@ enum ArtworkAnalysis {
   }
 
   /// The cover as `side`×`side` pixels, row by row from the top; nil where
-  /// it's transparent.
+  /// it's transparent. A library cover's 200 px preview, which it carries in
+  /// its header, is enough, and saves decoding the whole cover.
   private static func decode(_ url: URL) -> [Pixel?]? {
     guard let source = CGImageSourceCreateWithURL(url as CFURL, nil),
       let image = CGImageSourceCreateThumbnailAtIndex(
         source, 0,
         [
-          kCGImageSourceCreateThumbnailFromImageAlways: true,
+          kCGImageSourceCreateThumbnailFromImageIfAbsent: true,
           kCGImageSourceCreateThumbnailWithTransform: true,
           kCGImageSourceThumbnailMaxPixelSize: 256,
         ] as CFDictionary),

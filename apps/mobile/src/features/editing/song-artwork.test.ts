@@ -16,7 +16,12 @@ void describe("artworkAlbum", () => {
       useAlbumArtwork: true,
     });
     assert.equal(album?.name, "Covered");
-    assert.deepEqual(album.cover, { id: 2, kind: "album", version: 5 });
+    assert.deepEqual(album.cover, {
+      id: 2,
+      kind: "album",
+      path: null,
+      version: 5,
+    });
   });
 
   void test("is the primary album when none has one", () => {

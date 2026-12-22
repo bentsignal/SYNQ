@@ -92,6 +92,7 @@ void describe("songs", () => {
     assert.deepEqual(song.artwork, {
       kind: "album",
       id: 6,
+      path: null,
       version: COVER_MTIMES.album6 * 1000,
     });
     assert.equal(song.liked, false);
@@ -102,6 +103,7 @@ void describe("songs", () => {
     assert.deepEqual(getSong(db, 3)?.artwork, {
       kind: "song",
       id: 3,
+      path: null,
       version: COVER_MTIMES.song3 * 1000,
     });
     assert.equal(getSong(db, 4)?.artwork, null);
@@ -122,11 +124,32 @@ void describe("songs", () => {
   });
 
   void test("artwork paths and URIs are relative to Documents and cache-busted", () => {
-    const ref = { kind: "album", id: 6, version: 5 } as const;
+    const ref = { kind: "album", id: 6, path: null, version: 5 } as const;
     assert.equal(artworkPath(ref, "small"), "albums/6/cover_small.jpg");
     assert.equal(
       artworkUri("file:///docs/", ref, "full"),
       "file:///docs/albums/6/cover_full.jpg?v=5",
+    );
+  });
+});
+
+void describe("a named cover", () => {
+  void test("is one file; its small size is the preview inside it", () => {
+    const ref = {
+      id: 6,
+      kind: "album",
+      path: "Album Covers/Sigur Rós - ( ) #1.jpg",
+      version: 5,
+    } as const;
+    assert.equal(artworkPath(ref, "small"), ref.path);
+    assert.equal(artworkPath(ref, "full"), ref.path);
+    assert.equal(
+      artworkUri("file:///docs/", ref, "full"),
+      "file:///docs/Album%20Covers/Sigur%20R%C3%B3s%20-%20(%20)%20%231.jpg?v=5",
+    );
+    assert.equal(
+      artworkUri("file:///docs/", ref, "small"),
+      "synq-cover:///Album%20Covers/Sigur%20R%C3%B3s%20-%20(%20)%20%231.jpg?v=5",
     );
   });
 });

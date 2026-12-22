@@ -104,13 +104,14 @@ void describe("albums and artists", () => {
       { now: NOW },
     );
     assert.deepEqual(set.value, {
-      artwork: { kind: "album", id: 1, version: NOW },
+      artwork: { kind: "album", id: 1, path: null, version: NOW },
       dir: "albums/1",
     });
     assert.equal(getSong(db, 1)?.modifiedSinceExport, true);
     assert.deepEqual(getSong(db, 1)?.artwork, {
       kind: "album",
       id: 1,
+      path: null,
       version: NOW,
     });
     setArtwork(db, { kind: "album", id: 1, present: false });

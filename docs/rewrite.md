@@ -95,8 +95,8 @@ fields need it.
 
 - **`modules/synq-media`** (a local Expo module in `apps/mobile`, Swift):
   reads imported audio with AVFoundation (tags, precise duration in ms,
-  embedded artwork), writes covers (`cover_full.jpg` ≤1500 px and
-  `cover_small.jpg` ≤200 px, center-cropped square), splices new tag blocks
+  embedded artwork), writes covers (one center-cropped square JPEG ≤1500 px
+  with a 200 px preview in its EXIF header; see On disk), splices new tag blocks
   into export copies, remuxes the M4A files TypeScript can't tag (passthrough
   export), picks videos from Photos and writes their sound to M4A files,
   hard-links the library for backups, and runs Wi-Fi Transfer's HTTP server
@@ -124,35 +124,68 @@ fields need it.
 EAS project `df86bb9d-1587-48b7-a40e-85a09eee2a72` (the production
 project). Version 3.6.0 (3.0.0 shipped as build 102, 3.1.0 as build 103, 3.2.0 as build 105, 3.3.0 as build 106, 3.4.0 as build 107, 3.5.0 as build 108); build numbers continue above 99 (EAS remote
 versioning; its counter still reads 1 and must be set to 99 before the
-first store build, see `apps/mobile/README.md`). Runtime version `ios-1`,
+first store build, see `apps/mobile/README.md`). Runtime version `ios-2`,
 set by hand like Vera's. Both variants are on Shawn's Apple team, signed
 through its App Store Connect API key (`~/.appstoreconnect/vera.env`).
 
 ## Data
 
-### On disk (unchanged from 2.5.2)
+### On disk
 
-Audio and artwork stay where 2.5.2 put them, relative to the app's
-`Documents/` directory, so the update moves no files:
+Everything SYNQ stores is in the app's `Documents/` folder, which the Files
+app shows (AGENTS.md → Stored data). Files are named for what they hold, so
+someone browsing SYNQ's folder can find their music (Shawn, December 2026):
 
 ```
-Documents/library/{songId}/{fileName}                audio, as imported
-Documents/library/{songId}/cover_{full,small}.jpg    song artwork (songs without an album cover)
-Documents/albums/{albumId}/cover_{full,small}.jpg
-Documents/artists/{artistId}/cover_{full,small}.jpg
-Documents/playlists/{playlistId}/cover_{full,small}.jpg
-Documents/SQLite/synq.db                             the 2.5.2 database (left in place, read once)
+Documents/Songs/{Artists} - {Title}.{ext}          audio, as imported
+Documents/Song Covers/{Artists} - {Title}.jpg      a song's own artwork
+Documents/Album Covers/{Album Artists} - {Album}.jpg
+Documents/Artist Photos/{Name}.jpg
+Documents/Playlist Covers/{Name}.jpg
+Documents/SQLite/library.db                        the library (see below)
+Documents/SQLite/synq.db                           the 2.5.2 database (left in place, read once)
 ```
 
-`cover_full.jpg` is at most 1500 px, `cover_small.jpg` at most 200 px.
-Paths are always stored **relative to Documents** and resolved at runtime;
-the container path changes across updates.
+- **Names.** Artists are joined with ", "; with no artists a song is just its
+  title, and with no title it keeps its file's own name. `/`, `\`, and `:`
+  become `_`, control characters and leading dots go, and a name stops at 200
+  bytes. A name that's taken (ignoring case) gets a number: `Ana - Song 2.mp3`.
+  A file keeps its number while its name still fits, so nothing moves twice.
+- **A cover is one JPEG**, at most 1500 px, with a 200 px preview in its EXIF
+  header, where cameras put a photo's thumbnail. Rows read the preview through
+  a native image loader (`synq-cover://`), as fast as 2.5.2's separate
+  `cover_small.jpg` (0.33 ms against 0.36 ms on an M4), and every other app
+  sees an ordinary JPEG. Reading artwork from the audio file instead took
+  6–55 ms a row, which shows when scrolling.
+- **Paths are stored relative to Documents** (`songs.file_path`, and
+  `artwork_path` on songs, albums, artists, and playlists) and resolved at
+  runtime; the container path changes across updates.
+- **Organizing** (`packages/db/src/library/organize.ts`). Imports, restores,
+  and new covers put files in the entity's id folder, as 2.5.2 did
+  (`library/{songId}/`, `albums/{albumId}/`, ...); `organizeLibraryFiles` then
+  moves each one to its name, and renames it after an edit changes the name.
+  A 2.5.2 cover pair (`cover_full.jpg` and `cover_small.jpg`) becomes one
+  cover: the full one's bytes with the small one in its header. Emptied id
+  folders go. A file someone put in a SYNQ folder is never overwritten, and a
+  file two rows point at stays where it is.
+- **Crash safety.** Each move is written to `file_moves` first, then the file
+  moves, then one transaction points the row at it (only if the row still
+  has the old path) and clears the entry. The next launch finishes or undoes
+  whatever is left in `file_moves`.
+- **When.** On the first launch after updating, song files move before the
+  library opens (under the update screen if it takes a while), so the player
+  starts with their new paths; songs whose file is gone don't hold up later
+  launches. Cover pairs follow in the background, 40 at a
+  time. After that, organizing runs after an edit, an import batch, a
+  restore, or a new cover, and once shortly after each launch. One lock
+  (`withLibraryFiles`) keeps it from overlapping an import, a cover write, a
+  restore, a backup, or an erase.
 
 ### The 3.0 database
 
 A new file, `Documents/SQLite/library.db`, owned by Drizzle migrations
 (`packages/db`). Ids of songs, albums, artists, and playlists are preserved
-from 2.5.2 so the folders above stay valid. Shape (snake_case columns,
+from 2.5.2 so its id folders stay valid until their files are named. Shape (snake_case columns,
 foreign keys on with `ON DELETE CASCADE` for join rows, indexes on join
 columns and names):
 
@@ -175,6 +208,10 @@ columns and names):
 - `playlist_songs`: `id`, `playlist_id`, `song_id`, `position` (REAL, so a
   move writes one row), unique `(playlist_id, song_id)`.
 - `legacy_import`: one row recording when and what was imported from 2.5.2.
+- `artwork_path` on `songs`, `albums`, `artists`, and `playlists`: the
+  cover's file, relative to Documents; null with an `artwork_version` while
+  it's still a 2.5.2 pair in the id folder.
+- `file_moves`: the moves in progress (see On disk → Crash safety).
 - `song_equalizers`, `album_equalizers`: `song_id` / `album_id`, `mode`,
   `curve` (JSON, nullable). See Equalizer.
 
@@ -236,7 +273,7 @@ November 2026; `docs/ui.md` → Editing has the sheet).
   with no cover keeps its own artwork, as it did in 2.5.2.
 - **Off.** Its own artwork or the placeholder, whatever its albums have.
 - **Nothing is deleted by the switch.** Its own artwork stays in
-  `library/{songId}/`, so turning it back on and off again restores it. Remove
+  `Song Covers/`, so turning it back on and off again restores it. Remove
   Photo on a song deletes only that, and isn't offered while the switch is on.
 - **An album's cover changes from Edit Album, or from a song by answering Album
   Artwork.** A song's sheet can't remove one: "Remove Photo" there used to remove
@@ -314,7 +351,7 @@ importer). The contract:
    everything into `library.db` and the kv-store **in one transaction**.
    It never modifies or deletes legacy files. A failure rolls back and the
    next launch retries; the app shows an error with a retry, never an empty
-   library.
+   library. Once it has committed, organizing names the files (On disk).
 3. The same importer reads 2.5.2 backup zips (which hold `SQLite/synq.db`
    and the folders above, but no AsyncStorage) when one is restored (see
    "Restoring a backup").
@@ -400,11 +437,12 @@ nothing the second time.
   tags: a wrong match loses a song, and a duplicate loses nothing. Each copy
   of a file imported twice pairs with one copy, same title first, so copies
   are neither lost nor multiplied.
-- **New songs** get a fresh id and folder, in the usual
-  `Documents/{library,albums,artists,playlists}/{id}/` layout. Their
-  `added_at` stays the backup's, so they sort where they did.
-- **Existing files** are never moved, renamed, or overwritten. A new id
-  skips any folder a failed delete left, and is reserved in
+- **New songs** get a fresh id and arrive in its id folder
+  (`Documents/{library,albums,artists,playlists}/{id}/`), whichever layout
+  the backup had; organizing names them afterwards. Their `added_at` stays
+  the backup's, so they sort where they did.
+- **Existing files** are never moved, renamed, or overwritten by the merge. A
+  new id skips any folder a failed delete left, and is reserved in
   `sqlite_sequence`, so a song imported during the restore can't take it.
 - **A song on both sides** keeps its title and credits; the current library
   wins. Only blanks fill in: artwork, artists if it has none, albums if it
@@ -431,8 +469,9 @@ nothing the second time.
 - **Settings stay.** A backup has no theme, icon, or haptics. A 3.0 backup's
   `legacy_import` row may hold 2.5.2's settings; it's ignored, so a restore
   can't bring back an old theme. This device's own `legacy_import` row stays.
-- **Playback carries on.** No id or file changes, so the queue is untouched,
-  and the library queries refresh when it's done.
+- **Playback carries on.** No id changes, so the queue is untouched, and the
+  library queries refresh when it's done. When organizing then names the new
+  files, the queue gets their new paths; the song playing keeps playing.
 
 **Atomicity.** Files move first, from the extracted backup (same volume, so
 it's a rename), and the database follows in one transaction. A failure

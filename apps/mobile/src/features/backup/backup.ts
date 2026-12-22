@@ -7,20 +7,21 @@ import type { LibraryDb } from "@synq/db";
 import { ensureLikedPlaylist } from "@synq/db";
 
 import { libraryDb } from "~/features/library/database";
+import { withLibraryFiles } from "~/features/library/library-files";
 import { synqMedia } from "~/features/media/native";
 import { queryClient } from "~/lib/query-client";
 import {
   BACKUP_FORMAT,
   BACKUP_VERSION,
   backupKind,
-  LIBRARY_FOLDERS,
+  MEDIA_FOLDERS,
 } from "./manifest";
 import { clearWork, WORK } from "./restore-files";
 
 /**
  * Backing up and erasing. A backup is a zip of a consistent copy of
- * library.db, the library's media folders (`library/`, `albums/`,
- * `artists/`, `playlists/`), and a manifest. It's built in the cache and
+ * library.db, the library's media folders (`Songs/`, `Album Covers/`, ...,
+ * and any 2.5.2 id folders left), and a manifest. It's built in the cache and
  * handed to the share sheet, never left in Documents. Restoring is in
  * `restore.ts`.
  */
@@ -35,6 +36,7 @@ const TABLES = [
   "album_songs",
   "album_artists",
   "playlist_songs",
+  "file_moves",
 ] as const;
 
 function sqlString(value: string) {
@@ -83,18 +85,21 @@ export async function backUpLibrary(onProgress: (fraction: number) => void) {
   const staging = new Directory(WORK, "staging");
   staging.create({ intermediates: true });
   const db = libraryDb();
-  // A consistent snapshot, whatever the WAL holds, without pausing writes.
-  db.run(`VACUUM INTO ${sqlString(pathOf(new File(staging, "library.db")))}`);
-  await Promise.all(
-    LIBRARY_FOLDERS.map((name) => new Directory(Paths.document, name))
-      .filter((folder) => folder.exists)
-      .map((folder) =>
-        synqMedia().linkTree(
-          folder.uri,
-          new Directory(staging, folder.name).uri,
+  // The database and the files as one moment: nothing is being named.
+  await withLibraryFiles(async () => {
+    // A consistent snapshot, whatever the WAL holds, without pausing writes.
+    db.run(`VACUUM INTO ${sqlString(pathOf(new File(staging, "library.db")))}`);
+    await Promise.all(
+      MEDIA_FOLDERS.map((name) => new Directory(Paths.document, name))
+        .filter((folder) => folder.exists)
+        .map((folder) =>
+          synqMedia().linkTree(
+            folder.uri,
+            new Directory(staging, folder.name).uri,
+          ),
         ),
-      ),
-  );
+    );
+  });
   new File(staging, "manifest.json").write(
     JSON.stringify(
       {
@@ -137,7 +142,11 @@ export async function inspectBackup(uri: string) {
 }
 
 /** Deletes every song, album, artist, and playlist, and their files. */
-export async function eraseLibrary() {
+export function eraseLibrary() {
+  return withLibraryFiles(erase);
+}
+
+async function erase() {
   const db = libraryDb();
   db.transaction((tx) => {
     // The record of a 2.5.2 import stays, so it never runs again.
@@ -147,7 +156,7 @@ export async function eraseLibrary() {
   libraryErased();
   resetWork();
   await Promise.all(
-    LIBRARY_FOLDERS.map((name) => new Directory(Paths.document, name))
+    MEDIA_FOLDERS.map((name) => new Directory(Paths.document, name))
       .filter((folder) => folder.exists)
       .map((folder) => folder.move(new Directory(WORK, folder.name))),
   );

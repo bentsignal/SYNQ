@@ -1,7 +1,7 @@
 import type { ReactNode } from "react";
 import type { SharedValue } from "react-native-reanimated";
 import { useState } from "react";
-import { Text, View } from "react-native";
+import { View } from "react-native";
 import Animated, {
   cancelAnimation,
   Easing,
@@ -16,6 +16,7 @@ import Animated, {
 } from "react-native-reanimated";
 import { scheduleOnRN } from "react-native-worklets";
 
+import { Text } from "~/components/text";
 import { cn } from "~/lib/cn";
 import { FadeView } from "./native-fade";
 
@@ -44,11 +45,14 @@ const AT_END = 0.5;
 export function MarqueeText({
   text,
   active,
+  bar = false,
   className,
 }: {
   text: string;
   /** Whether it can be seen; it holds still at the start when it can't. */
   active: boolean;
+  /** In a bar of fixed height (`Text`'s `bar`). */
+  bar?: boolean;
   className?: string;
 }) {
   const reduceMotion = useReducedMotion();
@@ -66,7 +70,7 @@ export function MarqueeText({
 
   if (reduceMotion) {
     return (
-      <Text numberOfLines={1} className={className}>
+      <Text numberOfLines={1} bar={bar} className={className}>
         {text}
       </Text>
     );
@@ -80,6 +84,7 @@ export function MarqueeText({
       >
         <Text
           numberOfLines={1}
+          bar={bar}
           className={cn("shrink-0", className)}
           onLayout={(event) => textWidth.set(event.nativeEvent.layout.width)}
         >

@@ -7,6 +7,7 @@ import {
   Section,
   Spacer,
   Text,
+  VStack,
 } from "@expo/ui/swift-ui";
 import {
   buttonStyle,
@@ -23,8 +24,37 @@ import { matchesSearch } from "@synq/db";
 
 import type { Pick } from "./pick";
 import { NativeHost, useNativeColor } from "~/components/native-host";
+import { useTypeScale } from "~/components/text";
 import { useSearchText } from "~/features/search/use-search-query";
 import { pickKey } from "./pick";
+
+/** A choice's name and detail, each up to `lines` lines. */
+function ChoiceText({
+  label,
+  detail,
+  lines,
+}: {
+  label: string;
+  detail?: string;
+  lines: number;
+}) {
+  return (
+    <>
+      <Text modifiers={[lineLimit(lines)]}>{label}</Text>
+      {detail !== undefined && (
+        <Text
+          modifiers={[
+            lineLimit(lines),
+            font({ textStyle: "subheadline" }),
+            foregroundStyle({ style: "secondary", type: "hierarchical" }),
+          ]}
+        >
+          {detail}
+        </Text>
+      )}
+    </>
+  );
+}
 
 function ChoiceRow({
   label,
@@ -38,6 +68,8 @@ function ChoiceRow({
   onPress: () => void;
 }) {
   const accent = useNativeColor("--color-accent");
+  const scale = useTypeScale();
+  const lines = scale.lines(1, 3);
   return (
     <Button modifiers={[buttonStyle("plain")]} onPress={onPress}>
       {/* The whole row takes the tap, not just the name. */}
@@ -47,17 +79,13 @@ function ChoiceRow({
           contentShape(shapes.rectangle()),
         ]}
       >
-        <Text modifiers={[lineLimit(1)]}>{label}</Text>
-        {detail !== undefined && (
-          <Text
-            modifiers={[
-              lineLimit(1),
-              font({ size: 15 }),
-              foregroundStyle({ style: "secondary", type: "hierarchical" }),
-            ]}
-          >
-            {detail}
-          </Text>
+        {/* Side by side, or the detail under the name at the accessibility sizes. */}
+        {scale.accessibility ? (
+          <VStack alignment="leading">
+            <ChoiceText label={label} detail={detail} lines={lines} />
+          </VStack>
+        ) : (
+          <ChoiceText label={label} detail={detail} lines={lines} />
         )}
         <Spacer />
         {checked && (

@@ -1,7 +1,8 @@
-import { Text, View } from "react-native";
+import { View } from "react-native";
 import { Stack } from "expo-router";
 
 import { useNativeColor } from "~/components/native-host";
+import { Text } from "~/components/text";
 import { clearUpNext, cycleRepeat, toggleShuffle } from "./commands";
 import { usePlayer } from "./hooks";
 import { Transport } from "./player-controls";

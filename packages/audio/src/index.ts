@@ -11,6 +11,7 @@ import type {
   RepeatMode,
   SetQueueOptions,
   Track,
+  TransitionSettings,
 } from "./types.ts";
 import { createSnapshotStore } from "./store.ts";
 
@@ -39,6 +40,8 @@ declare class SynqAudioModule extends NativeModule<AudioEvents> {
   setEqualizers?(updates: readonly EqualizerUpdate[]): Promise<void>;
   /** Missing in binaries built before Siri. */
   takeExternalPlay?(): string | null;
+  /** Missing in binaries built before crossfade (and real gapless). */
+  setTransitions?(settings: TransitionSettings): Promise<void>;
 }
 
 const native = requireNativeModule<SynqAudioModule>("SynqAudio");
@@ -61,6 +64,20 @@ export const supportsEqualizer = typeof native.setEqualizers === "function";
 export function setEqualizers(updates: readonly EqualizerUpdate[]) {
   if (updates.length === 0) return Promise.resolve();
   return native.setEqualizers?.(updates) ?? Promise.resolve();
+}
+
+/** The longest crossfade native takes, in milliseconds. */
+export const MAX_CROSSFADE_MS = 12_000;
+
+/** Whether this binary's native side can crossfade (built with it). */
+export const supportsCrossfade = typeof native.setTransitions === "function";
+
+/**
+ * How tracks join: gapless, or crossfaded. Applies from the next track
+ * change on. Does nothing where unsupported.
+ */
+export function setTransitions(settings: TransitionSettings) {
+  return native.setTransitions?.(settings) ?? Promise.resolve();
 }
 
 /**

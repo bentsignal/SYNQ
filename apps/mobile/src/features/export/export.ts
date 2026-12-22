@@ -1,5 +1,6 @@
+import type { File } from "expo-file-system";
 import { NO_COMPRESSION, zip } from "react-native-zip-archive";
-import { Directory, File, Paths } from "expo-file-system";
+import { Directory, Paths } from "expo-file-system";
 import * as Sharing from "expo-sharing";
 
 import type { SongListItem } from "@synq/db";

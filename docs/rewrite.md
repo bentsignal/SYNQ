@@ -455,8 +455,11 @@ Native owns the queue and playback, so playback, lock screen, remote
 commands, and auto-advance work with no JavaScript in the loop. JavaScript
 owns policy (what to queue, shuffle order, persistence).
 
-- `AVQueuePlayer` with the next item preloaded (gapless), KVO on item
-  status and `timeControlStatus`, all state on the main queue.
+- `AVAudioEngine` with the next item open and scheduled to start at the
+  exact sample the current one ends (gapless), or overlapping it (an optional
+  crossfade; an album played in order stays gapless). Engine state on the
+  main queue, decoding on its own. (3.0 shipped with `AVQueuePlayer`, which
+  left an audible gap between tracks.)
 - Now Playing info updated on item change, seek, and rate change; remote
   commands: play, pause, toggle, next, previous, change position.
 - Interruptions pause and resume when iOS says to; a route losing its
@@ -499,12 +502,10 @@ here, like any other blank.
 
 The sliders are heard as they move: the app previews the curve to native a few
 dozen times a second and saves it when the slider is let go. Native applies it
-with an `MTAudioProcessingTap` on every item (`EqualizerTap.swift`): ten
-peaking biquads per channel and the preamp, picked up at the start of the next
-audio buffer, so the playing and preloaded tracks change without a gap. Every
-item gets the tap before it plays, even with no equalizer (it then passes audio
-through untouched), because setting an audio mix on an item as it starts can
-stall it. The presets that boost lower the preamp, so a loud master doesn't
+with an `AVAudioUnitEQ` after each player node: ten parametric bands an octave
+wide and the preamp. Each track plays on a node of its own, so the playing and
+coming tracks keep their own settings through a gapless change or a
+crossfade. The presets that boost lower the preamp, so a loud master doesn't
 clip. Builds without the native side hide every way in.
 
 The preset menu lists saved presets (My Presets), then the built-in ones,

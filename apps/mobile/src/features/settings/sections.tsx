@@ -3,7 +3,7 @@ import * as Application from "expo-application";
 import { useRouter } from "expo-router";
 import { FieldGroup, Text } from "@expo/ui";
 
-import { supportsEqualizer } from "@synq/audio";
+import { supportsCrossfade, supportsEqualizer } from "@synq/audio";
 
 import { useNativeColor } from "~/components/native-host";
 import { setPreference, usePreference } from "~/features/preferences/store";
@@ -50,6 +50,13 @@ export function PlaybackSection() {
           icon="slider.vertical.3"
           label="Equalizer"
           onPress={() => router.push("/settings/equalizer")}
+        />
+      )}
+      {supportsCrossfade && (
+        <Row
+          icon="arrow.triangle.merge"
+          label="Crossfade"
+          onPress={() => router.push("/settings/crossfade")}
         />
       )}
       <SwitchRow

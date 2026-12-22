@@ -10,8 +10,8 @@ public struct EngineEnvironment {
   var installsRemoteCommands: Bool
   var managesAudioSession: Bool
   var fileExists: @MainActor (URL) -> Bool
-  /// Called on every player the engine creates.
-  var configurePlayer: @MainActor (AVQueuePlayer) -> Void = { _ in }
+  /// How every player the engine creates renders (tests mute it or render offline).
+  var playerOptions = Renderer.Options()
 
   @MainActor
   public static var live: EngineEnvironment {
@@ -25,9 +25,10 @@ public struct EngineEnvironment {
   }
 }
 
-/// SYNQ's playback engine. Owns the queue and an `AVQueuePlayer` holding the
-/// current item plus the next one, preloaded, so tracks change gaplessly and
-/// without JavaScript. Every method and callback runs on the main actor.
+/// SYNQ's playback engine. Owns the queue and a `Player` holding the current
+/// item plus the next one, preloaded, so tracks change gaplessly (or
+/// crossfade) and without JavaScript. Every method and callback runs on the
+/// main actor.
 @MainActor
 public final class AudioEngine {
   /// Previous restarts the track after this much playback, else goes back.
@@ -37,7 +38,7 @@ public final class AudioEngine {
   /// Receives every event, on the main thread.
   public var onEvent: (@MainActor (EngineEvent) -> Void)?
 
-  private(set) var player: AVQueuePlayer
+  private(set) var player: Player
   private let env: EngineEnvironment
   private let nowPlaying: NowPlayingController
   private let remoteCommands = RemoteCommandController()
@@ -45,6 +46,7 @@ public final class AudioEngine {
 
   private(set) var queue = PlaybackQueue()
   private(set) var repeatMode: RepeatMode = .off
+  private(set) var transitions = TransitionSettings()
 
   /// The queue entry playback is on. Kept after the queue ends or fails.
   private var currentKey: EntryKey?
@@ -69,13 +71,12 @@ public final class AudioEngine {
   private(set) var seekingToMs: Double?
   private var seekGeneration: UInt64 = 0
 
-  private var playerObservations: [NSKeyValueObservation] = []
-  private var progressObserver: Any?
+  private var progressTimer: Timer?
   private var lastState: StateKey?
 
   public init(environment: EngineEnvironment) {
     env = environment
-    player = AVQueuePlayer()
+    player = Player(options: environment.playerOptions)
     nowPlaying = NowPlayingController(publish: environment.publishNowPlaying, loadsArtwork: environment.loadsArtwork)
     configurePlayer()
     if env.installsRemoteCommands {
@@ -93,8 +94,6 @@ public final class AudioEngine {
   /// Stops playback and releases system resources.
   public func tearDown() {
     setProgressObserved(false)
-    playerObservations.forEach { $0.invalidate() }
-    playerObservations.removeAll()
     remoteCommands.uninstall()
     session.stop()
     discardUpcoming()
@@ -102,6 +101,7 @@ public final class AudioEngine {
     current = nil
     player.pause()
     player.removeAllItems()
+    player.tearDown()
     nowPlaying.clear()
   }
 
@@ -141,7 +141,7 @@ public final class AudioEngine {
       if let play { setPlayWhenReady(play) }
       refreshUpcoming()
       nowPlaying.updateQueue(index: currentIndex, count: queue.count)
-    prefetchArtwork()
+      prefetchArtwork()
     } else {
       playWhenReady = play ?? true
       transition(to: key, positionMs: positionMs ?? 0, direction: .natural)
@@ -163,7 +163,7 @@ public final class AudioEngine {
     } else {
       refreshUpcoming()
       nowPlaying.updateQueue(index: currentIndex, count: queue.count)
-    prefetchArtwork()
+      prefetchArtwork()
     }
     emitQueue()
     emitState()
@@ -198,7 +198,7 @@ public final class AudioEngine {
     } else {
       refreshUpcoming()
       nowPlaying.updateQueue(index: currentIndex, count: queue.count)
-    prefetchArtwork()
+      prefetchArtwork()
     }
     emitQueue()
     emitState()
@@ -312,6 +312,14 @@ public final class AudioEngine {
     emitState()
   }
 
+  /// How tracks join: gapless, or crossfaded. Applies from the next change of
+  /// track, and to the one coming up if it hasn't started.
+  public func setTransitions(_ settings: TransitionSettings) {
+    guard settings != transitions else { return }
+    transitions = settings
+    updateCrossfade()
+  }
+
   // MARK: - State
 
   public func snapshot() -> PlaybackSnapshot {
@@ -335,18 +343,16 @@ public final class AudioEngine {
       return .loading
     case .unknown:
       return playWhenReady ? .loading : .paused
-    default:
+    case .readyToPlay:
       break
     }
     if startPositionMs != nil { return playWhenReady ? .loading : .paused }
     switch player.timeControlStatus {
     case .playing:
       return player.currentItem === current.item ? .playing : .loading
-    case .waitingToPlayAtSpecifiedRate:
+    case .waitingToPlay:
       return playWhenReady ? .loading : .paused
     case .paused:
-      return .paused
-    @unknown default:
       return .paused
     }
   }
@@ -357,21 +363,24 @@ public final class AudioEngine {
     if let startPositionMs { return startPositionMs }
     if let seekingToMs { return seekingToMs }
     guard player.currentItem === current.item else { return 0 }
-    let time = player.currentTime()
-    return time.isNumeric ? max(0, time.seconds * 1000) : 0
+    return max(0, player.currentTimeMs())
   }
 
-  /// Progress events are produced only while observed (JS has a listener).
+  /// Progress events are produced only while observed (JS has a listener),
+  /// and only while playing.
   public func setProgressObserved(_ observed: Bool) {
-    if observed, progressObserver == nil {
-      let interval = CMTime(value: Self.progressIntervalMs, timescale: 1000)
-      progressObserver = player.addPeriodicTimeObserver(forInterval: interval, queue: .main) { @Sendable [weak self] _ in
-        MainActor.assumeIsolated { self?.emitProgress() }
+    if observed, progressTimer == nil {
+      let interval = Double(Self.progressIntervalMs) / 1000
+      progressTimer = Timer.scheduledTimer(withTimeInterval: interval, repeats: true) { @Sendable [weak self] _ in
+        MainActor.assumeIsolated {
+          guard let self, self.status == .playing else { return }
+          self.emitProgress()
+        }
       }
       emitProgress()
-    } else if !observed, let progressObserver {
-      player.removeTimeObserver(progressObserver)
-      self.progressObserver = nil
+    } else if !observed, let progressTimer {
+      progressTimer.invalidate()
+      self.progressTimer = nil
     }
   }
 
@@ -436,12 +445,25 @@ public final class AudioEngine {
     guard let previous, player.currentItem === previous.item else { return false }
     switch mode {
     case .natural:
-      // AVQueuePlayer moves on to the preloaded item by itself.
+      // The player moves on to the preloaded item by itself.
       return true
     case .jump:
       player.advanceToNextItem()
       return player.currentItem === upcoming.item
     }
+  }
+
+  /// The crossfade into the upcoming item, from the settings and the two tracks.
+  private func updateCrossfade() {
+    guard let current, let upcoming else {
+      player.crossfadeMs = 0
+      return
+    }
+    player.crossfadeMs = transitions.crossfadeMs(
+      from: current.track,
+      to: upcoming.track,
+      repeatsTrack: current.key == upcoming.key
+    )
   }
 
   private func currentChanged() {
@@ -508,7 +530,7 @@ public final class AudioEngine {
       markUnplayable(key, track: track, code: .fileMissing, message: "\(track.title) is missing its file.")
       return nil
     }
-    let slot = Slot(key: key, track: track)
+    let slot = Slot(key: key, track: track, player: player)
     slot.observe(
       status: { [weak self] slot in self?.itemStatusChanged(slot) },
       end: { [weak self] slot in self?.itemDidEnd(slot) },
@@ -522,6 +544,7 @@ public final class AudioEngine {
   /// Keeps the item after the current one preloaded in the player, matching
   /// what plays when the current item ends.
   private func refreshUpcoming() {
+    defer { updateCrossfade() }
     guard let current, !ended, !failed, player.items().contains(where: { $0 === current.item }) else {
       discardUpcoming()
       return
@@ -529,14 +552,14 @@ public final class AudioEngine {
     // Each failed attempt marks its entry unplayable, so this terminates.
     for _ in 0...queue.count + 1 {
       let desired = desiredUpcoming(after: current)
-      if let upcoming, upcoming.key == desired, upcoming.item.status != .failed { return }
+      if let upcoming, upcoming.key == desired, upcoming.item.status != .failed {
+        // The track can change in place (a new equalizer, or tags).
+        if let track = queue.entry(for: upcoming.key)?.track { upcoming.track = track }
+        return
+      }
       discardUpcoming()
       guard let desired else { return }
       if let slot = makeSlot(desired) {
-        guard player.canInsert(slot.item, after: current.item) else {
-          slot.invalidate()
-          return
-        }
         player.insert(slot.item, after: current.item)
         upcoming = slot
         return
@@ -657,11 +680,8 @@ public final class AudioEngine {
     seekGeneration &+= 1
     let generation = seekGeneration
     seekingToMs = ms
-    let time = CMTime(value: CMTimeValue(ms.rounded()), timescale: 1000)
-    player.seek(to: time, toleranceBefore: .zero, toleranceAfter: .zero) { @Sendable [weak self] _ in
-      dispatchToMain { [weak self] in
-        self?.seekLanded(generation: generation, slot: slot)
-      }
+    player.seek(toMs: ms) { [weak self] in
+      self?.seekLanded(generation: generation, slot: slot)
     }
   }
 
@@ -679,23 +699,20 @@ public final class AudioEngine {
   // MARK: - Observers
 
   private func configurePlayer() {
-    player.actionAtItemEnd = .advance
-    env.configurePlayer(player)
-    playerObservations = [
-      player.observe(\.timeControlStatus, options: [.new]) { @Sendable [weak self] _, _ in
-        dispatchToMain { [weak self] in self?.timeControlStatusChanged() }
-      },
-      player.observe(\.currentItem, options: [.new]) { @Sendable [weak self] _, _ in
-        dispatchToMain { [weak self] in self?.playerItemChanged() }
-      },
-    ]
+    player.onTimeControlStatusChange = { [weak self] in self?.timeControlStatusChanged() }
+    player.onCurrentItemChange = { [weak self] in self?.playerItemChanged() }
+    player.onEngineFailure = { [weak self] message in
+      guard let self else { return }
+      self.emit(.error(PlaybackError(code: .audioSession, message: message, trackId: self.current?.track.id, index: self.currentIndex)))
+    }
   }
 
   private func itemStatusChanged(_ slot: Slot) {
     switch slot.item.status {
     case .failed:
-      itemFailed(slot, code: .loadFailed, message: slot.item.error?.localizedDescription)
+      itemFailed(slot, code: .loadFailed, message: slot.item.error)
     case .readyToPlay:
+      if slot === upcoming { updateCrossfade() }
       guard slot === current else { return }
       if let startPositionMs {
         issueSeek(to: startPositionMs, in: slot)
@@ -777,18 +794,15 @@ public final class AudioEngine {
   /// After a media services reset every AVFoundation object is invalid:
   /// make a new player and reload the current item where it was, paused.
   private func rebuildPlayer() {
-    let observed = progressObserver != nil
-    setProgressObserved(false)
-    playerObservations.forEach { $0.invalidate() }
     let position = positionMs
     let key = current?.key
     discardUpcoming()
     current?.invalidate()
     current = nil
     player.removeAllItems()
-    player = AVQueuePlayer()
+    player.tearDown()
+    player = Player(options: env.playerOptions)
     configurePlayer()
-    if observed { setProgressObserved(true) }
     playWhenReady = false
     if let key, !failed {
       activate(key, positionMs: ended ? 0 : position, mode: .jump, direction: .natural)
@@ -821,7 +835,7 @@ public final class AudioEngine {
   }
 
   private func emitProgress() {
-    guard progressObserver != nil, current != nil else { return }
+    guard progressTimer != nil, current != nil else { return }
     emit(.progress(positionMs: positionMs, durationMs: current?.durationMs ?? 0))
   }
 

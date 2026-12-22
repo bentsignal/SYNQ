@@ -5,7 +5,7 @@ import XCTest
 
 /// Queue edits and replacement while something plays.
 final class QueueEditTests: EngineTestCase {
-  private func playLong(_ tracks: [Track]) -> AVPlayerItem {
+  private func playLong(_ tracks: [Track]) -> PlayerItem {
     engine.setQueue(tracks, play: true)
     waitForStatus(.playing)
     return engine.current!.item

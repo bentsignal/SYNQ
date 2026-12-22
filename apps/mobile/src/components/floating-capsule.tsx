@@ -2,12 +2,14 @@ import type { ReactNode } from "react";
 import { Platform, Pressable, View } from "react-native";
 import Animated, { FadeInDown, FadeOutDown } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { Host, HStack } from "@expo/ui/swift-ui";
+import { HStack } from "@expo/ui/swift-ui";
 import {
   dynamicTypeSize,
   glassEffect,
   padding,
 } from "@expo/ui/swift-ui/modifiers";
+
+import { NativeHost, useNativeColor } from "./native-host";
 
 /** Glass needs iOS 26; before that the capsule gets a solid background. */
 const HAS_GLASS = Number.parseInt(String(Platform.Version), 10) >= 26;
@@ -15,7 +17,12 @@ const HAS_GLASS = Number.parseInt(String(Platform.Version), 10) >= 26;
 /** From the bottom safe area to just above the mini player. */
 const ABOVE_TAB_BAR = 113;
 
+/** The glass's tint: the elevated background, at 85%. */
+const TINT_ALPHA = "d9";
+
 function Capsule({ children }: { children: ReactNode }) {
+  // A six-digit hex in every mode (palette.ts).
+  const elevated = useNativeColor("--color-background-elevated");
   return (
     <Animated.View
       entering={FadeInDown.duration(220)}
@@ -24,7 +31,7 @@ function Capsule({ children }: { children: ReactNode }) {
         HAS_GLASS ? undefined : "bg-background-elevated-2 rounded-full"
       }
     >
-      <Host matchContents colorScheme="dark">
+      <NativeHost matchContents>
         <HStack
           spacing={7}
           modifiers={[
@@ -34,14 +41,18 @@ function Capsule({ children }: { children: ReactNode }) {
             padding({ horizontal: 14, vertical: 9 }),
             // Tinted, so the line stays readable over a list of songs.
             glassEffect({
-              glass: { tint: "#1c1c1ed9", variant: "regular" },
+              glass: {
+                tint:
+                  elevated === undefined ? undefined : elevated + TINT_ALPHA,
+                variant: "regular",
+              },
               shape: "capsule",
             }),
           ]}
         >
           {children}
         </HStack>
-      </Host>
+      </NativeHost>
     </Animated.View>
   );
 }

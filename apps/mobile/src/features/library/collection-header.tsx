@@ -27,11 +27,9 @@ import type { MenuAction } from "~/components/menu";
 import type { TypeScale } from "~/lib/dynamic-type";
 import { Artwork } from "~/components/artwork";
 import { MenuItems } from "~/components/menu-items";
+import { NativeHost, useNativeColor } from "~/components/native-host";
 import { NativeRow } from "~/components/native-row";
 import { AnimatedText, Text, useTypeScale } from "~/components/text";
-import { usePreference } from "~/features/preferences/store";
-import { themeAccent } from "~/features/preferences/themes";
-import { FormHost } from "~/features/settings/form";
 import { albumMenu } from "./collection-menu";
 import { dotted, names } from "./format";
 import { openLibraryScreen } from "./links";
@@ -192,7 +190,7 @@ export function ArtistLinks({
 }: {
   artists: readonly { id: number; name: string }[];
 }) {
-  const accent = themeAccent(usePreference("theme"));
+  const accent = useNativeColor("--color-accent");
   const scale = useTypeScale();
   const artistLines = scale.lines(ARTIST_LINES, 2 * ARTIST_LINES);
   const [only] = artists;
@@ -226,7 +224,7 @@ export function ArtistLinks({
     ),
   ];
   return (
-    <FormHost
+    <NativeHost
       matchContents={{ vertical: true }}
       style={{ alignSelf: "stretch" }}
     >
@@ -235,7 +233,7 @@ export function ArtistLinks({
           <SwiftUIText
             modifiers={[
               font({ textStyle: "body", weight: "medium" }),
-              foregroundStyle(accent),
+              ...(accent === undefined ? [] : [foregroundStyle(accent)]),
               lineLimit(artistLines),
               multilineTextAlignment("center"),
             ]}
@@ -247,7 +245,7 @@ export function ArtistLinks({
       >
         <MenuItems groups={menu} />
       </Menu>
-    </FormHost>
+    </NativeHost>
   );
 }
 

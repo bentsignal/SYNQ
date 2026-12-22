@@ -89,7 +89,7 @@ function ChoiceRow({
         )}
         <Spacer />
         {checked && (
-          <Image systemName="checkmark" size={15} color={accent ?? "white"} />
+          <Image systemName="checkmark" size={15} color={accent ?? "primary"} />
         )}
       </HStack>
     </Button>

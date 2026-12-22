@@ -9,6 +9,9 @@ struct TrackRecord: Record {
   @Field var title: String = ""
   @Field var artist: String = ""
   @Field var album: String?
+  @Field var albumId: String?
+  @Field var trackNumber: Int?
+  @Field var discNumber: Int?
   @Field var artworkUrl: String?
   @Field var durationMs: Double?
   @Field var equalizer: EqualizerRecord?
@@ -22,6 +25,11 @@ struct EqualizerRecord: Record {
 struct EqualizerUpdateRecord: Record {
   @Field var id: String = ""
   @Field var equalizer: EqualizerRecord?
+}
+
+struct TransitionSettingsRecord: Record {
+  @Field var crossfadeMs: Double = 0
+  @Field var gaplessAlbums: Bool = true
 }
 
 struct SetQueueOptions: Record {
@@ -84,6 +92,11 @@ public final class SynqAudioModule: Module {
         equalizers.updateValue(update.equalizer.map(Self.equalizer(from:)), forKey: update.id)
       }
       self.onMain { $0.setEqualizers(equalizers) }
+    }.runOnQueue(.main)
+
+    AsyncFunction("setTransitions") { (settings: TransitionSettingsRecord) in
+      let transitions = TransitionSettings(crossfadeMs: settings.crossfadeMs, gaplessAlbums: settings.gaplessAlbums)
+      self.onMain { $0.setTransitions(transitions) }
     }.runOnQueue(.main)
 
     AsyncFunction("play") {
@@ -202,6 +215,9 @@ public final class SynqAudioModule: Module {
       title: record.title,
       artist: record.artist,
       album: record.album,
+      albumId: record.albumId,
+      discNumber: record.discNumber,
+      trackNumber: record.trackNumber,
       artworkURL: record.artworkUrl.flatMap(fileURL),
       durationMs: record.durationMs,
       equalizer: record.equalizer.map(equalizer(from:))
@@ -224,6 +240,9 @@ public final class SynqAudioModule: Module {
       "title": track.title,
       "artist": track.artist,
       "album": track.album,
+      "albumId": track.albumId,
+      "trackNumber": track.trackNumber,
+      "discNumber": track.discNumber,
       "artworkUrl": track.artworkURL?.absoluteString,
       "durationMs": track.durationMs,
       "equalizer": track.equalizer.map { ["preampDb": $0.preampDb, "gainsDb": $0.gainsDb] },

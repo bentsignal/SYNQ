@@ -455,8 +455,11 @@ Native owns the queue and playback, so playback, lock screen, remote
 commands, and auto-advance work with no JavaScript in the loop. JavaScript
 owns policy (what to queue, shuffle order, persistence).
 
-- `AVQueuePlayer` with the next item preloaded (gapless), KVO on item
-  status and `timeControlStatus`, all state on the main queue.
+- `AVAudioEngine` with the next item open and scheduled to start at the
+  exact sample the current one ends (gapless), or overlapping it (an optional
+  crossfade; an album played in order stays gapless). Engine state on the
+  main queue, decoding on its own. (3.0 shipped with `AVQueuePlayer`, which
+  left an audible gap between tracks.)
 - Now Playing info updated on item change, seek, and rate change; remote
   commands: play, pause, toggle, next, previous, change position.
 - Interruptions pause and resume when iOS says to; a route losing its
@@ -499,12 +502,10 @@ here, like any other blank.
 
 The sliders are heard as they move: the app previews the curve to native a few
 dozen times a second and saves it when the slider is let go. Native applies it
-with an `MTAudioProcessingTap` on every item (`EqualizerTap.swift`): ten
-peaking biquads per channel and the preamp, picked up at the start of the next
-audio buffer, so the playing and preloaded tracks change without a gap. Every
-item gets the tap before it plays, even with no equalizer (it then passes audio
-through untouched), because setting an audio mix on an item as it starts can
-stall it. The presets that boost lower the preamp, so a loud master doesn't
+with an `AVAudioUnitEQ` after each player node: ten parametric bands an octave
+wide and the preamp. Each track plays on a node of its own, so the playing and
+coming tracks keep their own settings through a gapless change or a
+crossfade. The presets that boost lower the preamp, so a loud master doesn't
 clip. Builds without the native side hide every way in.
 
 The preset menu lists saved presets (My Presets), then the built-in ones,
@@ -530,12 +531,18 @@ pastes in one tap, without iOS asking to allow it.
 
 Native first, then SYNQ's tone on top:
 
-- Always dark. Near-black background (2.5.2 used `#141414`), iOS dark
-  system grays for grouped and elevated surfaces, white primary text, gray
-  secondary text, hairline separators. The accent is the user's theme
-  color (2.5.2's pastel set: blue `#77adf8` default, purple `#a888ec`, pink
-  `#f6ace5`, red `#ff8585`, orange `#efa28a`, yellow `#eddd92`, mint
-  `#61ae7f`), used as the tint, sparingly.
+- Light and dark, following the system unless Settings → Theme picks one. Dark is SYNQ's tone: a near-black
+  background (2.5.2 used `#141414`), iOS dark system grays for grouped and
+  elevated surfaces, white primary text, gray secondary text, hairline
+  separators. Light is iOS's white and light grays. The accent is the
+  user's theme color (2.5.2's pastel set: blue `#77adf8` default, purple
+  `#a888ec`, pink `#f6ace5`, red `#ff8585`, orange `#efa28a`, yellow
+  `#eddd92`, mint `#61ae7f`), used as the tint, sparingly; in light mode
+  each is the same hue, deeper. The full player stays dark in both, over
+  the artwork's colors, as Apple Music's does.
+- Readable by default: text meets WCAG AA (4.5:1) and meaningful symbols
+  3:1 everywhere, the player included. Increase Contrast raises text to 7:1
+  and symbols to 4.5:1 (`apps/mobile/src/features/preferences/palette.ts`).
 - `NativeTabs` (Liquid Glass): Library, Search (search role), Settings,
   plus the **mini player as the tab bar's bottom accessory** (like Apple
   Music). Importing lives in the Library toolbar's "+" menu (and an empty
@@ -562,7 +569,7 @@ Native first, then SYNQ's tone on top:
 - Playlist, album, artist: create, edit (name, artwork, year, artists),
   delete, export, album track reorder.
 - Player, mini player, queue with drag reordering, shuffle, repeat.
-- Settings: theme accent, app icon, haptics, backup / restore / erase,
+- Settings: theme (accent, and light or dark), app icon, haptics, backup / restore / erase,
   review, support and social links.
 - Not carried over: Premium, the paywall, Restore Purchases, the audio ad,
   the import wait, Facebook's SDK, and PostHog's analytics (see "Free").

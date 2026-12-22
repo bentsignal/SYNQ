@@ -1,12 +1,14 @@
+import { useResolveClassNames } from "uniwind";
+
 import type { SongListItem } from "@synq/db";
 import { isSongLiked } from "@synq/db";
 
 import { MenuButton } from "~/components/menu-button";
+import { useNativeColor } from "~/components/native-host";
 import { useLibraryQuery } from "~/features/library/queries";
 import { songMenu } from "~/features/library/song-menu";
 import { PLAYER_CIRCLE } from "./player-layout";
 
-const CIRCLE_COLOR = "rgba(255, 255, 255, 0.1)";
 /** How far past the circle touches still count, without reaching the heart. */
 const TOUCH_OUTSET = { horizontal: 6, vertical: 13 };
 
@@ -21,12 +23,16 @@ export function SongMenuButton({ song }: { song: SongListItem }) {
     read: (db) => isSongLiked(db, song.id),
     select: (value) => value,
   });
+  const foreground = useNativeColor("--color-foreground");
+  // The same quiet circle as the heart's (`IconButton`).
+  const circle = useResolveClassNames("bg-foreground/10").backgroundColor;
   return (
     <MenuButton
       menu={songMenu(song, { liked })}
       width={PLAYER_CIRCLE}
       height={PLAYER_CIRCLE}
-      circleColor={CIRCLE_COLOR}
+      color={foreground}
+      circleColor={typeof circle === "string" ? circle : undefined}
       touchOutset={TOUCH_OUTSET}
     />
   );

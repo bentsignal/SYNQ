@@ -33,6 +33,7 @@ import { LIBRARY_ROWS, openLibraryScreen } from "../links";
 import { libraryQueryOptions } from "../queries";
 import { NoResults } from "../searchable-list";
 import { SongRow } from "../song-row";
+import { usePopToRootOnErase } from "../use-pop-to-root-on-erase";
 
 /** A section title's height: its line, and the space above and below it. */
 function titleHeight(scale: TypeScale) {
@@ -180,6 +181,7 @@ function Browse() {
  * in place), albums, artists, and playlists matching it, in sections.
  */
 export default function SearchScreen() {
+  usePopToRootOnErase();
   const { clear, onChangeText, query } = useSearchText();
   const scale = useTypeScale();
   const typed = useRef("");

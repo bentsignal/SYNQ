@@ -21,8 +21,12 @@ class BarSliderView: ExpoView {
   private static let noticeGap: CGFloat = 8
   /// The shortest a part of the track gets beside a long notice.
   private static let noticeMinSegment: CGFloat = 24
-  /// The player's muted text (`--color-muted`), at its caption size.
-  private static let noticeColor = UIColor(red: 235 / 255, green: 235 / 255, blue: 245 / 255, alpha: 0.6)
+  /// The player's muted text (`--color-muted` in `PLAYER_TOKENS`, palette.ts),
+  /// at its caption size.
+  private static let noticeColor = UIColor { traits in
+    let alpha: CGFloat = traits.accessibilityContrast == .high ? 0.86 : 0.82
+    return UIColor(red: 235 / 255, green: 235 / 255, blue: 245 / 255, alpha: alpha)
+  }
   /// Caption 1, scaled with the text size. The bar is a control of fixed
   /// height, so it stops growing at the largest standard size, and the Large
   /// Content Viewer shows it bigger, as iOS's own bars do.

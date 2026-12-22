@@ -109,6 +109,13 @@ class EngineTestCase: XCTestCase {
   private(set) var engine: AudioEngine!
   private(set) var recorder: Recorder!
 
+  /// Real time, to the default output, muted. Offline suites override this.
+  /// e.g. SYNQ_AUDIO_TEST_OUTPUT=BuiltInSpeakerDevice when the default output
+  /// (an external interface) is asleep or wedged.
+  var playerOptions: Renderer.Options {
+    Renderer.Options(muted: true, outputDeviceUID: ProcessInfo.processInfo.environment["SYNQ_AUDIO_TEST_OUTPUT"])
+  }
+
   override func setUp() {
     super.setUp()
     MainActor.assumeIsolated {
@@ -119,14 +126,7 @@ class EngineTestCase: XCTestCase {
         installsRemoteCommands: false,
         managesAudioSession: false,
         fileExists: { FileManager.default.fileExists(atPath: $0.path) },
-        configurePlayer: { player in
-          player.volume = 0
-          // e.g. SYNQ_AUDIO_TEST_OUTPUT=BuiltInSpeakerDevice when the default
-          // output (an external interface) is asleep or wedged.
-          if let device = ProcessInfo.processInfo.environment["SYNQ_AUDIO_TEST_OUTPUT"] {
-            player.audioOutputDeviceUniqueID = device
-          }
-        }
+        playerOptions: playerOptions
       )
       let engine = AudioEngine(environment: environment)
       engine.onEvent = { recorder.events.append($0) }
@@ -182,7 +182,7 @@ class EngineTestCase: XCTestCase {
   /// The player's own item list matches the engine's current + upcoming.
   func assertPlayerItemsMatchSlots(file: StaticString = #filePath, line: UInt = #line) {
     let items = engine.player.items()
-    var expected: [AVPlayerItem] = []
+    var expected: [PlayerItem] = []
     if let current = engine.current { expected.append(current.item) }
     if let upcoming = engine.upcoming { expected.append(upcoming.item) }
     XCTAssertEqual(items.count, expected.count, "player items", file: file, line: line)

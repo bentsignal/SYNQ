@@ -1,7 +1,7 @@
 # SYNQ 3.0 UI
 
 The design of record for 3.0's screens. `docs/rewrite.md` has the
-principles (native first, always dark, one pastel accent, SF Symbols, no
+principles (native first, light and dark, one pastel accent, SF Symbols, no
 explanation text under self-explanatory UI, nothing pops in). This file
 says how each screen applies them. Build with Vera's idioms
 (`~/dev/vera/apps/mobile`): `TabStack`/`TabTitle`, `Stack.Toolbar`,
@@ -11,14 +11,25 @@ LegendList through one shared list wrapper, `expo-image`.
 
 ## Tokens
 
-`apps/mobile/src/global.css`. Background `#141414`; elevated surfaces
-`#1c1c1e` / `#2c2c2e`; `fill` for placeholders and pressed rows; white
-`foreground`; `muted` for secondary text; `subtle` for tertiary;
-hairline `separator`; `accent` is the person's theme (blue `#77adf8` by
-default) and is for tint, selection, and the now-playing indicator, not for
-large surfaces. Text styles follow the HIG classes (`text-body`,
-`text-subhead`, `text-footnote`, ...). Durations and times use tabular
-numbers.
+`apps/mobile/src/features/preferences/palette.ts`, with the starting
+values in `apps/mobile/src/global.css`. Every token has light and dark
+values, each at standard contrast and with Increase Contrast. Dark:
+background `#141414`; elevated surfaces `#1c1c1e` / `#2c2c2e`. Light:
+white, with `#f2f2f7` / `#e5e5ea` above it and `#f2f2f7` behind grouped
+forms (`background-grouped`). `fill` for placeholders and pressed rows;
+`foreground`; `muted` for secondary text; `subtle` for tertiary (chevrons,
+placeholders, an unselected circle); hairline `separator`; `accent` is the
+person's theme (blue `#77adf8` in dark by default, a deeper `#086ad6` in
+light) and is for tint, selection, and the now-playing indicator, not for
+large surfaces; `on-accent` is text and symbols on it. Text styles follow
+the HIG classes (`text-body`, `text-subhead`, `text-footnote`, ...).
+Durations and times use tabular numbers.
+
+Contrast: text tokens are at least 4.5:1 on every surface they sit on, 7:1
+with Increase Contrast; `subtle` is at least 3:1 (4.5:1).
+`palette.test.ts` checks every pair for every accent, and the lint rule
+`synq/no-hard-coded-color` keeps colors out of components: use a class
+(`text-muted`) or `useNativeColor("--color-muted")` for native views.
 
 ## Text size
 
@@ -165,7 +176,7 @@ SYNQ is usable at every text size, up to the largest accessibility size
   on the row below; pushed screens keep large titles, since their top left
   is Back.
 - The bar is transparent, so at the top of the page there's no bar to see.
-  Once the page has scrolled, dark glass ending in a very faint hairline fades
+  Once the page has scrolled, glass ending in a very faint hairline fades
   in over 0.25 s, and fades out back at the top, which keeps the title readable
   over bright artwork. It's our own view (`modules/synq-header-glass`) that
   watches the page's scroll view natively, Library's and Settings' SwiftUI form
@@ -211,7 +222,7 @@ in Apple Music. Liked Songs is the playlist screen (it's a playlist row).
 The header scrolls with the list: 240 pt artwork centered (artists: 180 pt
 circle), name (`text-title` bold), detail line (`Album · 2021` with the
 artist in the accent and tappable; `14 songs, 52 minutes`), then Play /
-Shuffle. The bar's dark glass (`HeaderGlass`, as in Library) fades in once the
+Shuffle. The bar's glass (`HeaderGlass`, as in Library) fades in once the
 page has scrolled, and the name fades in on it once the header's name has gone
 under. Toolbar `ellipsis` menu: the collection menu, with Sort By first
 on playlists. Album: track-number rows and a footer `14 songs, 52 minutes`. Artist: "Albums" as a horizontal row
@@ -273,12 +284,17 @@ hold, so they're page sheets, and Done saves everything the sheet changed
   the inline placement (tab bar minimized) it drops the artist line and
   `backward.fill`. "Not Playing" when the queue is empty. Its controls and
   artwork behave as the full player's do.
-- **Full player** (modal sheet, swipe down to close): behind everything,
-  soft pools of the artwork's own colors drifting slowly, never brighter
-  than white text can read over (`modules/synq-backdrop`, and the
+- **Full player** (full screen over the app, as Apple Music's is; it
+  slides up, and a swipe down carries it off with the finger, the app
+  showing behind it with rounded corners, then it slides off or springs
+  back: `use-dismiss-drag.ts`): dark in light mode
+  too, as Apple Music's is (`PlayerTheme`: the dark palette with brighter
+  grays). Behind everything, soft pools of the artwork's own colors drifting
+  slowly, never brighter than white text reads over at 7:1 and its gray text
+  at 4.5:1 (with Increase Contrast, dimmer still, for 7:1) (`modules/synq-backdrop`, and the
   [player README](../apps/mobile/src/features/player/README.md#backdrop));
   binaries without it show a gradient in the artwork's colors. Large artwork
-  at the top of the sheet (screen width minus 52, at most 46% of the window's
+  at the top of the screen (screen width minus 52, at most 46% of the window's
   height, radius 12, soft shadow with the same radius) that eases to 85% scale
   when paused; a cover with its own rounded corners is
   zoomed until they're past the clip; title
@@ -351,13 +367,16 @@ key, or leave the screen.
 ## Settings
 
 A native form (`FieldGroup`):
-- **Appearance**: Theme (a row of the seven accent swatches, selected one
-  ringed), App Icon (opens the icon picker: the seven icons in a grid,
+- **Appearance**: Theme (a page with Appearance, Automatic, Light, or
+  Dark, checked, where Automatic follows the system; a choice crossfades the
+  whole screen from one to the other, `ScreenCrossfade.swift`; and Color, a row of the
+  seven accent swatches, the selected one ringed), App Icon (opens the icon picker: the seven icons in a grid,
   current one checked; the row itself doesn't repeat the current icon).
 - **Playback**: Haptics toggle.
 - **Library**: Backup & Restore (Back Up Library shares a zip; Restore
   from Backup picks one, including 2.5.2 backups; Erase Library, whose native
-  alert's button stays off until "I want to erase my library" is typed). A task
+  alert's button stays off until "I want to erase my library" is typed, and
+  takes the Library and Search tabs back to their first page). A task
   that finishes within 0.5 s shows nothing, so a small library doesn't flicker;
   a longer one shows its progress.
 - **SYNQ**: Rate SYNQ, Contact Support, Source Code, X, Instagram, Discord, and

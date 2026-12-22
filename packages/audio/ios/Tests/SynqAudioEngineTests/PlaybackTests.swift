@@ -3,7 +3,7 @@ import XCTest
 
 @testable import SynqAudioEngine
 
-/// Plays real (silent) files through AVQueuePlayer.
+/// Plays real (silent) files through the player, in real time.
 final class PlaybackTests: EngineTestCase {
   func testAutoAdvancesThroughTheQueueAndEnds() {
     engine.setQueue([Tracks.a, Tracks.b, Tracks.c], play: true)

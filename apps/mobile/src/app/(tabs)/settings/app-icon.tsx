@@ -69,7 +69,7 @@ function IconChoice({
               name="checkmark"
               size={11}
               weight="bold"
-              tintColor="#141414"
+              tintColorClassName="accent-on-accent"
             />
           </View>
         )}

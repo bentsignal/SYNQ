@@ -1,6 +1,8 @@
-import { useWindowDimensions, View } from "react-native";
+import { StatusBar, useWindowDimensions, View } from "react-native";
+import { GestureDetector } from "react-native-gesture-handler";
+import Animated from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { useIsFocused } from "expo-router";
+import { useIsFocused, useRouter } from "expo-router";
 
 import type { SongListItem } from "@synq/db";
 
@@ -19,10 +21,12 @@ import {
   PLAYER_GAPS,
   playerArtworkSize,
 } from "./player-layout";
+import { PlayerTheme } from "./player-theme";
 import { Scrubber } from "./scrubber";
 import { SongMenuButton } from "./song-menu-button";
 import { isPlaying } from "./store";
 import { artistLine } from "./tracks";
+import { useDismissDrag } from "./use-dismiss-drag";
 import { useCurrentSong } from "./use-player-songs";
 import { VolumeSlider } from "./volume-slider";
 
@@ -42,9 +46,10 @@ function Gap({ share }: { share: number }) {
 }
 
 /**
- * The full player (a modal sheet; swipe down to close): the artwork at the top
- * over its own blurred backdrop, and the rest of the sheet spread among the
- * song, the timeline, and the controls, roughly half and half.
+ * The full player (full screen over the app; swipe down to close): the
+ * artwork at the top over its own blurred backdrop, and the rest of the
+ * screen spread among the song, the timeline, and the controls, roughly half
+ * and half. It's dark in light mode too, like Apple Music's.
  */
 export function PlayerScreen() {
   const { height, width } = useWindowDimensions();
@@ -55,38 +60,53 @@ export function PlayerScreen() {
   const playing = usePlayer((state) => isPlaying(state.status));
   const song = useCurrentSong(songId);
   const artwork = song?.artwork ?? null;
+  const router = useRouter();
+  const drag = useDismissDrag();
   return (
-    <View className="flex-1">
-      <PlayerBackdrop artwork={artwork} />
-      <View className="flex-1 pt-3" style={{ paddingBottom: insets.bottom }}>
-        <View className="h-1.5 w-10 self-center rounded-full bg-white/30" />
-        <View className="items-center" style={{ marginTop: ARTWORK_TOP }}>
-          <PlayerArtwork
-            artwork={artwork}
-            playing={playing}
-            size={playerArtworkSize(width, height, textGrowth)}
-          />
-        </View>
-        <View className="flex-1 px-8">
-          <Gap share={PLAYER_GAPS.artworkToTitle} />
-          <SongTitle song={song} entryKey={entryKey} />
-          <Gap share={PLAYER_GAPS.titleToScrubber} />
-          <Scrubber
-            // A new song starts with a fresh scrubber.
-            key={entryKey}
-            disabled={song === null}
-            fallbackDurationMs={song?.durationMs ?? 0}
-          />
-          <Gap share={PLAYER_GAPS.sliderToTransport} />
-          <Transport />
-          <Gap share={PLAYER_GAPS.sliderToTransport} />
-          <VolumeSlider />
-          <Gap share={PLAYER_GAPS.volumeToOptions} />
-          <PlayerOptions />
-          <Gap share={PLAYER_GAPS.optionsToBottom} />
-        </View>
-      </View>
-    </View>
+    <PlayerTheme>
+      <StatusBar barStyle="light-content" />
+      <GestureDetector gesture={drag.gesture}>
+        <Animated.View
+          accessibilityViewIsModal
+          onAccessibilityEscape={() => router.back()}
+          className="flex-1 overflow-hidden"
+          style={drag.style}
+        >
+          <PlayerBackdrop artwork={artwork} />
+          <View
+            className="flex-1 pt-3"
+            style={{ marginTop: insets.top, paddingBottom: insets.bottom }}
+          >
+            <View className="bg-foreground/30 h-1.5 w-10 self-center rounded-full" />
+            <View className="items-center" style={{ marginTop: ARTWORK_TOP }}>
+              <PlayerArtwork
+                artwork={artwork}
+                playing={playing}
+                size={playerArtworkSize(width, height, textGrowth)}
+              />
+            </View>
+            <View className="flex-1 px-8">
+              <Gap share={PLAYER_GAPS.artworkToTitle} />
+              <SongTitle song={song} entryKey={entryKey} />
+              <Gap share={PLAYER_GAPS.titleToScrubber} />
+              <Scrubber
+                // A new song starts with a fresh scrubber.
+                key={entryKey}
+                disabled={song === null}
+                fallbackDurationMs={song?.durationMs ?? 0}
+              />
+              <Gap share={PLAYER_GAPS.sliderToTransport} />
+              <Transport />
+              <Gap share={PLAYER_GAPS.sliderToTransport} />
+              <VolumeSlider />
+              <Gap share={PLAYER_GAPS.volumeToOptions} />
+              <PlayerOptions />
+              <Gap share={PLAYER_GAPS.optionsToBottom} />
+            </View>
+          </View>
+        </Animated.View>
+      </GestureDetector>
+    </PlayerTheme>
   );
 }
 

@@ -8,6 +8,10 @@
 
 <!-- Screenshots (before/after for UI changes) and videos for motion, from scripts/evidence.sh. Never commit them. -->
 
+## Accessibility
+
+<!-- UI changes: what you checked with the accessibility skill (VoiceOver tree, largest text size, light and dark, Increase Contrast, Reduce Motion), on which screens, and what you fixed. What you couldn't check, and why. "No UI change" otherwise. -->
+
 ## Testing
 
 <!-- What you exercised in the simulator, and the checks you ran. Anything that touches the library or preferences: how an existing library gets through it (AGENTS.md → Stored data). -->

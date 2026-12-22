@@ -32,6 +32,7 @@ import {
   VIDEO_IMPORT,
 } from "../links";
 import { useLibraryQuery } from "../queries";
+import { usePopToRootOnErase } from "../use-pop-to-root-on-erase";
 
 /** How many more of Recents load each time the list nears its end. */
 const RECENTS_PAGE = 40;
@@ -257,9 +258,10 @@ function LibraryHome() {
 
 /**
  * The Library tab (docs/ui.md → Library). With no music yet, an invitation to
- * import.
+ * import. Erasing the library brings the tab back here.
  */
 export default function LibraryScreen() {
+  usePopToRootOnErase();
   const hasMusic = useLibraryQuery({
     key: ["has-songs"],
     read: hasSongs,

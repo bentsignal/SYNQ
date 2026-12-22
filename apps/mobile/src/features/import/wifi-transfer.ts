@@ -10,6 +10,7 @@ import {
   subscribePreferences,
 } from "~/features/preferences/store";
 import { themeAccent } from "~/features/preferences/themes";
+import { announce } from "~/lib/announce";
 import { readJson, writeJson } from "~/lib/kv";
 import { IMPORT_DIRECTORY } from "./pipeline";
 import { parseUploadType } from "./progress";
@@ -103,14 +104,21 @@ function pushLiveState() {
   synqMedia().setTransferState?.(message, state.on);
 }
 
+/** The sheet's Computer row changing, for whoever can't see it. */
+function setConnected(connected: boolean) {
+  if (connected === state.connected) return;
+  announce(connected ? "Computer Connected" : "Computer Not Connected");
+  publish({ connected });
+}
+
 function pageCount(count: number) {
   if (pageGoneTimer !== undefined) clearTimeout(pageGoneTimer);
   pageGoneTimer = undefined;
   if (count > 0) {
-    publish({ connected: true });
+    setConnected(true);
   } else {
     pageGoneTimer = setTimeout(() => {
-      publish({ connected: false });
+      setConnected(false);
     }, PAGE_GONE_MS);
   }
 }

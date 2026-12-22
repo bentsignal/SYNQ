@@ -1,6 +1,10 @@
 import { ListItem, Text } from "@expo/ui";
 import { HStack, Image, Text as SwiftText } from "@expo/ui/swift-ui";
-import { foregroundStyle, lineLimit } from "@expo/ui/swift-ui/modifiers";
+import {
+  accessibilityHidden,
+  foregroundStyle,
+  lineLimit,
+} from "@expo/ui/swift-ui/modifiers";
 
 import { useNativeColor } from "~/components/native-host";
 
@@ -36,6 +40,7 @@ export function LinkRow({
             systemName="chevron.right"
             size={13}
             color={muted ?? "secondary"}
+            modifiers={[accessibilityHidden(true)]}
           />
         </HStack>
       }

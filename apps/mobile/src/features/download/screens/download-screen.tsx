@@ -5,6 +5,8 @@ import { router, Stack } from "expo-router";
 import { FieldGroup, Row as Line, ListItem, Picker, Text } from "@expo/ui";
 import { Button, Image } from "@expo/ui/swift-ui";
 import {
+  accessibilityHint,
+  accessibilityLabel,
   animation,
   Animation,
   buttonStyle,
@@ -77,6 +79,14 @@ function DownloadRow({ download }: { download: Download }) {
           />
         )
       }
+      // The xmark is drawn by React Native, which VoiceOver can't see here.
+      modifiers={[
+        accessibilityHint(
+          download.state === "failed" || download.state === "finished"
+            ? "Removes it from the list."
+            : "Cancels the download.",
+        ),
+      ]}
       onPress={() => confirmRemove(download)}
     >
       <Text>{download.title ?? hostOf(download.url)}</Text>
@@ -179,7 +189,11 @@ function LinkField({ onSubmit }: { onSubmit: (url: string) => void }) {
           onSubmitEditing={submit}
         />
         <Button
-          modifiers={[buttonStyle("plain"), disabled(empty)]}
+          modifiers={[
+            buttonStyle("plain"),
+            disabled(empty),
+            accessibilityLabel("Download"),
+          ]}
           onPress={submit}
         >
           <Image

@@ -10,6 +10,8 @@ import {
   VStack,
 } from "@expo/ui/swift-ui";
 import {
+  accessibilityAddTraits,
+  accessibilityHidden,
   buttonStyle,
   contentShape,
   font,
@@ -71,7 +73,14 @@ function ChoiceRow({
   const scale = useTypeScale();
   const lines = scale.lines(1, 3);
   return (
-    <Button modifiers={[buttonStyle("plain")]} onPress={onPress}>
+    <Button
+      modifiers={[
+        buttonStyle("plain"),
+        // The checkmark, said the way VoiceOver says a chosen row.
+        accessibilityAddTraits(checked ? ["isSelected"] : []),
+      ]}
+      onPress={onPress}
+    >
       {/* The whole row takes the tap, not just the name. */}
       <HStack
         modifiers={[
@@ -89,7 +98,12 @@ function ChoiceRow({
         )}
         <Spacer />
         {checked && (
-          <Image systemName="checkmark" size={15} color={accent ?? "primary"} />
+          <Image
+            systemName="checkmark"
+            size={15}
+            color={accent ?? "primary"}
+            modifiers={[accessibilityHidden(true)]}
+          />
         )}
       </HStack>
     </Button>

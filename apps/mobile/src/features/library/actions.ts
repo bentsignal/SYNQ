@@ -19,6 +19,7 @@ import {
 
 import type { MenuAction } from "~/components/menu";
 import { forgetSongs } from "~/features/player/actions";
+import { announce } from "~/lib/announce";
 import { selectionTick } from "~/lib/haptics";
 import { emptyAlbumPrompt } from "./empty-album-prompt";
 import { deleteLibraryFolders } from "./files";
@@ -33,14 +34,19 @@ export function failed(title: string, message = "Try again.") {
 /**
  * Runs a library write, reporting a failure with an alert instead of
  * throwing. A name clash gets its own message. Returns the write's value,
- * or undefined when it failed.
+ * or undefined when it failed. `done` is said to VoiceOver once it worked,
+ * for a change nobody can see from where they are, such as a like from a
+ * row's menu.
  */
 export function tryWrite<Value>(
   title: string,
   write: (db: LibraryDb) => WriteResult<Value>,
+  done?: string,
 ) {
   try {
-    return writeLibrary(write);
+    const value = writeLibrary(write);
+    if (done !== undefined) announce(done);
+    return value;
   } catch (error) {
     failed(
       title,
@@ -70,13 +76,16 @@ export function setLiked(songId: number, liked: boolean) {
   tryWrite(
     liked ? "Couldn't Add to Liked" : "Couldn't Remove from Liked",
     (db) => setSongLiked(db, songId, liked),
+    liked ? "Added to Liked" : "Removed from Liked",
   );
 }
 
 function setItemPinned(item: HomeRef, pinned: boolean) {
   selectionTick();
-  tryWrite(pinned ? "Couldn't Pin" : "Couldn't Unpin", (db) =>
-    setPinned(db, item, pinned),
+  tryWrite(
+    pinned ? "Couldn't Pin" : "Couldn't Unpin",
+    (db) => setPinned(db, item, pinned),
+    pinned ? "Pinned" : "Unpinned",
   );
 }
 
@@ -97,23 +106,45 @@ export function changePlaylists(
   change: { add: readonly number[]; remove: readonly number[] },
 ) {
   if (change.add.length === 0 && change.remove.length === 0) return;
-  tryWrite("Couldn't Change Playlists", (db) =>
-    changeSongPlaylists(db, songIds, change),
+  tryWrite(
+    "Couldn't Change Playlists",
+    (db) => changeSongPlaylists(db, songIds, change),
+    playlistsChanged(change),
   );
+}
+
+/** What Add to Playlist's Done says to VoiceOver. */
+function playlistsChanged(change: {
+  add: readonly number[];
+  remove: readonly number[];
+}) {
+  function playlists(n: number) {
+    return n === 1 ? "Playlist" : `${String(n)} Playlists`;
+  }
+  if (change.remove.length === 0)
+    return `Added to ${playlists(change.add.length)}`;
+  if (change.add.length === 0) {
+    return `Removed from ${playlists(change.remove.length)}`;
+  }
+  return "Playlists Changed";
 }
 
 export function removeFromPlaylist(
   playlistId: number,
   songIds: readonly number[],
 ) {
-  tryWrite("Couldn't Remove from Playlist", (db) =>
-    removeSongsFromPlaylist(db, playlistId, songIds),
+  tryWrite(
+    "Couldn't Remove from Playlist",
+    (db) => removeSongsFromPlaylist(db, playlistId, songIds),
+    "Removed from Playlist",
   );
 }
 
 export function removeFromAlbum(albumId: number, songIds: readonly number[]) {
-  const removed = tryWrite("Couldn't Remove from Album", (db) =>
-    removeSongsFromAlbum(db, albumId, songIds),
+  const removed = tryWrite(
+    "Couldn't Remove from Album",
+    (db) => removeSongsFromAlbum(db, albumId, songIds),
+    "Removed from Album",
   );
   if (removed !== undefined) offerToDeleteEmptyAlbums(removed.emptied);
 }
@@ -156,11 +187,14 @@ export function confirmDeleteSongs(
         ? `“${first.title}” will be removed from your library and this iPhone.`
         : `${songs.length} songs will be removed from your library and this iPhone.`,
     remove: () => {
-      const deleted = tryWrite("Couldn't Delete Song", (db) =>
-        deleteSongs(
-          db,
-          songs.map((song) => song.id),
-        ),
+      const deleted = tryWrite(
+        "Couldn't Delete Song",
+        (db) =>
+          deleteSongs(
+            db,
+            songs.map((song) => song.id),
+          ),
+        songs.length === 1 ? "Song Deleted" : "Songs Deleted",
       );
       if (deleted === undefined) return;
       forgetSongs(deleted.ids);
@@ -180,8 +214,10 @@ export function confirmDeletePlaylist(
     action: "Delete Playlist",
     message: `“${playlist.name}” will be deleted. Its songs stay in your library.`,
     remove: () => {
-      const deleted = tryWrite("Couldn't Delete Playlist", (db) =>
-        deletePlaylist(db, playlist.id),
+      const deleted = tryWrite(
+        "Couldn't Delete Playlist",
+        (db) => deletePlaylist(db, playlist.id),
+        "Playlist Deleted",
       );
       if (deleted === undefined) return;
       onDeleted?.();
@@ -230,16 +266,20 @@ export function removeAlbum(
   { withSongs }: { withSongs: boolean },
 ) {
   if (withSongs) {
-    const deleted = tryWrite("Couldn't Delete Album", (db) =>
-      deleteAlbumAndSongs(db, albumId),
+    const deleted = tryWrite(
+      "Couldn't Delete Album",
+      (db) => deleteAlbumAndSongs(db, albumId),
+      "Album Deleted",
     );
     if (deleted === undefined) return false;
     forgetSongs(deleted.ids);
     deleteLibraryFolders(deleted.deletePaths);
     return true;
   }
-  const deleted = tryWrite("Couldn't Delete Album", (db) =>
-    deleteAlbum(db, albumId),
+  const deleted = tryWrite(
+    "Couldn't Delete Album",
+    (db) => deleteAlbum(db, albumId),
+    "Album Deleted",
   );
   if (deleted === undefined) return false;
   deleteLibraryFolders(deleted.deletePaths);
@@ -296,8 +336,10 @@ export function confirmDeleteArtist(
     action: "Delete Artist",
     message: `“${artist.name}” will be deleted. Their songs and albums stay in your library.`,
     remove: () => {
-      const deleted = tryWrite("Couldn't Delete Artist", (db) =>
-        deleteArtist(db, artist.id),
+      const deleted = tryWrite(
+        "Couldn't Delete Artist",
+        (db) => deleteArtist(db, artist.id),
+        "Artist Deleted",
       );
       if (deleted === undefined) return;
       onDeleted?.();

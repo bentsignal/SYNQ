@@ -1,9 +1,15 @@
 import type { ReactNode } from "react";
 import { processColor, StyleSheet, View } from "react-native";
 
-import type { MenuAction, MenuGroups } from "./menu";
+import type { MenuGroups } from "./menu";
 import { selectionTick } from "~/lib/haptics";
-import { afterMenuCloses, MENU_WIDTH, menuAction, menuJson } from "./menu";
+import {
+  afterMenuCloses,
+  MENU_WIDTH,
+  menuAction,
+  menuActionByKey,
+  menuJson,
+} from "./menu";
 import { useNativeColor } from "./native-host";
 import { MenuRowView } from "./native-menu-row";
 import { RowSeparator } from "./row-separator";
@@ -21,8 +27,12 @@ export interface NativeRowProps {
   menuButton?: boolean;
   /** Artwork over text rather than a list row: a tap doesn't highlight it. */
   card?: boolean;
-  /** What dragging the row sideways does, like Spotify's rows. */
-  swipe?: { left?: MenuAction; right?: MenuAction };
+  /**
+   * What dragging the row sideways does, like Spotify's rows: the `key` of an
+   * action in `menu`. Always one of the menu's, since VoiceOver, Voice Control,
+   * and Switch Control reach a row's swipes through its menu's actions.
+   */
+  swipe?: { left?: string; right?: string };
   children: ReactNode;
 }
 
@@ -34,9 +44,10 @@ const CARD_PREVIEW_RADIUS = 10;
  * A list row with the native touches of a table view row: a tap
  * highlights it, a long press lifts its content into a context menu with
  * nothing behind it, and the trailing `ellipsis` button (song rows) opens the
- * same menu. `children`
- * is the row's React Native look; UIKit (modules/synq-menu) handles the
- * touches and builds `menu` only when one opens, so thousands of rows
+ * same menu. VoiceOver reads it as one button whose actions are the menu's
+ * items (`MenuRowView.swift`). `children` is the row's React Native look;
+ * UIKit (modules/synq-menu) handles the touches and builds `menu` only when
+ * one opens, so thousands of rows
  * scroll as cheaply as plain views (docs/ui.md → Song menu). Collection
  * rows and artwork cards use it too, without the button or a separator.
  */
@@ -46,15 +57,19 @@ export function NativeRow(props: NativeRowProps) {
 }
 
 /** What a row's swipe says to the native row. */
-function swipeProps(swipe: NativeRowProps["swipe"]) {
+function swipeProps(menu: MenuGroups, swipe: NativeRowProps["swipe"]) {
+  const left =
+    swipe?.left === undefined ? undefined : menuActionByKey(menu, swipe.left);
+  const right =
+    swipe?.right === undefined ? undefined : menuActionByKey(menu, swipe.right);
   return {
     onRowSwipe: ({
       nativeEvent,
     }: {
       nativeEvent: { direction: "left" | "right" };
-    }) => swipe?.[nativeEvent.direction]?.onPress(),
-    swipeLeftSymbol: swipe?.left?.icon,
-    swipeRightSymbol: swipe?.right?.icon,
+    }) => (nativeEvent.direction === "left" ? left : right)?.onPress(),
+    swipeLeftSymbol: left?.icon,
+    swipeRightSymbol: right?.icon,
   };
 }
 
@@ -83,7 +98,7 @@ function MenuRow({
         buttonColor={processColor(muted)}
         highlightColor={card ? null : processColor(fill)}
         previewRadius={card ? CARD_PREVIEW_RADIUS : ROW_PREVIEW_RADIUS}
-        {...swipeProps(swipe)}
+        {...swipeProps(menu, swipe)}
         swipeColor={processColor(accent)}
         onRowPress={onPress}
         onRowSwipeReady={selectionTick}

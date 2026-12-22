@@ -3,7 +3,12 @@ import { Stack } from "expo-router";
 
 import { useNativeColor } from "~/components/native-host";
 import { Text } from "~/components/text";
-import { clearUpNext, cycleRepeat, toggleShuffle } from "./commands";
+import {
+  clearUpNext,
+  cycleRepeat,
+  REPEAT_LABEL,
+  toggleShuffle,
+} from "./commands";
 import { usePlayer } from "./hooks";
 import { Transport } from "./player-controls";
 import { QueueList } from "./queue-list";
@@ -60,7 +65,10 @@ export function QueueScreen() {
 
 function SectionTitle({ title }: { title: string }) {
   return (
-    <Text className="text-subhead text-muted px-4 pt-4 pb-1 font-semibold">
+    <Text
+      accessibilityRole="header"
+      className="text-subhead text-muted px-4 pt-4 pb-1 font-semibold"
+    >
       {title}
     </Text>
   );
@@ -83,7 +91,7 @@ function QueueToolbar({ canClear }: { canClear: boolean }) {
         />
         <Stack.Toolbar.Button
           icon={repeat === "one" ? "repeat.1" : "repeat"}
-          accessibilityLabel="Repeat"
+          accessibilityLabel={REPEAT_LABEL[repeat]}
           selected={repeat !== "off"}
           tintColor={tint}
           onPress={cycleRepeat}

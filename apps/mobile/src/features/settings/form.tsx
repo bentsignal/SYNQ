@@ -1,8 +1,12 @@
-import type { SymbolViewProps } from "expo-symbols";
+import type { SFSymbol, SymbolViewProps } from "expo-symbols";
 import type { ReactNode } from "react";
-import { FieldGroup, ListItem, Switch, Text } from "@expo/ui";
+import { FieldGroup, ListItem, Text } from "@expo/ui";
+import { HStack, Image, Text as SwiftUIText, Toggle } from "@expo/ui/swift-ui";
 import {
   accessibilityAddTraits,
+  aspectRatio,
+  frame,
+  resizable,
   scrollContentBackground,
 } from "@expo/ui/swift-ui/modifiers";
 
@@ -110,27 +114,40 @@ export function Row({
   );
 }
 
-/** A form row with an accent symbol and a switch, like `Row`. */
+/**
+ * A form row with an accent symbol and a switch, like `Row`. A SwiftUI
+ * `Toggle` whose label is the row, so VoiceOver reads "Haptics, switch, on"
+ * and Voice Control knows it by name; a `ListItem` is a button, which hid the
+ * switch inside it.
+ */
 export function SwitchRow({
   icon,
   label,
   value,
   onValueChange,
 }: {
-  icon: SymbolViewProps["name"];
+  icon: SFSymbol;
   label: string;
   value: boolean;
   onValueChange: (value: boolean) => void;
 }) {
+  const accent = useNativeColor("--color-accent");
   return (
-    <ListItem
-      leading={
-        <SymbolIcon name={icon} size={19} tintColorClassName="accent-accent" />
-      }
-      trailing={<Switch value={value} onValueChange={onValueChange} />}
-    >
-      <Text>{label}</Text>
-    </ListItem>
+    <Toggle isOn={value} onIsOnChange={onValueChange}>
+      {/* Drawn like `Row`'s leading symbol: 19 pt, in the accent. */}
+      <HStack spacing={12}>
+        <Image
+          systemName={icon}
+          color={accent}
+          modifiers={[
+            resizable(),
+            aspectRatio({ contentMode: "fit" }),
+            frame({ height: 19, width: 19 }),
+          ]}
+        />
+        <SwiftUIText>{label}</SwiftUIText>
+      </HStack>
+    </Toggle>
   );
 }
 

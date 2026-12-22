@@ -5,7 +5,6 @@ import { listLikedSongIds } from "@synq/db";
 
 import type { SongMenuPlace } from "./song-menu";
 import { Artwork } from "~/components/artwork";
-import { menuActionByKey } from "~/components/menu";
 import { NativeRow } from "~/components/native-row";
 import { SymbolIcon } from "~/components/symbol-icon";
 import { Text, useTypeScale } from "~/components/text";
@@ -121,10 +120,7 @@ export function SongRow({
       label={detail === null ? song.title : `${song.title}, ${detail}`}
       menu={menu}
       separatorInset={textInset}
-      swipe={{
-        left: menuActionByKey(menu, "add"),
-        right: menuActionByKey(menu, "queue"),
-      }}
+      swipe={{ left: "add", right: "queue" }}
       onPress={onPress}
     >
       <View style={{ width: LEADING }} />

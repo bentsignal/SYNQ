@@ -18,6 +18,7 @@ import type { EqualizerCurve } from "@synq/db";
 
 import { SymbolIcon } from "~/components/symbol-icon";
 import { Text, useTypeScale } from "~/components/text";
+import { announce } from "~/lib/announce";
 import { clipboardAvailable, copyText } from "~/lib/clipboard";
 import { selectionTick } from "~/lib/haptics";
 import { FLAT, presetNamed } from "./curves";
@@ -210,6 +211,7 @@ export function CurveActions({
   function copy() {
     setCopied(true);
     selectionTick();
+    announce("Copied");
     setTimeout(() => setCopied(false), COPIED_MS);
     copyText(curveText(curve, saved?.name ?? presetNamed(curve))).catch(() => {
       setCopied(false);

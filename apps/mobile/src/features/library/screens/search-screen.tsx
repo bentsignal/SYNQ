@@ -101,7 +101,10 @@ function ResultRow({ item }: { item: SearchItem }) {
           className="justify-end px-4 pb-1.5"
           style={{ height: titleHeight(scale) }}
         >
-          <Text className="text-title-2 text-foreground font-bold">
+          <Text
+            accessibilityRole="header"
+            className="text-title-2 text-foreground font-bold"
+          >
             {item.title}
           </Text>
         </View>

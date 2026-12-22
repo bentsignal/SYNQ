@@ -156,10 +156,9 @@ function useRowActions(geometry: QueueGeometry) {
   const slideNextOrder = useSlideNextOrder();
 
   function act(key: string | undefined, action: RowAction) {
-    if (key === undefined || upNextEntry(key) === undefined) return;
+    if (key === undefined || upNextEntry(key) === undefined) return false;
     // Set first: the queue's new order renders before these return.
-    const moves = action !== "delete";
-    slideNextOrder.mark({ moved: moves ? key : null });
+    slideNextOrder.mark({ moved: action === "delete" ? null : key });
     const changed =
       action === "playNext" || action === "addToQueue"
         ? cueQueueEntry(key, action === "playNext" ? "next" : "last")
@@ -167,6 +166,7 @@ function useRowActions(geometry: QueueGeometry) {
           ? removeEntry(key)
           : nudgeInUpNext(key, action === "moveUp" ? -1 : 1);
     if (!changed) slideNextOrder.mark(null);
+    return changed;
   }
 
   const {
@@ -274,7 +274,7 @@ function UpNextRows({
   values: QueueDragValues;
   swipe: QueueSwipeState;
   width: QueueGeometry["width"];
-  onAction: (key: string, action: RowAction) => void;
+  onAction: (key: string, action: RowAction) => boolean;
 }) {
   return (
     <>
@@ -325,7 +325,7 @@ function PooledRow({
   songs: ReadonlyMap<number, SongListItem>;
   values: QueueDragValues;
   swipe: QueueSwipeState;
-  onAction: (key: string, action: RowAction) => void;
+  onAction: (key: string, action: RowAction) => boolean;
 }) {
   const key = useSyncExternalStore(slots.subscribe, () => slots.get(slot));
   const song = key === null ? undefined : songs.get(songIdOf(key));

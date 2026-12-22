@@ -1,4 +1,4 @@
-import { StatusBar, useWindowDimensions, View } from "react-native";
+import { Pressable, StatusBar, useWindowDimensions, View } from "react-native";
 import { GestureDetector } from "react-native-gesture-handler";
 import Animated from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
@@ -46,10 +46,10 @@ function Gap({ share }: { share: number }) {
 }
 
 /**
- * The full player (full screen over the app; swipe down to close): the
- * artwork at the top over its own blurred backdrop, and the rest of the
- * screen spread among the song, the timeline, and the controls, roughly half
- * and half. It's dark in light mode too, like Apple Music's.
+ * The full player (full screen over the app; swipe down or tap the bar to
+ * close): the artwork at the top over its own blurred backdrop, and the rest
+ * of the screen spread among the song, the timeline, and the controls, roughly
+ * half and half. It's dark in light mode too, like Apple Music's.
  */
 export function PlayerScreen() {
   const { height, width } = useWindowDimensions();
@@ -77,7 +77,7 @@ export function PlayerScreen() {
             className="flex-1 pt-3"
             style={{ marginTop: insets.top, paddingBottom: insets.bottom }}
           >
-            <View className="bg-foreground/30 h-1.5 w-10 self-center rounded-full" />
+            <Grabber onPress={() => router.back()} />
             <View className="items-center" style={{ marginTop: ARTWORK_TOP }}>
               <PlayerArtwork
                 artwork={artwork}
@@ -109,6 +109,29 @@ export function PlayerScreen() {
     </PlayerTheme>
   );
 }
+
+/**
+ * The bar at the top, which closes the player when tapped, as in Apple Music:
+ * the way to close it without the swipe down, for VoiceOver ("Close Player,
+ * button"), Voice Control ("Tap Close Player"), and Switch Control. VoiceOver's
+ * escape gesture closes it too (`onAccessibilityEscape` on the screen).
+ */
+function Grabber({ onPress }: { onPress: () => void }) {
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel="Close Player"
+      hitSlop={GRABBER_SLOP}
+      className="self-center"
+      onPress={onPress}
+    >
+      <View className="bg-foreground/30 h-1.5 w-10 rounded-full" />
+    </Pressable>
+  );
+}
+
+/** The bar is 6 pt tall; a finger needs about 44. */
+const GRABBER_SLOP = { bottom: 16, left: 12, right: 12, top: 12 };
 
 function SongTitle({
   song,

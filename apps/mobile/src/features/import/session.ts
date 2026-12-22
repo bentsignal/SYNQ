@@ -3,6 +3,7 @@ import { Alert } from "react-native";
 
 import type { ImportState } from "./queue";
 import { organizeLibrarySoon } from "~/features/library/organize";
+import { announce } from "~/lib/announce";
 import { successFeedback } from "~/lib/haptics";
 import { queryClient } from "~/lib/query-client";
 import {
@@ -11,7 +12,7 @@ import {
   importSong,
   readSource,
 } from "./pipeline";
-import { failureReport } from "./progress";
+import { failureReport, finishedLine } from "./progress";
 import {
   getImportState,
   installImportQueue,
@@ -34,8 +35,10 @@ installImportQueue({
   },
   clearStaging: clearImportStaging,
   discard: discardSource,
-  onFinished: ({ appeared, failed, isImporting, received }) => {
+  onFinished: ({ appeared, failed, imported, isImporting, received }) => {
     organizeLibrarySoon();
+    // The capsule's "12 Songs Imported", for whoever can't see it.
+    announce(finishedLine(imported));
     recordFinishedImport({
       appeared,
       isImporting,

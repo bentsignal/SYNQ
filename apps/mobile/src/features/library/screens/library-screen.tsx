@@ -234,7 +234,10 @@ function LibraryHome() {
             className="justify-end px-4 pb-3"
             style={{ height: headingHeight }}
           >
-            <Text className="text-title-2 text-foreground font-bold">
+            <Text
+              accessibilityRole="header"
+              className="text-title-2 text-foreground font-bold"
+            >
               {row.title}
             </Text>
           </View>

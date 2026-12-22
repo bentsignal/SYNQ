@@ -28,7 +28,7 @@ import {
 } from "./commands";
 import { FloatingRow, RowUnderlays, UpNextRow } from "./queue-list-rows";
 import { songIdOf } from "./queue-model";
-import { QUEUE_HANDLE_WIDTH, QUEUE_ROW_HEIGHT as ROW } from "./queue-row";
+import { QUEUE_HANDLE_WIDTH } from "./queue-row";
 import { createQueueSlots } from "./queue-slots";
 import { SwipeActions } from "./queue-swipe-actions";
 import { useSlideNextOrder } from "./slide-next-order";
@@ -58,7 +58,7 @@ export function QueueList({
 }) {
   const scrollRef = useAnimatedRef<Animated.ScrollView>();
   const geometry = useQueueGeometry(entries.length);
-  const { listTop, scrollY, viewportHeight, width } = geometry;
+  const { listTop, rowHeight: row, scrollY, viewportHeight, width } = geometry;
   const { act, gestures, onListScroll, slideNextOrder, swipe } =
     useRowActions(geometry);
   const { onScrolled, orderShown, slots } = useQueueWindow(entries, geometry);
@@ -110,7 +110,7 @@ export function QueueList({
           {entries.length > 0 && (
             <View
               onLayout={(event) => listTop.set(event.nativeEvent.layout.y)}
-              style={{ height: entries.length * ROW }}
+              style={{ height: entries.length * row }}
             >
               <UpNextRows
                 pool={slots.length}
@@ -128,8 +128,8 @@ export function QueueList({
           <QueueDragDriver
             begin={(index) => {
               "worklet";
-              const y = listTop.get() + (index + 0.5) * ROW - scrollY.get();
-              begin(index, y, ROW / 2);
+              const y = listTop.get() + (index + 0.5) * row - scrollY.get();
+              begin(index, y, row / 2);
               return y;
             }}
             move={move}
@@ -215,7 +215,7 @@ function useListScroll(
 function useReorderGesture({
   begin,
   end,
-  geometry: { count, listTop, scrollY, width },
+  geometry: { count, listTop, rowHeight: row, scrollY, width },
   isIdle,
   move,
   swipe: { index: swipeIndex },
@@ -236,7 +236,7 @@ function useReorderGesture({
         return;
       }
       const offset = touch.y + scrollY.get() - listTop.get();
-      const index = Math.floor(offset / ROW);
+      const index = Math.floor(offset / row);
       // With a row open, a touch only closes it or taps its actions.
       if (swipeIndex.get() !== -1) {
         manager.fail();
@@ -247,7 +247,7 @@ function useReorderGesture({
         manager.fail();
         return;
       }
-      begin(index, touch.y, offset - index * ROW);
+      begin(index, touch.y, offset - index * row);
       manager.activate();
     })
     .onUpdate((event) => move(event.y))

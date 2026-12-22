@@ -47,10 +47,15 @@
   }
 }
 
-/* Apple Human Interface Guidelines text styles at the default size. */
+/*
+ * Apple Human Interface Guidelines text styles at the default size. `Text`
+ * (src/components/text.tsx) scales each as its iOS text style.
+ */
 @theme {
   --text-large-title: 34px;
   --text-title: 28px;
+  /* A root tab's title in its bar (tab-title.tsx), scaled as Title 1. */
+  --text-tab-title: 30px;
   --text-title-2: 22px;
   --text-title-3: 20px;
   --text-headline: 17px;
@@ -59,6 +64,7 @@
   --text-subhead: 15px;
   --text-footnote: 13px;
   --text-caption: 12px;
+  --text-caption-2: 11px;
 }
 
 @utility border-hairline {

@@ -133,7 +133,7 @@ export function AboutSection() {
         onPress={() => openSocial(LINKS.discord)}
       />
       <FieldGroup.SectionFooter>
-        <Text textStyle={{ color: muted, fontSize: 13 }}>{version()}</Text>
+        <Text textStyle={{ color: muted }}>{version()}</Text>
       </FieldGroup.SectionFooter>
     </FormSection>
   );

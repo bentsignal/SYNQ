@@ -1,9 +1,11 @@
+import type { TypeScale } from "~/lib/dynamic-type";
+
 export const CARD_GAP = 16;
 export const CARD_PADDING = 16;
-/** Two lines of footnote text and the gap above them, under a card's artwork. */
-const CARD_TEXT_HEIGHT = 44;
+/** The space between a card's artwork and its text, and under the text. */
+const CARD_TEXT_SPACE = 6;
 
-/** A card's height, from its artwork's size. */
-export function cardHeight(size: number) {
-  return size + CARD_TEXT_HEIGHT;
+/** A card's height: its artwork and two lines of footnote text under it. */
+export function cardHeight(size: number, scale: TypeScale) {
+  return size + 2 * CARD_TEXT_SPACE + scale.lineHeight("footnote", 2);
 }

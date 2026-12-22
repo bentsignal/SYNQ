@@ -27,7 +27,11 @@ class BarSliderView: ExpoView {
     let alpha: CGFloat = traits.accessibilityContrast == .high ? 0.86 : 0.82
     return UIColor(red: 235 / 255, green: 235 / 255, blue: 245 / 255, alpha: alpha)
   }
-  private static let noticeFont = UIFont.systemFont(ofSize: 12)
+  /// Caption 1, scaled with the text size. The bar is a control of fixed
+  /// height, so it stops growing at the largest standard size, and the Large
+  /// Content Viewer shows it bigger, as iOS's own bars do.
+  private static let noticeFont = UIFontMetrics(forTextStyle: .caption1)
+    .scaledFont(for: .systemFont(ofSize: 12))
 
   private let track = CALayer()
   private let fill = CALayer()
@@ -55,6 +59,8 @@ class BarSliderView: ExpoView {
     guard next != notice else { return }
     notice = next
     if let next { noticeLabel.text = next }
+    largeContentTitle = next
+    showsLargeContentViewer = next != nil
     updatePressEnabled()
     let shown = next != nil
     CATransaction.begin()
@@ -92,6 +98,8 @@ class BarSliderView: ExpoView {
     layer.addSublayer(track)
 
     noticeLabel.font = Self.noticeFont
+    noticeLabel.adjustsFontForContentSizeCategory = true
+    noticeLabel.maximumContentSizeCategory = .extraExtraExtraLarge
     noticeLabel.textColor = Self.noticeColor
     noticeLabel.textAlignment = .center
     noticeLabel.lineBreakMode = .byTruncatingTail
@@ -103,9 +111,20 @@ class BarSliderView: ExpoView {
     press.minimumPressDuration = 0
     press.allowableMovement = .greatestFiniteMagnitude
     addGestureRecognizer(press)
+    // At the accessibility sizes a long press on the notice shows it larger.
+    // The press above is off while there's a notice, so the two never meet.
+    addInteraction(UILargeContentViewerInteraction())
+    // The notice's font follows the text size; lay it out again when it does.
+    NotificationCenter.default.addObserver(
+      self, selector: #selector(textSizeChanged),
+      name: UIContentSizeCategory.didChangeNotification, object: nil)
 
     isAccessibilityElement = true
     accessibilityTraits = .adjustable
+  }
+
+  @objc private func textSizeChanged() {
+    setNeedsLayout()
   }
 
   override func layoutSubviews() {

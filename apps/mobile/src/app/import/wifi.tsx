@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
 import { useEffect, useState } from "react";
-import { ActivityIndicator, Pressable, Text, View } from "react-native";
+import { ActivityIndicator, Pressable, View } from "react-native";
 import { Stack, useRouter } from "expo-router";
 import { Toggle } from "@expo/ui/swift-ui";
 import { labelsHidden } from "@expo/ui/swift-ui/modifiers";
@@ -9,6 +9,7 @@ import type { WifiTransferState } from "~/features/import/wifi-transfer";
 import { EmptyState } from "~/components/empty-state";
 import { NativeHost } from "~/components/native-host";
 import { SymbolIcon } from "~/components/symbol-icon";
+import { Text } from "~/components/text";
 import { onTransferStart } from "~/features/import/session";
 import { displayAddress } from "~/features/import/transfer-link";
 import {
@@ -73,7 +74,7 @@ function ComputerRow() {
     <>
       <RowLine />
       <SheetRow>
-        <Text className="text-body text-foreground">Computer</Text>
+        <Text className="text-body text-foreground shrink">Computer</Text>
         <Text
           className={cn(
             "text-body",
@@ -90,7 +91,7 @@ function ComputerRow() {
 function SheetRow({ children }: { children: ReactNode }) {
   return (
     <View
-      className="flex-row items-center justify-between px-4"
+      className="flex-row items-center justify-between gap-3 px-4 py-1.5"
       style={{ minHeight: ROW_HEIGHT }}
     >
       {children}
@@ -155,7 +156,9 @@ export default function ImportWifiScreen() {
         <View className="flex-1 px-4" style={{ paddingTop: CONTENT_TOP }}>
           <Card>
             <SheetRow>
-              <Text className="text-body text-foreground">Allow Transfers</Text>
+              <Text className="text-body text-foreground shrink">
+                Allow Transfers
+              </Text>
               <NativeHost matchContents>
                 <Toggle
                   label="Allow Transfers"
@@ -178,7 +181,7 @@ export default function ImportWifiScreen() {
                     <>
                       <Text
                         selectable
-                        className="text-body text-foreground font-medium tabular-nums"
+                        className="text-body text-foreground shrink font-medium tabular-nums"
                       >
                         {fullAddress(server)}
                       </Text>

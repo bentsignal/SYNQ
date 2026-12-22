@@ -6,7 +6,7 @@ import { EmptyState } from "~/components/empty-state";
 import { ScreenList } from "~/components/screen-list";
 import { TabTitle } from "~/components/tab-title";
 import { artistMenu } from "../collection-menu";
-import { COLLECTION_ROW_HEIGHT, CollectionRow } from "../collection-row";
+import { CollectionRow, useCollectionRowHeight } from "../collection-row";
 import { songCount } from "../format";
 import { openLibraryScreen } from "../links";
 import {
@@ -23,6 +23,7 @@ function Empty({ query }: { query: string }) {
 }
 
 export default function ArtistsScreen() {
+  const rowHeight = useCollectionRowHeight();
   const sort = artistSort.useValue();
   const { items, query, search } = useSearchableList({
     key: ["artists", sort.key, sort.order],
@@ -42,8 +43,8 @@ export default function ArtistsScreen() {
       <ScreenList
         data={items}
         keyExtractor={(artist) => String(artist.id)}
-        getFixedItemSize={() => COLLECTION_ROW_HEIGHT}
-        estimatedItemSize={COLLECTION_ROW_HEIGHT}
+        getFixedItemSize={() => rowHeight}
+        estimatedItemSize={rowHeight}
         ListEmptyComponent={<Empty query={query} />}
         renderItem={({ item }) => (
           <CollectionRow

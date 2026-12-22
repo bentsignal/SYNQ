@@ -8,7 +8,7 @@ import { EmptyState } from "~/components/empty-state";
 import { ScreenList } from "~/components/screen-list";
 import { TabTitle } from "~/components/tab-title";
 import { albumMenu } from "../collection-menu";
-import { COLLECTION_ROW_HEIGHT, CollectionRow } from "../collection-row";
+import { CollectionRow, useCollectionRowHeight } from "../collection-row";
 import { albumDetail } from "../format";
 import { openLibraryScreen } from "../links";
 import {
@@ -49,6 +49,7 @@ function Empty({ query }: { query: string }) {
 }
 
 export default function AlbumsScreen() {
+  const rowHeight = useCollectionRowHeight();
   const sort = albumSort.useValue();
   const { items, query, search } = useSearchableList({
     key: ["albums", sort.key, sort.order],
@@ -67,8 +68,8 @@ export default function AlbumsScreen() {
       <ScreenList
         data={items}
         keyExtractor={(album) => String(album.id)}
-        getFixedItemSize={() => COLLECTION_ROW_HEIGHT}
-        estimatedItemSize={COLLECTION_ROW_HEIGHT}
+        getFixedItemSize={() => rowHeight}
+        estimatedItemSize={rowHeight}
         ListEmptyComponent={<Empty query={query} />}
         renderItem={({ item }) => (
           <CollectionRow

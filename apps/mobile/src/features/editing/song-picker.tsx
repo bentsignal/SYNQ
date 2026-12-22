@@ -1,5 +1,5 @@
 import { useRef, useState, useSyncExternalStore } from "react";
-import { Pressable, Text, View } from "react-native";
+import { Pressable, View } from "react-native";
 import { Stack } from "expo-router";
 
 import type { SongListItem } from "@synq/db";
@@ -12,14 +12,16 @@ import { EmptyState } from "~/components/empty-state";
 import { useNativeColor } from "~/components/native-host";
 import { RowSeparator } from "~/components/row-separator";
 import { ScreenList } from "~/components/screen-list";
+import { Text, useTypeScale } from "~/components/text";
 import { songDetail } from "~/features/library/format";
 import {
   NoResults,
   useSearchableList,
 } from "~/features/library/searchable-list";
-import { SONG_ROW_HEIGHT } from "~/features/library/song-row";
+import { useSongRowHeight } from "~/features/library/song-row";
 import { songSort } from "~/features/library/sort";
 import { selectionTick } from "~/lib/haptics";
+import { songRowLayout } from "~/lib/row-layout";
 import { createSongSelection } from "./song-selection";
 
 type SongSelection = ReturnType<typeof createSongSelection<SongListItem>>;
@@ -43,13 +45,14 @@ export function PickerRow({
     selection.has(song.id),
   );
   const detail = songDetail(song);
+  const { height, titleLines } = songRowLayout(useTypeScale());
   return (
     <Pressable
       accessibilityRole="button"
       accessibilityLabel={`${song.title}, ${detail}`}
       accessibilityState={{ selected: chosen }}
       className="active:bg-fill flex-row items-center"
-      style={{ height: SONG_ROW_HEIGHT, paddingLeft: LEADING }}
+      style={{ height, paddingLeft: LEADING }}
       onPress={() => {
         selectionTick();
         selection.toggle(song);
@@ -61,7 +64,10 @@ export function PickerRow({
         style={{ gap: GAP, marginLeft: GAP }}
       >
         <View className="flex-1">
-          <Text numberOfLines={1} className="text-body text-foreground">
+          <Text
+            numberOfLines={titleLines}
+            className="text-body text-foreground"
+          >
             {song.title}
           </Text>
           <Text numberOfLines={1} className="text-subhead text-muted">
@@ -162,6 +168,7 @@ export function SongPicker({
     createSongSelection<SongListItem>(present),
   );
   const background = useNativeColor("--color-background-elevated");
+  const songRowHeight = useSongRowHeight();
   // Done pops the screen; a second tap must not add them twice.
   const finished = useRef(false);
   const sort = songSort.useValue();
@@ -199,8 +206,8 @@ export function SongPicker({
         data={listed}
         style={{ backgroundColor: background }}
         keyExtractor={(song) => String(song.id)}
-        getFixedItemSize={() => SONG_ROW_HEIGHT}
-        estimatedItemSize={SONG_ROW_HEIGHT}
+        getFixedItemSize={() => songRowHeight}
+        estimatedItemSize={songRowHeight}
         ListEmptyComponent={<Empty query={query} />}
         renderItem={({ item }) => (
           <PickerRow song={item} selection={selection} />

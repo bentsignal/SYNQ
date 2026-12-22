@@ -29,7 +29,7 @@ export function QueueToast() {
       <Image systemName="checkmark" size={12} color={muted} />
       <Text
         modifiers={[
-          font({ size: 13, weight: "medium" }),
+          font({ textStyle: "footnote", weight: "medium" }),
           foregroundStyle(foreground),
         ]}
       >
@@ -37,7 +37,7 @@ export function QueueToast() {
       </Text>
       <Text
         modifiers={[
-          font({ size: 13, weight: "medium" }),
+          font({ textStyle: "footnote", weight: "medium" }),
           foregroundStyle(muted),
         ]}
       >

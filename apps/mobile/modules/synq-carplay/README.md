@@ -15,6 +15,19 @@ nothing; and the pressed look can't be changed. A car shows only
 so many rows (`CPListTemplate.maximumItemCount`), so a long Songs list stops
 there, but Shuffle and a tap still play every song.
 
+## Like on the lock screen
+
+The module also registers `MPRemoteCommandCenter.likeCommand` at launch
+(`NowPlayingLike.swift`), for the system's Now Playing controls on the lock
+screen and in Control Center. It likes and unlikes the song playing through
+`CarPlayPlayer.toggleLike`, so it writes as CarPlay does and JavaScript
+refreshes the same way. Its on state (`isActive`) is reread when the song
+changes, when the app leaves the foreground (a like made in the app), and
+after any native write (`LibraryChanges`, which CarPlay's heart follows
+too). It stays off while nothing plays and before Liked Songs
+exists. Nothing in JavaScript calls it, so binaries without it lose only
+the button.
+
 ## Without JavaScript
 
 CarPlay often launches the app in the background with the phone locked, and
@@ -22,11 +35,12 @@ React Native starts only when the phone's window scene connects. So the
 CarPlay scene (`CarPlaySceneDelegate`, registered by
 `plugins/with-carplay.cjs`) never touches JavaScript:
 
-- `LibraryReader.swift` reads `Documents/SQLite/library.db` with SQLite,
-  opening it per call (a backup restore replaces the file). Its one write is
-  a like, made as `setSongLiked` makes it, plus `last_played_at` for Recents.
-  It never creates Liked Songs: JavaScript does that after the first
-  launch's 2.5.2 import.
+- `LibraryReader.swift` reads `Documents/SQLite/library.db` through the
+  store native code shares (`LibraryStore` in `modules/synq-library`),
+  opening it per call (a backup restore replaces the file). A like is the
+  store's (`LibraryStore.setLiked`, made as `setSongLiked` makes it); its own
+  one write is `last_played_at` for Recents. When Siri, Shortcuts, or the lock
+  screen like the song playing, Now Playing's heart follows (`LibraryChanges`).
 - `CarPlayPlayer.swift` plays through the app's one engine
   (`PlaybackHub.shared` in `@synq/audio`), with track ids like `12:c1` (a
   colon, so they never collide with JavaScript's `12.1a`). It keeps the
@@ -46,8 +60,11 @@ opens, when JavaScript takes the queue over and applies them).
 `src/features/player/car-play.ts` listens to this module's events:
 `session` (CarPlay started a queue or reshuffled it) hands JavaScript the
 session and native's keys, and it takes the queue over (`adoptSession`), so
-the song playing carries on; `library` refreshes the library queries.
-While it listens, JavaScript saves the session and native doesn't.
+the song playing carries on. CarPlay's writes to the library refresh its
+queries through `SynqLibrary`'s `change` event (`native-changes.ts`).
+While it listens, JavaScript saves the session and native doesn't. A
+reload makes a new module that starts listening before the old one is torn
+down, so only the module listening last can detach.
 
 At launch, `restoreSession` asks native for its queue first: if it holds the
 session's songs (CarPlay played before React Native started), JavaScript

@@ -31,6 +31,43 @@ with Increase Contrast; `subtle` is at least 3:1 (4.5:1).
 `synq/no-hard-coded-color` keeps colors out of components: use a class
 (`text-muted`) or `useNativeColor("--color-muted")` for native views.
 
+## Text size
+
+SYNQ is usable at every text size, up to the largest accessibility size
+(AX5), and follows Apple's apps in how it gets there.
+
+- **Text scales as its iOS text style.** React Native text is `Text` from
+  `src/components/text.tsx`, never React Native's own: its `text-*` class
+  (`text-body`, `text-subhead`, ...) sets the iOS text style
+  (`dynamicTypeRamp`), so at AX5 Body is 53 pt and a Large Title 60 pt, as in
+  Apple's apps, where one factor for every size would make the title 121 pt.
+  SwiftUI text uses `font({ textStyle })`; native text uses
+  `UIFontMetrics` with `adjustsFontForContentSizeCategory`.
+- **Rows grow with their text, and lists still lay them out by height.**
+  Lists place rows without measuring them, so a row's height comes from the
+  text size: `useTypeScale()` knows each style's size at the person's text
+  size (`src/lib/dynamic-type.ts`, the same table `UIFontMetrics` scales by),
+  and each row has a layout function (`songRowLayout`, `collectionRowLayout`,
+  `queueRowLayout`) that every row and its list share. At the default size the
+  heights are what they always were (64, 72, 60 pt).
+- **At the accessibility sizes, layouts reflow.** Titles get a second line,
+  the Library tab's cards become rows in one column, Play and Shuffle stack,
+  the equalizer's upright sliders become sliders across with their names, and
+  checklists put the detail under the name. The player's artwork gives up the
+  room its bigger text needs.
+- **Bars stop at the largest standard size**, as iOS's tab bar does: the
+  mini player, a root tab's title, the floating capsules, and the volume
+  bar's notice grow only to xxxLarge (`Text`'s `bar`). The capsules, the
+  notice, and the player's buttons (which keep their size) show their names
+  in the Large Content Viewer on a long press at the accessibility sizes. The
+  mini player doesn't, as Music's doesn't: it sits in the tab bar, and a
+  viewer of its own flickered there on a phone.
+- **iOS's paste control draws nothing unless it has room around its label**,
+  which grows with the text size: the equalizer's buttons leave 22 pt
+  (`curve-actions.tsx`).
+- Lint enforces it (`synq/scaled-text`, `synq/derived-row-height`), and
+  `perf/text-size.perf.tsx` renders the rows at every size iOS offers.
+
 ## Shared pieces
 
 - **Artwork**: `expo-image` of `cover_small.jpg` in lists and
@@ -42,7 +79,8 @@ with Increase Contrast; `subtle` is at least 3:1 (4.5:1).
   circles. A 0.5 px stroke over the art keeps dark artwork off the
   background; nothing sits behind or around the art, so its edge is the
   component's edge.
-- **Song row** (fixed 64 pt, for the list's estimated size): 48 pt
+- **Song row** (64 pt at the default text size, taller as text grows; see
+  Text size): 48 pt
   artwork, title (`text-body`) over `artist · album` (`text-subhead
   muted`), trailing `ellipsis` button opening the song menu; long press
   opens the same actions as a context menu. The playing song's title is

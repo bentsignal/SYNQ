@@ -22,7 +22,7 @@ import { albumCount, dotted, songCount } from "../format";
 import { useIdParam } from "../params";
 import { PlayShuffleButtons } from "../play-shuffle-buttons";
 import { useLibraryQuery } from "../queries";
-import { SONG_ROW_HEIGHT, SongRow } from "../song-row";
+import { SongRow, useSongRowHeight } from "../song-row";
 
 function ArtistMenu({ artist }: { artist: ArtistListItem }) {
   return (
@@ -75,6 +75,7 @@ function ArtistHeader({
 
 function Artist({ detail }: { detail: ArtistDetail }) {
   const { artist, songs } = detail;
+  const songRowHeight = useSongRowHeight();
   const header = useHeaderTitle("artist");
   const empty = songs.length === 0 && detail.albums.length === 0;
   const bare = empty && artist.artwork === null;
@@ -92,8 +93,8 @@ function Artist({ detail }: { detail: ArtistDetail }) {
       <ScreenList
         data={songs}
         keyExtractor={(song) => String(song.id)}
-        getFixedItemSize={() => SONG_ROW_HEIGHT}
-        estimatedItemSize={SONG_ROW_HEIGHT}
+        getFixedItemSize={() => songRowHeight}
+        estimatedItemSize={songRowHeight}
         scrollEventThrottle={32}
         onScroll={header.onScroll}
         ListHeaderComponent={

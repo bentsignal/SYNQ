@@ -12,9 +12,8 @@ Pod::Spec.new do |s|
   s.dependency 'ExpoModulesCore'
   # The playback engine, shared with JavaScript.
   s.dependency 'SynqAudio'
-  # SQLite3's header only: the symbols resolve to expo-sqlite's copy, already
-  # linked into the app, so one SQLite in the process takes the file locks.
-  s.dependency 'ExpoSQLite'
+  # The library database, shared with CarPlay (modules/synq-library).
+  s.dependency 'SynqLibrary'
 
   s.source_files = '**/*.swift'
   s.frameworks = 'Intents'

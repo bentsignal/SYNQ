@@ -3,7 +3,11 @@ import { Platform, Pressable, View } from "react-native";
 import Animated, { FadeInDown, FadeOutDown } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { HStack } from "@expo/ui/swift-ui";
-import { glassEffect, padding } from "@expo/ui/swift-ui/modifiers";
+import {
+  dynamicTypeSize,
+  glassEffect,
+  padding,
+} from "@expo/ui/swift-ui/modifiers";
 
 import { NativeHost, useNativeColor } from "./native-host";
 
@@ -31,6 +35,9 @@ function Capsule({ children }: { children: ReactNode }) {
         <HStack
           spacing={7}
           modifiers={[
+            // It sits on the bars, so its text grows as theirs does: to the
+            // largest standard size (`Text`'s `bar`).
+            dynamicTypeSize({ max: "xxxLarge" }),
             padding({ horizontal: 14, vertical: 9 }),
             // Tinted, so the line stays readable over a list of songs.
             glassEffect({
@@ -78,6 +85,8 @@ export function FloatingCapsule({
         <Pressable
           accessibilityRole="button"
           accessibilityLabel={label}
+          accessibilityShowsLargeContentViewer
+          accessibilityLargeContentTitle={label}
           hitSlop={8}
           className="active:opacity-70"
           onPress={onPress}

@@ -22,6 +22,10 @@ const CONTROL_SLOP = { bottom: 6, top: 6 };
  * The tab bar's bottom accessory: what's playing, with previous, play/pause,
  * and next; a tap opens the player. Inline (the tab bar minimized while
  * scrolling) there's less room, so it drops the artist line and previous.
+ * The accessory is a bar of fixed height, so its text grows only to the
+ * largest standard size, as Music's mini player does. It has no Large Content
+ * Viewer: on a phone, one flickered under a long press, likely against the
+ * tab bar's own, which it sits in.
  */
 export function MiniPlayer() {
   const placement = NativeTabs.BottomAccessory.usePlacement();
@@ -47,6 +51,7 @@ export function MiniPlayer() {
           <MarqueeText
             key={`title-${entryKey}`}
             text={shown.title}
+            bar
             active={focused && !shown.empty}
             className={cn(
               "text-footnote",
@@ -57,6 +62,7 @@ export function MiniPlayer() {
             <MarqueeText
               key={`artist-${entryKey}`}
               text={shown.subtitle}
+              bar
               active={focused}
               className="text-caption text-muted"
             />

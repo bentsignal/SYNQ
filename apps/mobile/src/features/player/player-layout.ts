@@ -41,8 +41,20 @@ export const PLAYER_GAPS = {
 };
 export const PLAYER_GAP_MIN = 6;
 
-export function playerArtworkSize(windowWidth: number, windowHeight: number) {
+/**
+ * The artwork's side. `textGrowth` is how much taller the song's title, artist,
+ * and times are than at the default text size: the artwork gives that up, so
+ * at large text sizes the controls keep their room.
+ */
+export function playerArtworkSize(
+  windowWidth: number,
+  windowHeight: number,
+  textGrowth = 0,
+) {
   return Math.round(
-    Math.min(windowWidth - ARTWORK_INSET * 2, windowHeight * ARTWORK_MAX_SHARE),
+    Math.min(
+      windowWidth - ARTWORK_INSET * 2,
+      windowHeight * ARTWORK_MAX_SHARE - textGrowth,
+    ),
   );
 }

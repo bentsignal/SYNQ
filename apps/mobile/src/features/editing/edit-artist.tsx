@@ -8,9 +8,10 @@ import { getArtist, renameArtist } from "@synq/db";
 import type { ArtworkChange } from "./artwork-change";
 import { NativeHost } from "~/components/native-host";
 import { TextInput } from "~/components/text-input";
-import { tryWrite } from "~/features/library/actions";
+import { trySave } from "~/features/library/actions";
 import { useIdParam } from "~/features/library/params";
 import { useLibraryQuery } from "~/features/library/queries";
+import { FormSection } from "~/features/settings/form";
 import { KEEP_ARTWORK, saveArtworkChange } from "./artwork-change";
 import { ArtworkField } from "./artwork-field";
 import { SheetToolbar } from "./sheet-toolbar";
@@ -22,7 +23,7 @@ function Form({ artist }: { artist: ArtistListItem }) {
   const [artwork, setArtwork] = useState<ArtworkChange>(KEEP_ARTWORK);
   function save() {
     if (name.trim() !== artist.name) {
-      const renamed = tryWrite("Couldn't Rename Artist", (db) =>
+      const renamed = trySave("Couldn't Rename Artist", (db) =>
         renameArtist(db, artist.id, name),
       );
       if (renamed === undefined) return;
@@ -48,14 +49,14 @@ function Form({ artist }: { artist: ArtistListItem }) {
               onChange={setArtwork}
             />
           </FieldGroup.Section>
-          <FieldGroup.Section title="Name">
+          <FormSection title="Name">
             <TextInput
               defaultValue={artist.name}
               placeholder="Artist Name"
               autoCapitalize="words"
               onChangeText={setTyped}
             />
-          </FieldGroup.Section>
+          </FormSection>
         </FieldGroup>
       </NativeHost>
     </>

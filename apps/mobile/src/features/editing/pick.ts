@@ -6,7 +6,12 @@ import { createArtist } from "@synq/db";
  * album says whether it has a cover, so a song's sheet can show the one it'll use.
  */
 export type Pick =
-  | { id: number; name: string; artworkVersion?: number | null }
+  | {
+      id: number;
+      name: string;
+      artworkVersion?: number | null;
+      artworkPath?: string | null;
+    }
   | { name: string };
 
 export function pickKey(pick: Pick) {

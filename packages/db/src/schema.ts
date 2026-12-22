@@ -28,7 +28,8 @@ import type { LegacySettings } from "./legacy/settings.ts";
 import type { LegacyImportWarning } from "./legacy/types.ts";
 
 /**
- * A song is one audio file under `Documents/library/{id}/`.
+ * A song is one audio file, `Documents/Songs/{Artist} - {Title}.{ext}`
+ * (docs/rewrite.md → On disk).
  *
  * `file_path` is relative to `Documents/` because the app container path
  * changes across updates. It is null only for rows imported from 2.5.2
@@ -44,6 +45,8 @@ export const songs = sqliteTable(
     durationMs: integer("duration_ms").notNull().default(0),
     /** Null when the song has no artwork of its own; otherwise a cache-busting number. */
     artworkVersion: integer("artwork_version"),
+    /** Its cover (see `artworkPath` in library/artwork.ts). */
+    artworkPath: text("artwork_path"),
     /**
      * Whether its album's cover comes before its own artwork. Off, it shows only
      * its own (docs/rewrite.md → Song artwork).
@@ -70,6 +73,8 @@ export const artists = sqliteTable(
     id: integer("id").primaryKey({ autoIncrement: true }),
     name: text("name").notNull(),
     artworkVersion: integer("artwork_version"),
+    /** Its photo (see `artworkPath` in library/artwork.ts). */
+    artworkPath: text("artwork_path"),
     addedAt: integer("added_at").notNull(),
     /** When it was last started from here; null until then (docs/rewrite.md → Home). */
     lastPlayedAt: integer("last_played_at"),
@@ -87,6 +92,8 @@ export const albums = sqliteTable(
     name: text("name").notNull(),
     year: integer("year"),
     artworkVersion: integer("artwork_version"),
+    /** Its cover (see `artworkPath` in library/artwork.ts). */
+    artworkPath: text("artwork_path"),
     addedAt: integer("added_at").notNull(),
     /** When it was last started from here; null until then (docs/rewrite.md → Home). */
     lastPlayedAt: integer("last_played_at"),
@@ -170,6 +177,8 @@ export const playlists = sqliteTable(
     name: text("name").notNull(),
     kind: text("kind", { enum: playlistKinds }).notNull().default("user"),
     artworkVersion: integer("artwork_version"),
+    /** Its cover (see `artworkPath` in library/artwork.ts). */
+    artworkPath: text("artwork_path"),
     createdAt: integer("created_at").notNull(),
     updatedAt: integer("updated_at").notNull(),
     /** When it was last started from here; null until then (docs/rewrite.md → Home). */
@@ -266,6 +275,42 @@ export const albumEqualizers = sqliteTable(
   ],
 );
 
+export const fileMoveKinds = ["move", "cover"] as const;
+export type FileMoveKind = (typeof fileMoveKinds)[number];
+
+export const fileMoveTables = [
+  "songs",
+  "albums",
+  "artists",
+  "playlists",
+] as const;
+export type FileMoveTable = (typeof fileMoveTables)[number];
+
+export const fileMoveColumns = ["file_path", "artwork_path"] as const;
+export type FileMoveColumn = (typeof fileMoveColumns)[number];
+
+/**
+ * Files being moved to their names (library/organize.ts). A row is written in
+ * the same transaction that points its library row at `to_path`, and deleted
+ * once the file is there, so a move the app didn't live to finish is finished
+ * or undone on the next launch. `move` renames `from_path` to `to_path`;
+ * `cover` combines a 2.5.2-style pair (`cover_full.jpg` and `cover_small.jpg`
+ * in the folder `from_path`) into the one file `to_path`.
+ */
+export const fileMoves = sqliteTable(
+  "file_moves",
+  {
+    id: integer("id").primaryKey({ autoIncrement: true }),
+    tableName: text("table_name", { enum: fileMoveTables }).notNull(),
+    rowId: integer("row_id").notNull(),
+    columnName: text("column_name", { enum: fileMoveColumns }).notNull(),
+    kind: text("kind", { enum: fileMoveKinds }).notNull(),
+    fromPath: text("from_path").notNull(),
+    toPath: text("to_path").notNull(),
+  },
+  (t) => [check("file_moves_kind_check", sql`${t.kind} IN ('move', 'cover')`)],
+);
+
 /** Where an import came from: the 2.5.2 install being upgraded, or a 2.5.2 backup zip. */
 export type LegacyImportSource = "install" | "backup";
 
@@ -311,3 +356,4 @@ export type PlaylistSong = typeof playlistSongs.$inferSelect;
 export type LegacyImportRow = typeof legacyImport.$inferSelect;
 export type SongEqualizerRow = typeof songEqualizers.$inferSelect;
 export type AlbumEqualizerRow = typeof albumEqualizers.$inferSelect;
+export type FileMove = typeof fileMoves.$inferSelect;

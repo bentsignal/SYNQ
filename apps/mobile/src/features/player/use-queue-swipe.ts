@@ -10,7 +10,6 @@ import { scheduleOnRN } from "react-native-worklets";
 
 import type { QueueGeometry } from "./use-queue-geometry";
 import { lightImpact } from "~/lib/haptics";
-import { QUEUE_ROW_HEIGHT as ROW } from "./queue-row";
 import {
   ACTION_SIZE,
   actionAt,
@@ -231,7 +230,7 @@ function opens(distance: number, opened: number, towardEdge: number) {
 /** A row follows a sideways drag, and settles where letting go leaves it. */
 function swipePan(
   { armed, index, start, x }: SwipeValues,
-  { count, listTop, scrollY, width }: QueueGeometry,
+  { count, listTop, rowHeight, scrollY, width }: QueueGeometry,
   { arm, close, closeAndCue, open, slideOffAndRemove }: SwipeMotions,
 ) {
   function settle(row: number, velocityX: number) {
@@ -256,7 +255,7 @@ function swipePan(
     .failOffsetY([-10, 10])
     .onStart((event) => {
       const offset = event.y + scrollY.get() - listTop.get();
-      const at = Math.floor(offset / ROW);
+      const at = Math.floor(offset / rowHeight);
       const row = offset >= 0 && at < count.get() ? at : -1;
       start.set(row !== -1 && row === index.get() ? x.get() : 0);
       if (row !== index.get()) arm(0);
@@ -286,7 +285,7 @@ function swipePan(
  */
 function rowTap(
   values: SwipeValues,
-  { count, listTop, scrollY, width }: QueueGeometry,
+  { count, listTop, rowHeight, scrollY, width }: QueueGeometry,
   { close, closeAndCue, slideOffAndRemove }: SwipeMotions,
   play: (index: number) => void,
 ) {
@@ -295,7 +294,7 @@ function rowTap(
   function rowAt(y: number) {
     "worklet";
     const offset = y + scrollY.get() - listTop.get();
-    const row = Math.floor(offset / ROW);
+    const row = Math.floor(offset / rowHeight);
     return offset >= 0 && row < count.get() ? row : -1;
   }
 

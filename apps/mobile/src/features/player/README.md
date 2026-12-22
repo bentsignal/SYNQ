@@ -66,11 +66,12 @@ is the same. Its Play Next songs are the cued run. Songs it added with Add to
 Queue can't be told from the list, so they stay where they are, at the end. A
 flagged entry that isn't in the unbroken run is inert until the run reaches it.
 
-## Siri
+## Siri and Shortcuts
 
 `modules/synq-siri` handles SiriKit's `INPlayMediaIntent` in the app ("Play
 Road Trip in SYNQ", "Shuffle my liked songs in SYNQ", "Play SYNQ"), on the lock
-screen and with the app closed. iOS can launch the app in the background for
+screen and with the app closed. Likes, adding to playlists, and SYNQ's
+Shortcuts actions are in its README. iOS can launch the app in the background for
 it, where React Native doesn't start (it starts with the phone's window scene),
 so Siri plays natively: it reads `library.db` and the stored session straight
 from SQLite, matches the request loosely (case, accents, punctuation, a leading
@@ -86,7 +87,8 @@ over (`adoptExternalPlay`) when the player starts, or on the `external` event
 while it runs: the queue keeps native's keys (`withEntryKeys`), so giving native
 the queue again changes nothing audible and adds the equalizers, which the
 native queue lacks until then. `synqDev.siri.play(type, name)` runs a request
-through all of it in a simulator, which can't talk to Siri.
+through all of it in a simulator, which can't talk to Siri; `like`, `add`,
+and `action` do the same for the rest.
 
 ## Startup
 
@@ -102,7 +104,8 @@ there is one, instead of restoring the session.
   fit, on the UI thread, in the player and the mini player. See
   [Marquee](#marquee).
 - `icon-button.tsx`: every control in the player and the mini player.
-- `player-screen.tsx` (route `/player`, a modal sheet): backdrop, artwork
+- `player-screen.tsx` (route `/player`, full screen over the tabs as a
+  transparent modal, closed by `use-dismiss-drag.ts`'s swipe down): backdrop, artwork
   (eases to 85% when paused), title, like and
   menu, `scrubber.tsx`, `player-controls.tsx` (transport, shuffle, repeat,
   AirPlay via `RoutePickerButton`, queue), `volume-slider.tsx`. The sizes and
@@ -223,7 +226,13 @@ colors it chooses instead, so the ring carries the backdrop.
   fades). The shader is compiled from source at run time, off the main thread,
   so the pod needs no Metal resource bundle.
 - Binaries without the module keep `GradientBackdrop`, the gradient of the
-  cover's average colors (`backdrop-colors.ts`, `ArtworkColors.swift`).
+  cover's average colors (`backdrop-colors.ts`, `ArtworkColors.swift`),
+  under the same cap.
+- The cap (`PLAYER_BACKDROP_MAX_LUMINANCE` in `preferences/palette.ts`)
+  keeps white at 7:1 over the backdrop, and the player's own brighter gray
+  (`PlayerTheme`) at 4.5:1. With Increase Contrast, `player-backdrop.tsx`
+  dims every color to a lower cap, for 7:1. The player is dark in light
+  mode too, as Apple Music's is.
 
 ### Choosing colors
 

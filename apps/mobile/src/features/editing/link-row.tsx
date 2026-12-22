@@ -39,7 +39,7 @@ export function LinkRow({
           <Image
             systemName="chevron.right"
             size={13}
-            color={muted ?? "gray"}
+            color={muted ?? "secondary"}
             modifiers={[accessibilityHidden(true)]}
           />
         </HStack>

@@ -31,8 +31,7 @@ export function saveArtworkChange(
     }
     return;
   }
-  void writeArtwork({ id, kind, uri: change.uri, width: change.width }).then(
-    onWritten,
-    () => failed("Couldn't Save Artwork"),
+  void writeArtwork({ id, kind, uri: change.uri }).then(onWritten, () =>
+    failed("Couldn't Save Artwork"),
   );
 }

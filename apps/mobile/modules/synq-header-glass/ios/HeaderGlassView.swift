@@ -15,6 +15,14 @@ final class HeaderGlassView: ExpoView {
   private static let scrolledPast: CGFloat = 0.5
   /// A page's scroll view can arrive after this view, or be replaced.
   private static let searchInterval: TimeInterval = 0.25
+  /// The faint line under the glass: light on dark, dark on light, and
+  /// stronger with Increase Contrast.
+  private static let hairlineColor = UIColor { traits in
+    let alpha: CGFloat = traits.accessibilityContrast == .high ? 0.3 : 0.12
+    return traits.userInterfaceStyle == .light
+      ? UIColor.black.withAlphaComponent(alpha)
+      : UIColor.white.withAlphaComponent(alpha)
+  }
 
   private let glass = UIVisualEffectView(effect: nil)
   private let hairline = UIView()
@@ -27,7 +35,7 @@ final class HeaderGlassView: ExpoView {
     super.init(appContext: appContext)
     isUserInteractionEnabled = false
     isAccessibilityElement = false
-    hairline.backgroundColor = UIColor.white.withAlphaComponent(0.12)
+    hairline.backgroundColor = Self.hairlineColor
     hairline.alpha = 0
     addSubview(glass)
     addSubview(hairline)
@@ -97,7 +105,7 @@ final class HeaderGlassView: ExpoView {
     UIView.animate(
       withDuration: Self.fadeDuration, delay: 0, options: [.beginFromCurrentState, .curveEaseInOut]
     ) {
-      self.glass.effect = next ? UIBlurEffect(style: .systemUltraThinMaterialDark) : nil
+      self.glass.effect = next ? UIBlurEffect(style: .systemUltraThinMaterial) : nil
       self.hairline.alpha = next ? 1 : 0
     }
   }

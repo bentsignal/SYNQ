@@ -1,7 +1,13 @@
-/** The ids and files a merge plan takes up, and never one that's in use. */
+/**
+ * The ids and files a merge plan takes up, and never one that's in use. A
+ * backup's files land in their rows' id folders, as an import's do, and
+ * `organizeLibraryFiles` names them after the merge.
+ */
 import type { ArtworkKind } from "../library/artwork.ts";
 import type { PathIndex } from "./file-index.ts";
-import { artworkDir, artworkPath } from "../library/artwork.ts";
+import { artworkDir, legacyArtworkPath } from "../library/artwork.ts";
+import { LIBRARY_FOLDERS } from "../library/file-names.ts";
+import { libraryPath } from "./match-songs.ts";
 
 export interface MergeFileMove {
   from: string;
@@ -18,9 +24,35 @@ export interface MergeIds {
 interface WithCovers {
   id: number;
   artworkVersion: number | null;
+  artworkPath: string | null;
+}
+
+/** A row's cover columns, as a merge gives it its files. */
+export interface MergeCover {
+  artworkVersion: number | null;
+  artworkPath: string | null;
 }
 
 const COVER_SIZES = ["full", "small"] as const;
+
+/** A named cover's file in an id folder, until it's named again. */
+const COVER_FILE = "cover.jpg";
+
+const legacyFolders = {
+  song: "library",
+  album: "albums",
+  artist: "artists",
+  playlist: "playlists",
+} as const satisfies Record<ArtworkKind, string>;
+
+/** A backup row's cover file, if its path is one SYNQ writes. */
+export function coverFilePath(kind: ArtworkKind, row: WithCovers) {
+  return libraryPath(
+    row.artworkPath,
+    LIBRARY_FOLDERS[kind],
+    legacyFolders[kind],
+  );
+}
 
 function lastSegment(path: string) {
   return path.slice(path.lastIndexOf("/") + 1);
@@ -37,7 +69,11 @@ export class PlanFiles {
   /** Folders that don't exist yet, whose contents are all this merge's. */
   readonly newFolders = new Set<string>();
   /** Existing rows given covers. */
-  readonly artworkFills = new Array<{ kind: ArtworkKind; id: number }>();
+  readonly artworkFills = new Array<{
+    kind: ArtworkKind;
+    id: number;
+    artworkPath: string | null;
+  }>();
   readonly ids: MergeIds;
   readonly #fs: PathIndex;
   readonly #targets = new Set<string>();
@@ -69,23 +105,36 @@ export class PlanFiles {
     this.move(from, to);
   }
 
+  /** A backup row's cover files, and their names in an id folder. */
   #covers(kind: ArtworkKind, row: WithCovers) {
     if (row.artworkVersion === null) return [];
-    return COVER_SIZES.filter((size) =>
-      this.#fs.exists("backup", artworkPath({ id: row.id, kind }, size)),
-    );
+    if (row.artworkPath !== null) {
+      const path = coverFilePath(kind, row);
+      return path !== null && this.#fs.exists("backup", path)
+        ? [{ from: path, name: COVER_FILE }]
+        : [];
+    }
+    return COVER_SIZES.map((size) => ({
+      from: legacyArtworkPath({ id: row.id, kind }, size),
+      name: `cover_${size}.jpg`,
+    })).filter(({ from }) => this.#fs.exists("backup", from));
   }
 
-  /** Moves a backup row's covers to its new id; returns the version it gets. */
+  /** The cover columns of a row whose files were just moved to `dir`. */
+  #cover(row: WithCovers, dir: string, moved: number): MergeCover {
+    if (moved === 0) return { artworkPath: null, artworkVersion: null };
+    return {
+      artworkPath: row.artworkPath === null ? null : `${dir}/${COVER_FILE}`,
+      artworkVersion: row.artworkVersion,
+    };
+  }
+
+  /** Moves a backup row's covers to its new id; returns its cover columns. */
   newCovers(kind: ArtworkKind, row: WithCovers, id: number) {
-    const sizes = this.#covers(kind, row);
-    for (const size of sizes) {
-      this.move(
-        artworkPath({ id: row.id, kind }, size),
-        artworkPath({ id, kind }, size),
-      );
-    }
-    return sizes.length === 0 ? null : row.artworkVersion;
+    const dir = artworkDir(kind, id);
+    const covers = this.#covers(kind, row);
+    for (const { from, name } of covers) this.move(from, `${dir}/${name}`);
+    return this.#cover(row, dir, covers.length);
   }
 
   /**
@@ -95,20 +144,18 @@ export class PlanFiles {
   fillCovers(kind: ArtworkKind, row: WithCovers, existing: WithCovers) {
     const key = `${kind}:${String(existing.id)}`;
     if (existing.artworkVersion !== null || this.#filled.has(key)) return false;
-    const sizes = this.#covers(kind, row);
-    const inTheWay = COVER_SIZES.some((size) =>
-      this.#fs.exists("library", artworkPath({ id: existing.id, kind }, size)),
+    const covers = this.#covers(kind, row);
+    const dir = artworkDir(kind, existing.id);
+    const inTheWay = [COVER_FILE, "cover_full.jpg", "cover_small.jpg"].some(
+      (name) => this.#fs.exists("library", `${dir}/${name}`),
     );
-    if (sizes.length === 0 || inTheWay) return false;
+    if (covers.length === 0 || inTheWay) return false;
     this.#filled.add(key);
-    for (const size of sizes) {
-      this.#moveIntoExisting(
-        artworkDir(kind, existing.id),
-        artworkPath({ id: row.id, kind }, size),
-        artworkPath({ id: existing.id, kind }, size),
-      );
+    for (const { from, name } of covers) {
+      this.#moveIntoExisting(dir, from, `${dir}/${name}`);
     }
-    this.artworkFills.push({ id: existing.id, kind });
+    const { artworkPath } = this.#cover(row, dir, covers.length);
+    this.artworkFills.push({ artworkPath, id: existing.id, kind });
     return true;
   }
 

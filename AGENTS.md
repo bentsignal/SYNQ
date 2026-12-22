@@ -30,9 +30,17 @@ preferences, and the app icon.
 - A schema change is a migration on top of the last one (`pnpm db:generate`
   in `packages/db`), with a test that runs it on a database from before it.
   Data a migration changes or drops is a decision for Shawn, in the PR.
-- Audio and artwork stay where they are under `Documents/`, stored as paths
-  relative to `Documents/`. Never move, rename, or delete them, except by
-  deleting what they belong to.
+- **People can see every file SYNQ stores.** The app keeps everything it
+  stores in `Documents/`, which the Files app shows: no hidden folders, no
+  files in `Library/Application Support/`, and no derived copies (such as
+  thumbnails) kept where Files can't see them. Only short-lived work, like
+  an import or export in progress, goes in the cache.
+- Audio and artwork live under `Documents/`, named for what they hold
+  (`Songs/{Artists} - {Title}.mp3`, `Album Covers/...`), stored as paths
+  relative to `Documents/`. Only the organizer
+  (`packages/db/src/library/organize.ts`) moves or renames them, through
+  its journal, to match those names. Never change a file's contents, and
+  never delete one except by deleting what it belongs to.
 - Alternate app icon names (`icon-blue`, `icon-mint`, ...) never change:
   iOS remembers the choice by name (`apps/mobile/assets/icons/README.md`).
 

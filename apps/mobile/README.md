@@ -137,8 +137,9 @@ profile (the team's registered iPhones).
 - `src/components`, `src/lib`: shared components and helpers.
   `lib/query-client.ts` is the one TanStack Query cache the library reads
   through.
-- `src/global.css`: the theme tokens (always dark; the accent defaults to
-  2.5.2's blue, `#77adf8`).
+- `src/features/preferences/palette.ts`: every color, light and dark, at
+  standard contrast and with Increase Contrast, for each theme accent;
+  `src/global.css` holds the standard values the app starts with.
 - `plugins/with-ios-scene-lifecycle.cjs`: adopts the UIScene life cycle
   that the iOS 27 SDK requires. Expo SDK 58 does this in its template;
   remove the plugin when upgrading.
@@ -159,8 +160,10 @@ profile (the team's registered iPhones).
 - Native first: native tabs and stacks, large titles, `Stack.Toolbar`
   menus, `Stack.SearchBar`, SwiftUI lists and forms, SF Symbols. No PNG
   icons.
-- Always dark, one pastel accent used sparingly (docs/rewrite.md → UI
-  direction).
+- Light and dark, following the system, with one pastel accent used
+  sparingly (docs/rewrite.md → UI direction). Colors come only from the
+  theme tokens (`synq/no-hard-coded-color`), which meet WCAG contrast in
+  every mode (`palette.test.ts`).
 - Nothing pops in. Anything that loads shows nothing until it is ready and
   then fades in.
 - Liquid Glass never sits under a parent whose opacity is below 1: no fade,
@@ -176,4 +179,5 @@ profile (the team's registered iPhones).
 - A result that only shows visually (a toast, a row that quietly changes)
   is also said with `announce` (`src/lib/announce.ts`).
 - Sheets close with VoiceOver's escape gesture (`sheetLayout` in
-  `src/app/_layout.tsx`), and the player's grabber is a Close Player button.
+  `src/app/_layout.tsx`; the player handles its own), and the player's
+  grabber is a Close Player button.

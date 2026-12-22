@@ -17,7 +17,7 @@ import type { Download } from "../engine";
 import { NativeHost, useNativeColor } from "~/components/native-host";
 import { SymbolIcon } from "~/components/symbol-icon";
 import { TextInput } from "~/components/text-input";
-import { Row, SECONDARY_LABEL } from "~/features/settings/form";
+import { FormSection, Row } from "~/features/settings/form";
 import { selectionTick } from "~/lib/haptics";
 import { downloads, useDownloads } from "../downloads";
 import { downloadLine } from "../job-counts";
@@ -63,6 +63,7 @@ function confirmRemove(download: Download) {
 }
 
 function DownloadRow({ download }: { download: Download }) {
+  const muted = useNativeColor("--color-muted");
   return (
     <ListItem
       supportingText={downloadLine(download) ?? undefined}
@@ -74,7 +75,7 @@ function DownloadRow({ download }: { download: Download }) {
             name="xmark"
             size={14}
             weight="semibold"
-            tintColor={SECONDARY_LABEL}
+            tintColor={muted}
           />
         )
       }
@@ -104,17 +105,17 @@ function ServerSection({
   const [only] = servers;
   if (only === undefined) {
     return (
-      <FieldGroup.Section title="Server">
+      <FormSection title="Server">
         <Row
           icon="plus"
           label="Add Server"
           onPress={() => router.push("/import/download/add-server")}
         />
-      </FieldGroup.Section>
+      </FormSection>
     );
   }
   return (
-    <FieldGroup.Section title="Server">
+    <FormSection title="Server">
       {serverId !== null && servers.length > 1 ? (
         <Picker
           selectedValue={serverId}
@@ -134,7 +135,7 @@ function ServerSection({
         label={servers.length === 1 ? only.name : "Servers"}
         onPress={() => router.push("/import/download/servers")}
       />
-    </FieldGroup.Section>
+    </FormSection>
   );
 }
 
@@ -142,11 +143,11 @@ function DownloadRows() {
   const active = useDownloads();
   if (active.length === 0) return null;
   return (
-    <FieldGroup.Section title="Downloads">
+    <FormSection title="Downloads">
       {active.map((item) => (
         <DownloadRow key={item.key} download={item} />
       ))}
-    </FieldGroup.Section>
+    </FormSection>
   );
 }
 
@@ -160,6 +161,7 @@ function useServerId(chosenId: string | null) {
 
 /** The link to download, with a button inside the field to start it. */
 function LinkField({ onSubmit }: { onSubmit: (url: string) => void }) {
+  const muted = useNativeColor("--color-muted");
   const [link, setLink] = useState("");
   const input = useRef<TextInputRef>(null);
   const accent = useNativeColor("--color-accent");
@@ -197,7 +199,7 @@ function LinkField({ onSubmit }: { onSubmit: (url: string) => void }) {
           <Image
             systemName="arrow.down.circle.fill"
             size={28}
-            color={empty ? SECONDARY_LABEL : accent}
+            color={empty ? muted : accent}
           />
         </Button>
       </Line>

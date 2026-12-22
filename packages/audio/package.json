@@ -2,7 +2,7 @@
   "name": "@synq/audio",
   "version": "0.0.0",
   "private": true,
-  "description": "SYNQ's native playback engine: AVQueuePlayer queue playback, Now Playing, and remote commands, as an Expo module.",
+  "description": "SYNQ's native playback engine: gapless and crossfaded queue playback on AVAudioEngine, Now Playing, and remote commands, as an Expo module.",
   "main": "./src/index.ts",
   "types": "./src/index.ts",
   "exports": {

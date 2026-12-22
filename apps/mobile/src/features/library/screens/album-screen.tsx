@@ -1,4 +1,3 @@
-import { Text } from "react-native";
 import { router, Stack, useFocusEffect } from "expo-router";
 
 import type { AlbumListItem, AlbumTrack } from "@synq/db";
@@ -7,6 +6,7 @@ import { getAlbum, listAlbumTracks } from "@synq/db";
 import { EmptyState } from "~/components/empty-state";
 import { HeaderGlass } from "~/components/header-glass";
 import { ScreenList } from "~/components/screen-list";
+import { Text } from "~/components/text";
 import { toolbarMenuItems } from "~/components/toolbar-menu-items";
 import { playSongs } from "~/features/player/actions";
 import {
@@ -21,7 +21,7 @@ import { collectionSummary, dotted, names, trackNumbers } from "../format";
 import { useIdParam } from "../params";
 import { PlayShuffleButtons } from "../play-shuffle-buttons";
 import { useLibraryQuery } from "../queries";
-import { SONG_ROW_HEIGHT, SongRow } from "../song-row";
+import { SongRow, useSongRowHeight } from "../song-row";
 
 /**
  * A track's line under its title: only what differs from the album (a
@@ -63,6 +63,7 @@ function Album({ album }: { album: AlbumListItem }) {
     select: (items) => items,
   });
   const numbers = trackNumbers(tracks);
+  const songRowHeight = useSongRowHeight();
   const header = useHeaderTitle("album");
   const bare = tracks.length === 0 && album.artwork === null;
   const source = { id: album.id, kind: "album" } as const;
@@ -79,8 +80,8 @@ function Album({ album }: { album: AlbumListItem }) {
       <ScreenList
         data={tracks}
         keyExtractor={(song) => String(song.id)}
-        getFixedItemSize={() => SONG_ROW_HEIGHT}
-        estimatedItemSize={SONG_ROW_HEIGHT}
+        getFixedItemSize={() => songRowHeight}
+        estimatedItemSize={songRowHeight}
         scrollEventThrottle={32}
         onScroll={header.onScroll}
         ListHeaderComponent={

@@ -1,5 +1,5 @@
 import { useRef, useState } from "react";
-import { HStack, Slider, Text, VStack } from "@expo/ui/swift-ui";
+import { HStack, Slider, Spacer, Text, VStack } from "@expo/ui/swift-ui";
 import {
   accessibilityHidden,
   accessibilityLabel,
@@ -8,12 +8,14 @@ import {
   foregroundStyle,
   frame,
   lineLimit,
+  minimumScaleFactor,
   monospacedDigit,
   rotationEffect,
 } from "@expo/ui/swift-ui/modifiers";
 
 import type { EqualizerCurve } from "@synq/db";
 
+import { useTypeScale } from "~/components/text";
 import { BAND_LABELS, formatDb, LIMIT_DB, roundDb } from "./curves";
 
 /** The sliders' length, standing up. */
@@ -29,14 +31,19 @@ const PREVIEW_EVERY_MS = 40;
  */
 const ADJUST_SAVE_MS = 600;
 
-/** The slider already says its value and name, so VoiceOver skips these. */
+/**
+ * A column's labels: they shrink a little to fit its width at larger sizes.
+ * The slider already says its value and name, so VoiceOver skips these.
+ */
 const CAPTION = [
   accessibilityHidden(true),
-  font({ size: 11, weight: "medium" }),
+  font({ textStyle: "caption2", weight: "medium" }),
   monospacedDigit(),
   lineLimit(1),
+  minimumScaleFactor(0.6),
   foregroundStyle({ style: "secondary", type: "hierarchical" }),
 ];
+const SECONDARY = foregroundStyle({ style: "secondary", type: "hierarchical" });
 
 /**
  * Calls `send` at most every `ms`, with the latest value at the end of a
@@ -119,9 +126,56 @@ function Column({
 }
 
 /**
+ * One slider across, under its name and value: the accessibility sizes' layout,
+ * where a column's labels can't be read at its width.
+ */
+function Row({
+  name,
+  value,
+  onChange,
+  onEditing,
+}: {
+  name: string;
+  value: number;
+  onChange: (value: number) => void;
+  onEditing: (editing: boolean) => void;
+}) {
+  return (
+    <VStack alignment="leading" spacing={4}>
+      <HStack>
+        <Text>{name}</Text>
+        <Spacer />
+        <Text modifiers={[monospacedDigit(), SECONDARY]}>
+          {formatDb(value)}
+        </Text>
+      </HStack>
+      <Slider
+        value={value}
+        min={-LIMIT_DB}
+        max={LIMIT_DB}
+        step={0.5}
+        onValueChange={onChange}
+        onEditingChanged={onEditing}
+        modifiers={[
+          accessibilityLabel(name),
+          accessibilityValue(`${formatDb(value)} decibels`),
+        ]}
+      />
+    </VStack>
+  );
+}
+
+/** "1K" as people say it: "1 kHz". */
+function bandName(label: string) {
+  return label.endsWith("K") ? `${label.slice(0, -1)} kHz` : `${label} Hz`;
+}
+
+/**
  * The preamp and ten bands as upright sliders, in half-decibel steps. A drag
  * is heard as it moves (`onPreview`, a few dozen times a second) and saved
- * when it ends (`onCommit`). Lives in a SwiftUI list row.
+ * when it ends (`onCommit`). Lives in a SwiftUI list row. At the
+ * accessibility sizes, they're sliders across, one under another, each with
+ * its name and value in full.
  */
 export function CurveEditor({
   curve,
@@ -150,6 +204,7 @@ export function CurveEditor({
     throttled<EqualizerCurve>(PREVIEW_EVERY_MS, (next) => onPreview(next)),
   );
   const shown = held?.curve ?? curve;
+  const { accessibility } = useTypeScale();
 
   function change(column: number, value: number) {
     const next = withValue(latest.current ?? shown, column, roundDb(value));
@@ -176,15 +231,31 @@ export function CurveEditor({
   }
 
   const columns = [
-    { label: "Pre", name: "Preamp", value: shown.preampDb },
+    { label: "Pre", name: "Preamp", title: "Preamp", value: shown.preampDb },
     ...BAND_LABELS.map((label, band) => ({
       label,
       name: label.endsWith("K")
         ? `${label.slice(0, -1)} kilohertz`
         : `${label} hertz`,
+      title: bandName(label),
       value: shown.gainsDb[band] ?? 0,
     })),
   ];
+  if (accessibility) {
+    return (
+      <VStack spacing={14}>
+        {columns.map((column, index) => (
+          <Row
+            key={column.label}
+            name={column.title}
+            value={column.value}
+            onChange={(value) => change(index, value)}
+            onEditing={editing}
+          />
+        ))}
+      </VStack>
+    );
+  }
   return (
     <HStack spacing={0}>
       {columns.map((column, index) => (

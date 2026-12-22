@@ -7,8 +7,8 @@ import { FieldGroup, ListItem, Switch, Text } from "@expo/ui";
 
 import type { ServerInfo, ServerUsage } from "../contract";
 import type { DownloadServer } from "../servers";
-import { NativeHost } from "~/components/native-host";
-import { Row, SECONDARY_LABEL } from "~/features/settings/form";
+import { NativeHost, useNativeColor } from "~/components/native-host";
+import { FormSection, Row } from "~/features/settings/form";
 import { infoRow } from "~/features/settings/info-row";
 import { fetchServerInfo, ServerError } from "../client";
 import {
@@ -55,6 +55,7 @@ function usageOf({ usage }: ServerInfo) {
 }
 
 function StatusRows({ id }: { id: string }) {
+  const muted = useNativeColor("--color-muted");
   const { data, error, isPending } = useServerStatus(id);
   const status = isPending
     ? "Checking…"
@@ -67,7 +68,7 @@ function StatusRows({ id }: { id: string }) {
     <>
       <ListItem
         modifiers={infoRow("Status", status)}
-        trailing={<Text textStyle={{ color: SECONDARY_LABEL }}>{status}</Text>}
+        trailing={<Text textStyle={{ color: muted }}>{status}</Text>}
       >
         <Text>Status</Text>
       </ListItem>
@@ -75,9 +76,7 @@ function StatusRows({ id }: { id: string }) {
         <ListItem
           modifiers={infoRow("Used Today", usageLine(data.usage))}
           trailing={
-            <Text textStyle={{ color: SECONDARY_LABEL }}>
-              {usageLine(data.usage)}
-            </Text>
+            <Text textStyle={{ color: muted }}>{usageLine(data.usage)}</Text>
           }
         >
           <Text>Used Today</Text>
@@ -117,7 +116,7 @@ export function ServerScreen() {
           <FieldGroup.Section>
             <StatusRows id={server.id} />
           </FieldGroup.Section>
-          <FieldGroup.Section title="Address">
+          <FormSection title="Address">
             <ListItem modifiers={infoRow(revealed ?? "Address Hidden")}>
               <Text>{revealed ?? HIDDEN_ADDRESS}</Text>
             </ListItem>
@@ -131,7 +130,7 @@ export function ServerScreen() {
                 )
               }
             />
-          </FieldGroup.Section>
+          </FormSection>
           <FieldGroup.Section>
             <Switch
               label="Default Server"

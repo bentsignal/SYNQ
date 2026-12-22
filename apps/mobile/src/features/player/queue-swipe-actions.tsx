@@ -10,7 +10,7 @@ import type { QueueDragValues } from "./use-queue-drag";
 import type { QueueSwipeState } from "./use-queue-swipe";
 import { SymbolIcon } from "~/components/symbol-icon";
 import { easeInOut } from "./queue-layout";
-import { QUEUE_ROW_HEIGHT as ROW } from "./queue-row";
+import { useQueueRowHeight } from "./queue-row";
 import { actionFrames, ACTION_SIZE as SIZE } from "./swipe-layout";
 import { ACTION_WIDTHS } from "./use-queue-swipe";
 
@@ -79,6 +79,7 @@ export function SwipeActions({
   orderProgress: QueueDragValues["orderProgress"];
 }) {
   const { index, removedClosing, removedIndex, x } = swipe;
+  const rowHeight = useQueueRowHeight();
   const style = useAnimatedStyle(() => {
     const swiped = index.get();
     if (swiped === -1) {
@@ -89,7 +90,7 @@ export function SwipeActions({
       return {
         opacity: removed === -1 || gap === 0 ? 0 : 1,
         transform: [
-          { translateY: Math.max(removed, 0) * ROW },
+          { translateY: Math.max(removed, 0) * rowHeight },
           { scaleY: Math.max(gap, 0.001) },
         ],
       };
@@ -97,7 +98,7 @@ export function SwipeActions({
     const showing = side === "leading" ? x.get() > 0 : x.get() < 0;
     return {
       opacity: showing ? 1 : 0,
-      transform: [{ translateY: swiped * ROW }, { scaleY: 1 }],
+      transform: [{ translateY: swiped * rowHeight }, { scaleY: 1 }],
     };
   });
   return (
@@ -106,7 +107,7 @@ export function SwipeActions({
       accessibilityElementsHidden
       importantForAccessibility="no-hide-descendants"
       className="absolute inset-x-0 top-0"
-      style={[{ height: ROW, transformOrigin: "top" }, style]}
+      style={[{ height: rowHeight, transformOrigin: "top" }, style]}
     >
       {ACTIONS[side].map((action, at) => (
         <Capsule
@@ -135,6 +136,7 @@ function Capsule({
   swipe: QueueSwipeState;
   width: SharedValue<number>;
 }) {
+  const rowHeight = useQueueRowHeight();
   const frame = useDerivedValue((): CapsuleFrame => {
     // A deleted row's Delete stays as it was when the row went: full.
     const removed = index.get() === -1;
@@ -180,7 +182,7 @@ function Capsule({
   return (
     <Animated.View
       className="absolute left-0"
-      style={[{ height: SIZE, top: (ROW - SIZE) / 2, width: 0 }, capsule]}
+      style={[{ height: SIZE, top: (rowHeight - SIZE) / 2, width: 0 }, capsule]}
     >
       <CapsuleFill frame={frame} className={action.fillClassName} />
       <Animated.View

@@ -2,8 +2,8 @@ import type { ReactNode } from "react";
 import type { NativeScrollEvent, NativeSyntheticEvent } from "react-native";
 import type { SharedValue } from "react-native-reanimated";
 import { useRef } from "react";
-import { Pressable, Text, View } from "react-native";
-import Animated, {
+import { Pressable, View } from "react-native";
+import {
   useAnimatedStyle,
   useSharedValue,
   withTiming,
@@ -24,12 +24,12 @@ import type { AlbumListItem, ArtworkRef } from "@synq/db";
 
 import type { ArtworkPlaceholder } from "~/components/artwork";
 import type { MenuAction } from "~/components/menu";
+import type { TypeScale } from "~/lib/dynamic-type";
 import { Artwork } from "~/components/artwork";
 import { MenuItems } from "~/components/menu-items";
+import { NativeHost, useNativeColor } from "~/components/native-host";
 import { NativeRow } from "~/components/native-row";
-import { usePreference } from "~/features/preferences/store";
-import { themeAccent } from "~/features/preferences/themes";
-import { FormHost } from "~/features/settings/form";
+import { AnimatedText, Text, useTypeScale } from "~/components/text";
 import { albumMenu } from "./collection-menu";
 import { dotted, names } from "./format";
 import { openLibraryScreen } from "./links";
@@ -46,14 +46,15 @@ const ARTIST_LINES = 2;
 
 /**
  * The scroll offset (below the bars) at which a header's name has gone
- * under them, so the bar shows it instead.
+ * under them, so the bar shows it instead: past the artwork and most of the
+ * name's first line.
  */
-function nameOffset(placeholder: ArtworkPlaceholder) {
+function nameOffset(placeholder: ArtworkPlaceholder, scale: TypeScale) {
   return (
     TOP_PADDING +
     (placeholder === "artist" ? ARTIST_ARTWORK_SIZE : ARTWORK_SIZE) +
     16 +
-    24
+    Math.round(scale.lineHeight("title1") * 0.7)
   );
 }
 
@@ -66,10 +67,12 @@ function nameOffset(placeholder: ArtworkPlaceholder) {
 export function useHeaderTitle(placeholder: ArtworkPlaceholder) {
   const opacity = useSharedValue(0);
   const titled = useRef(false);
+  const scale = useTypeScale();
   return {
     onScroll: (event: NativeSyntheticEvent<NativeScrollEvent>) => {
       const { contentInset, contentOffset } = event.nativeEvent;
-      const past = contentOffset.y + contentInset.top > nameOffset(placeholder);
+      const past =
+        contentOffset.y + contentInset.top > nameOffset(placeholder, scale);
       if (past === titled.current) return;
       titled.current = past;
       opacity.set(withTiming(past ? 1 : 0, TITLE_FADE));
@@ -87,13 +90,14 @@ function FadingName({
 }) {
   const style = useAnimatedStyle(() => ({ opacity: opacity.get() }));
   return (
-    <Animated.Text
+    <AnimatedText
+      bar
       numberOfLines={1}
       className="text-headline text-foreground font-semibold"
       style={[{ maxWidth: TITLE_MAX_WIDTH }, style]}
     >
       {name}
-    </Animated.Text>
+    </AnimatedText>
   );
 }
 
@@ -142,6 +146,7 @@ export function CollectionHeader({
   lines?: ReactNode;
   children?: ReactNode;
 }) {
+  const scale = useTypeScale();
   return (
     <View style={{ paddingTop: TOP_PADDING }}>
       <View className="items-center px-6">
@@ -152,7 +157,7 @@ export function CollectionHeader({
         />
         <Text
           accessibilityRole="header"
-          numberOfLines={2}
+          numberOfLines={scale.lines(2, 4)}
           className="text-title text-foreground mt-4 text-center font-bold"
         >
           {name}
@@ -164,10 +169,14 @@ export function CollectionHeader({
   );
 }
 
-/** A muted detail line under a header's name. */
+/** A muted detail line under a header's name: it wraps at the accessibility sizes. */
 export function HeaderLine({ children }: { children: ReactNode }) {
+  const scale = useTypeScale();
   return (
-    <Text numberOfLines={1} className="text-subhead text-muted tabular-nums">
+    <Text
+      numberOfLines={scale.lines(1, 3)}
+      className="text-subhead text-muted text-center tabular-nums"
+    >
       {children}
     </Text>
   );
@@ -182,7 +191,9 @@ export function ArtistLinks({
 }: {
   artists: readonly { id: number; name: string }[];
 }) {
-  const accent = themeAccent(usePreference("theme"));
+  const accent = useNativeColor("--color-accent");
+  const scale = useTypeScale();
+  const artistLines = scale.lines(ARTIST_LINES, 2 * ARTIST_LINES);
   const [only] = artists;
   if (only === undefined) return null;
   if (artists.length === 1) {
@@ -194,7 +205,7 @@ export function ArtistLinks({
         onPress={() => openLibraryScreen({ id: only.id, screen: "artist" })}
       >
         <Text
-          numberOfLines={ARTIST_LINES}
+          numberOfLines={artistLines}
           className="text-body text-accent text-center font-medium"
         >
           {only.name}
@@ -214,7 +225,7 @@ export function ArtistLinks({
     ),
   ];
   return (
-    <FormHost
+    <NativeHost
       matchContents={{ vertical: true }}
       style={{ alignSelf: "stretch" }}
     >
@@ -222,9 +233,9 @@ export function ArtistLinks({
         label={
           <SwiftUIText
             modifiers={[
-              font({ size: 17, weight: "medium" }),
-              foregroundStyle(accent),
-              lineLimit(ARTIST_LINES),
+              font({ textStyle: "body", weight: "medium" }),
+              ...(accent === undefined ? [] : [foregroundStyle(accent)]),
+              lineLimit(artistLines),
               multilineTextAlignment("center"),
             ]}
           >
@@ -235,7 +246,7 @@ export function ArtistLinks({
       >
         <MenuItems groups={menu} />
       </Menu>
-    </FormHost>
+    </NativeHost>
   );
 }
 
@@ -244,7 +255,7 @@ export function SectionTitle({ title }: { title: string }) {
   return (
     <Text
       accessibilityRole="header"
-      className="text-title text-foreground px-4 pt-5 pb-2 text-[22px] font-bold"
+      className="text-title-2 text-foreground px-4 pt-5 pb-2 font-bold"
     >
       {title}
     </Text>
@@ -252,8 +263,23 @@ export function SectionTitle({ title }: { title: string }) {
 }
 
 const CARD_SIZE = 140;
-/** The artwork and two lines of footnote text under it. */
-const CARD_HEIGHT = CARD_SIZE + 44;
+/** The space between a card's artwork and its text, and under the text. */
+const CARD_TEXT_SPACE = 6;
+
+/**
+ * An album card's lines and height: the artwork and its name and year under
+ * it, the name on two lines at the accessibility sizes.
+ */
+function albumCardLayout(scale: TypeScale) {
+  const nameLines = scale.lines(1, 2);
+  return {
+    height:
+      CARD_SIZE +
+      2 * CARD_TEXT_SPACE +
+      scale.lineHeight("footnote", nameLines + 1),
+    nameLines,
+  };
+}
 
 function AlbumCard({
   album,
@@ -262,10 +288,11 @@ function AlbumCard({
   album: AlbumListItem;
   artistId?: number;
 }) {
+  const { height, nameLines } = albumCardLayout(useTypeScale());
   return (
     <NativeRow
       card
-      height={CARD_HEIGHT}
+      height={height}
       label={album.name}
       menu={albumMenu(album, { artistId })}
       menuButton={false}
@@ -274,7 +301,7 @@ function AlbumCard({
       <View style={{ width: CARD_SIZE }}>
         <Artwork artwork={album.artwork} placeholder="album" size={CARD_SIZE} />
         <Text
-          numberOfLines={1}
+          numberOfLines={nameLines}
           className="text-footnote text-foreground mt-1.5 font-medium"
         >
           {album.name}
@@ -296,6 +323,7 @@ export function AlbumCards({
   /** The artist page they're on: their long-press menus skip Go to Artist for them. */
   artistId?: number;
 }) {
+  const { height } = albumCardLayout(useTypeScale());
   return (
     <LegendList
       horizontal
@@ -304,7 +332,7 @@ export function AlbumCards({
       estimatedItemSize={CARD_SIZE + 12}
       showsHorizontalScrollIndicator={false}
       contentContainerStyle={{ gap: 12, paddingHorizontal: 16 }}
-      style={{ height: CARD_HEIGHT }}
+      style={{ height }}
       renderItem={({ item }) => (
         <View style={{ width: CARD_SIZE }}>
           <AlbumCard album={item} artistId={artistId} />

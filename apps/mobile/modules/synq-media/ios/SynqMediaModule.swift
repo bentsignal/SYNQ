@@ -1,9 +1,11 @@
 import ExpoModulesCore
+import SDWebImage
 import UIKit
 
 /// SYNQ's media helpers: reading imported audio (tags, duration, artwork),
-/// writing library covers, retagging exported copies, staging backups,
-/// picking videos and extracting their sound, and the Wi-Fi Transfer server.
+/// writing library covers and loading their previews, retagging exported
+/// copies, staging backups, picking videos and extracting their sound, the
+/// Wi-Fi Transfer server, and the crossfade between light and dark.
 /// JavaScript: `src/features/media/native.ts`.
 public class SynqMediaModule: Module {
   private var server: TransferServer?
@@ -20,8 +22,18 @@ public class SynqMediaModule: Module {
       try await AudioMetadataReader.read(fileURL: fileUrl, artworkURL: artworkUrl)
     }
 
-    AsyncFunction("writeCovers") { (imageUrl: URL, directoryUrl: URL) in
-      try Covers.write(imageURL: imageUrl, directoryURL: directoryUrl)
+    // Library covers: `synq-cover://` URLs for expo-image read the preview
+    // inside a cover (`CoverPreview`).
+    OnCreate {
+      SDImageLoadersManager.shared.addLoader(CoverPreviewLoader())
+    }
+
+    AsyncFunction("writeCover") { (imageUrl: URL, fileUrl: URL) in
+      try Covers.write(imageURL: imageUrl, fileURL: fileUrl)
+    }
+
+    AsyncFunction("combineCover") { (fullUrl: URL?, smallUrl: URL?, fileUrl: URL) -> Bool in
+      try Covers.combine(fullURL: fullUrl, smallURL: smallUrl, fileURL: fileUrl)
     }
 
     AsyncFunction("artworkColors") { (imageUrl: URL) -> [String] in
@@ -102,6 +114,14 @@ public class SynqMediaModule: Module {
           title: title, message: message, phrase: phrase, confirmTitle: confirmTitle
         ) { promise.resolve($0) }
       }
+    }.runOnQueue(.main)
+
+    AsyncFunction("holdScreen") {
+      MainActor.assumeIsolated { ScreenCrossfade.hold() }
+    }.runOnQueue(.main)
+
+    AsyncFunction("releaseScreen") { (seconds: Double) in
+      MainActor.assumeIsolated { ScreenCrossfade.release(seconds: seconds) }
     }.runOnQueue(.main)
 
     Function("wifiAddress") { () -> String? in

@@ -13,7 +13,7 @@ import type { QueueSwipeState } from "./use-queue-swipe";
 import { announce } from "~/lib/announce";
 import { playEntry, upNextEntry } from "./commands";
 import { displacedSlot, settlingRow } from "./queue-layout";
-import { QueueHandle, QueueRow, QUEUE_ROW_HEIGHT as ROW } from "./queue-row";
+import { QueueHandle, QueueRow, useQueueRowHeight } from "./queue-row";
 import { artistLine } from "./tracks";
 import { DRAGGING } from "./use-queue-drag";
 
@@ -64,6 +64,7 @@ export function UpNextRow({
     // A row that just left Up Next (it's playing now) does nothing.
     if (upNextEntry(key) !== undefined) playEntry(key);
   }
+  const rowHeight = useQueueRowHeight();
   /** The rest of a slide into this row's slot during a drag; 0 at rest. */
   const slide = useSharedValue(0);
 
@@ -88,11 +89,11 @@ export function UpNextRow({
       ) {
         slide.set(0);
       } else {
-        slide.set(moved * ROW);
+        slide.set(moved * rowHeight);
         slide.set(withTiming(0, SHIFT));
       }
     },
-    [key],
+    [key, rowHeight],
   );
 
   const style = useAnimatedStyle(() => {
@@ -111,16 +112,16 @@ export function UpNextRow({
     return {
       opacity: base === undefined || lifted ? 0 : settling.opacity,
       transform: [
-        { translateY: settling.slot * ROW + slide.get() },
+        { translateY: settling.slot * rowHeight + slide.get() },
         { translateX: base === swipe.index.get() ? swipe.x.get() : 0 },
       ],
     };
-  }, [key]);
+  }, [key, rowHeight]);
 
   return (
     <Animated.View
       className="absolute inset-x-0 top-0 flex-row"
-      style={[{ height: ROW }, style]}
+      style={[{ height: rowHeight }, style]}
     >
       <View
         accessible
@@ -132,9 +133,8 @@ export function UpNextRow({
           const action = ROW_ACTIONS.find(
             ({ name }) => name === event.nativeEvent.actionName,
           );
-          if (action !== undefined && onAction(key, action.name)) {
+          if (action !== undefined && onAction(key, action.name))
             announce(action.done);
-          }
         }}
         className="flex-1"
       >
@@ -156,12 +156,13 @@ export function RowUnderlays({
 }: {
   swipe: QueueSwipeState;
 }) {
+  const rowHeight = useQueueRowHeight();
   const backing = useAnimatedStyle(() => {
     const row = index.get();
     return {
       opacity: row === -1 ? 0 : Math.min(Math.abs(x.get()) / BACKING_IN, 1),
       transform: [
-        { translateY: Math.max(row, 0) * ROW },
+        { translateY: Math.max(row, 0) * rowHeight },
         { translateX: x.get() },
       ],
     };
@@ -170,7 +171,7 @@ export function RowUnderlays({
     const row = pressIndex.get();
     return {
       opacity: row === -1 ? 0 : highlight.get(),
-      transform: [{ translateY: Math.max(row, 0) * ROW }],
+      transform: [{ translateY: Math.max(row, 0) * rowHeight }],
     };
   });
   return (
@@ -178,12 +179,12 @@ export function RowUnderlays({
       <Animated.View
         pointerEvents="none"
         className="bg-fill absolute inset-x-0 top-0"
-        style={[{ borderRadius: ROW / 2, height: ROW }, backing]}
+        style={[{ borderRadius: rowHeight / 2, height: rowHeight }, backing]}
       />
       <Animated.View
         pointerEvents="none"
         className="bg-fill absolute inset-x-0 top-0"
-        style={[{ height: ROW }, highlighted]}
+        style={[{ height: rowHeight }, highlighted]}
       />
     </>
   );
@@ -200,6 +201,7 @@ export function FloatingRow({
   pickup: number | undefined;
   values: QueueDragValues;
 }) {
+  const rowHeight = useQueueRowHeight();
   const style = useAnimatedStyle(() => ({
     // A quick tap can let go before this has even mounted.
     opacity: floating.get() && from.get() !== -1 ? 1 : 0,
@@ -209,7 +211,7 @@ export function FloatingRow({
     <Animated.View
       pointerEvents="none"
       className="bg-background-elevated-2 absolute inset-x-0 top-0"
-      style={[{ boxShadow: LIFT_SHADOW, height: ROW }, style]}
+      style={[{ boxShadow: LIFT_SHADOW, height: rowHeight }, style]}
     >
       {song !== undefined && (
         // Once this has mounted, its row can hide under it.

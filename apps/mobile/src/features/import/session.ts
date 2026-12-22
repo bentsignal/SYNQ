@@ -2,6 +2,7 @@ import { useSyncExternalStore } from "react";
 import { Alert } from "react-native";
 
 import type { ImportState } from "./queue";
+import { organizeLibrarySoon } from "~/features/library/organize";
 import { announce } from "~/lib/announce";
 import { successFeedback } from "~/lib/haptics";
 import { queryClient } from "~/lib/query-client";
@@ -35,6 +36,7 @@ installImportQueue({
   clearStaging: clearImportStaging,
   discard: discardSource,
   onFinished: ({ appeared, failed, imported, isImporting, received }) => {
+    organizeLibrarySoon();
     // The capsule's "12 Songs Imported", for whoever can't see it.
     announce(finishedLine(imported));
     recordFinishedImport({

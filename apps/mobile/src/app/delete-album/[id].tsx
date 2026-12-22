@@ -1,12 +1,13 @@
 import { useRef, useState } from "react";
-import { Pressable, Text, View } from "react-native";
+import { Pressable, View } from "react-native";
 import { router, Stack, useLocalSearchParams } from "expo-router";
 import { Toggle } from "@expo/ui/swift-ui";
 import { labelsHidden } from "@expo/ui/swift-ui/modifiers";
 
+import { NativeHost } from "~/components/native-host";
+import { Text, useTypeScale } from "~/components/text";
 import { removeAlbum } from "~/features/library/actions";
 import { useIdParam } from "~/features/library/params";
-import { FormHost } from "~/features/settings/form";
 
 /** From the sheet's top, past its bar, to the first line. */
 const CONTENT_TOP = 72;
@@ -31,6 +32,7 @@ export default function DeleteAlbumScreen() {
   }>();
   const [withSongs, setWithSongs] = useState(true);
   const deleting = useRef(false);
+  const scale = useTypeScale();
   return (
     <>
       <Stack.Toolbar placement="left">
@@ -43,33 +45,33 @@ export default function DeleteAlbumScreen() {
       <View className="gap-4 px-4" style={{ paddingTop: CONTENT_TOP }}>
         <Text
           className="text-body text-foreground text-center"
-          numberOfLines={3}
+          numberOfLines={scale.lines(3, 6)}
         >
           “{name}” will be deleted.
         </Text>
         <View
-          className="flex-row items-center justify-between rounded-[25px] bg-white/10 px-4"
+          className="bg-foreground/10 flex-row items-center justify-between rounded-[25px] px-4"
           style={{ minHeight: ROW_HEIGHT }}
         >
           {/* The switch says its own name. */}
           <Text
             accessibilityElementsHidden
-            className="text-body text-foreground"
+            className="text-body text-foreground flex-1 py-2"
           >
             {deleteSongsLabel(Number(songs))}
           </Text>
-          <FormHost matchContents>
+          <NativeHost matchContents>
             <Toggle
               label={deleteSongsLabel(Number(songs))}
               isOn={withSongs}
               modifiers={[labelsHidden()]}
               onIsOnChange={setWithSongs}
             />
-          </FormHost>
+          </NativeHost>
         </View>
         <Pressable
           accessibilityRole="button"
-          className="h-12 items-center justify-center rounded-full bg-white/10 active:opacity-70"
+          className="bg-foreground/10 min-h-12 items-center justify-center rounded-full px-4 py-2 active:opacity-70"
           onPress={() => {
             if (deleting.current) return;
             deleting.current = true;

@@ -19,7 +19,7 @@ function sourceFiles(directory: string) {
 /** Bold text at a title's size: a page's, a section's, or a sheet's heading. */
 function looksLikeHeading(tag: string) {
   return (
-    /\btext-(?:title|\[22px\]|\[30px\])(?![\w-])/u.test(tag) &&
+    /\btext-(?:large-title|tab-title|title|title-2)(?![\w-])/u.test(tag) &&
     /\bfont-bold\b/u.test(tag)
   );
 }
@@ -27,8 +27,9 @@ function looksLikeHeading(tag: string) {
 void test("text styled as a heading has the header role", () => {
   const missing = sourceFiles(join(APP, "src")).flatMap((file) => {
     const source = readFileSync(file, "utf8");
-    // Each React Native <Text ...> opening tag, however many lines it spans.
-    const tags = source.match(/<(Animated\.)?Text\b[^>]*>/gu) ?? [];
+    // Each <Text ...> opening tag (also `Animated.Text` and `AnimatedText`),
+    // however many lines it spans.
+    const tags = source.match(/<(?:Animated\.?)?Text\b[^>]*>/gu) ?? [];
     return tags
       .filter(looksLikeHeading)
       .filter((tag) => !tag.includes('accessibilityRole="header"'))

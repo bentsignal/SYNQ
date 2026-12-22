@@ -1,7 +1,7 @@
 # SYNQ 3.0 UI
 
 The design of record for 3.0's screens. `docs/rewrite.md` has the
-principles (native first, always dark, one pastel accent, SF Symbols, no
+principles (native first, light and dark, one pastel accent, SF Symbols, no
 explanation text under self-explanatory UI, nothing pops in). This file
 says how each screen applies them. Build with Vera's idioms
 (`~/dev/vera/apps/mobile`): `TabStack`/`TabTitle`, `Stack.Toolbar`,
@@ -11,19 +11,67 @@ LegendList through one shared list wrapper, `expo-image`.
 
 ## Tokens
 
-`apps/mobile/src/global.css`. Background `#141414`; elevated surfaces
-`#1c1c1e` / `#2c2c2e`; `fill` for placeholders and pressed rows; white
-`foreground`; `muted` for secondary text; `subtle` for tertiary;
-hairline `separator`; `accent` is the person's theme (blue `#77adf8` by
-default) and is for tint, selection, and the now-playing indicator, not for
-large surfaces. Text styles follow the HIG classes (`text-body`,
-`text-subhead`, `text-footnote`, ...). Durations and times use tabular
-numbers.
+`apps/mobile/src/features/preferences/palette.ts`, with the starting
+values in `apps/mobile/src/global.css`. Every token has light and dark
+values, each at standard contrast and with Increase Contrast. Dark:
+background `#141414`; elevated surfaces `#1c1c1e` / `#2c2c2e`. Light:
+white, with `#f2f2f7` / `#e5e5ea` above it and `#f2f2f7` behind grouped
+forms (`background-grouped`). `fill` for placeholders and pressed rows;
+`foreground`; `muted` for secondary text; `subtle` for tertiary (chevrons,
+placeholders, an unselected circle); hairline `separator`; `accent` is the
+person's theme (blue `#77adf8` in dark by default, a deeper `#086ad6` in
+light) and is for tint, selection, and the now-playing indicator, not for
+large surfaces; `on-accent` is text and symbols on it. Text styles follow
+the HIG classes (`text-body`, `text-subhead`, `text-footnote`, ...).
+Durations and times use tabular numbers.
+
+Contrast: text tokens are at least 4.5:1 on every surface they sit on, 7:1
+with Increase Contrast; `subtle` is at least 3:1 (4.5:1).
+`palette.test.ts` checks every pair for every accent, and the lint rule
+`synq/no-hard-coded-color` keeps colors out of components: use a class
+(`text-muted`) or `useNativeColor("--color-muted")` for native views.
+
+## Text size
+
+SYNQ is usable at every text size, up to the largest accessibility size
+(AX5), and follows Apple's apps in how it gets there.
+
+- **Text scales as its iOS text style.** React Native text is `Text` from
+  `src/components/text.tsx`, never React Native's own: its `text-*` class
+  (`text-body`, `text-subhead`, ...) sets the iOS text style
+  (`dynamicTypeRamp`), so at AX5 Body is 53 pt and a Large Title 60 pt, as in
+  Apple's apps, where one factor for every size would make the title 121 pt.
+  SwiftUI text uses `font({ textStyle })`; native text uses
+  `UIFontMetrics` with `adjustsFontForContentSizeCategory`.
+- **Rows grow with their text, and lists still lay them out by height.**
+  Lists place rows without measuring them, so a row's height comes from the
+  text size: `useTypeScale()` knows each style's size at the person's text
+  size (`src/lib/dynamic-type.ts`, the same table `UIFontMetrics` scales by),
+  and each row has a layout function (`songRowLayout`, `collectionRowLayout`,
+  `queueRowLayout`) that every row and its list share. At the default size the
+  heights are what they always were (64, 72, 60 pt).
+- **At the accessibility sizes, layouts reflow.** Titles get a second line,
+  the Library tab's cards become rows in one column, Play and Shuffle stack,
+  the equalizer's upright sliders become sliders across with their names, and
+  checklists put the detail under the name. The player's artwork gives up the
+  room its bigger text needs.
+- **Bars stop at the largest standard size**, as iOS's tab bar does: the
+  mini player, a root tab's title, the floating capsules, and the volume
+  bar's notice grow only to xxxLarge (`Text`'s `bar`). The capsules, the
+  notice, and the player's buttons (which keep their size) show their names
+  in the Large Content Viewer on a long press at the accessibility sizes. The
+  mini player doesn't, as Music's doesn't: it sits in the tab bar, and a
+  viewer of its own flickered there on a phone.
+- **iOS's paste control draws nothing unless it has room around its label**,
+  which grows with the text size: the equalizer's buttons leave 22 pt
+  (`curve-actions.tsx`).
+- Lint enforces it (`synq/scaled-text`, `synq/derived-row-height`), and
+  `perf/text-size.perf.tsx` renders the rows at every size iOS offers.
 
 ## Shared pieces
 
-- **Artwork**: `expo-image` of `cover_small.jpg` in lists and
-  `cover_full.jpg` in headers and the player, keyed by `artwork_version` so
+- **Artwork**: `expo-image` of the cover's 200 px preview in lists and the
+  whole cover in headers and the player, keyed by `artwork_version` so
   edits show at once; placeholder is a `fill` square with a subtle
   `music.note` (songs, albums), `music.note.list` (playlists),
   `music.microphone` (artists, circular), `heart.fill` in the accent (Liked
@@ -31,7 +79,8 @@ numbers.
   circles. A 0.5 px stroke over the art keeps dark artwork off the
   background; nothing sits behind or around the art, so its edge is the
   component's edge.
-- **Song row** (fixed 64 pt, for the list's estimated size): 48 pt
+- **Song row** (64 pt at the default text size, taller as text grows; see
+  Text size): 48 pt
   artwork, title (`text-body`) over `artist · album` (`text-subhead
   muted`), trailing `ellipsis` button opening the song menu; long press
   opens the same actions as a context menu. The playing song's title is
@@ -131,7 +180,7 @@ numbers.
   on the row below; pushed screens keep large titles, since their top left
   is Back.
 - The bar is transparent, so at the top of the page there's no bar to see.
-  Once the page has scrolled, dark glass ending in a very faint hairline fades
+  Once the page has scrolled, glass ending in a very faint hairline fades
   in over 0.25 s, and fades out back at the top, which keeps the title readable
   over bright artwork. It's our own view (`modules/synq-header-glass`) that
   watches the page's scroll view natively, Library's and Settings' SwiftUI form
@@ -177,7 +226,7 @@ in Apple Music. Liked Songs is the playlist screen (it's a playlist row).
 The header scrolls with the list: 240 pt artwork centered (artists: 180 pt
 circle), name (`text-title` bold), detail line (`Album · 2021` with the
 artist in the accent and tappable; `14 songs, 52 minutes`), then Play /
-Shuffle. The bar's dark glass (`HeaderGlass`, as in Library) fades in once the
+Shuffle. The bar's glass (`HeaderGlass`, as in Library) fades in once the
 page has scrolled, and the name fades in on it once the header's name has gone
 under. Toolbar `ellipsis` menu: the collection menu, with Sort By first
 on playlists. Album: track-number rows and a footer `14 songs, 52 minutes`. Artist: "Albums" as a horizontal row
@@ -239,12 +288,17 @@ hold, so they're page sheets, and Done saves everything the sheet changed
   the inline placement (tab bar minimized) it drops the artist line and
   `backward.fill`. "Not Playing" when the queue is empty. Its controls and
   artwork behave as the full player's do.
-- **Full player** (modal sheet, swipe down to close): behind everything,
-  soft pools of the artwork's own colors drifting slowly, never brighter
-  than white text can read over (`modules/synq-backdrop`, and the
+- **Full player** (full screen over the app, as Apple Music's is; it
+  slides up, and a swipe down carries it off with the finger, the app
+  showing behind it with rounded corners, then it slides off or springs
+  back: `use-dismiss-drag.ts`): dark in light mode
+  too, as Apple Music's is (`PlayerTheme`: the dark palette with brighter
+  grays). Behind everything, soft pools of the artwork's own colors drifting
+  slowly, never brighter than white text reads over at 7:1 and its gray text
+  at 4.5:1 (with Increase Contrast, dimmer still, for 7:1) (`modules/synq-backdrop`, and the
   [player README](../apps/mobile/src/features/player/README.md#backdrop));
   binaries without it show a gradient in the artwork's colors. Large artwork
-  at the top of the sheet (screen width minus 52, at most 46% of the window's
+  at the top of the screen (screen width minus 52, at most 46% of the window's
   height, radius 12, soft shadow with the same radius) that eases to 85% scale
   when paused; a cover with its own rounded corners is
   zoomed until they're past the clip; title
@@ -317,13 +371,16 @@ key, or leave the screen.
 ## Settings
 
 A native form (`FieldGroup`):
-- **Appearance**: Theme (a row of the seven accent swatches, selected one
-  ringed), App Icon (opens the icon picker: the seven icons in a grid,
+- **Appearance**: Theme (a page with Appearance, Automatic, Light, or
+  Dark, checked, where Automatic follows the system; a choice crossfades the
+  whole screen from one to the other, `ScreenCrossfade.swift`; and Color, a row of the
+  seven accent swatches, the selected one ringed), App Icon (opens the icon picker: the seven icons in a grid,
   current one checked; the row itself doesn't repeat the current icon).
 - **Playback**: Haptics toggle.
 - **Library**: Backup & Restore (Back Up Library shares a zip; Restore
   from Backup picks one, including 2.5.2 backups; Erase Library, whose native
-  alert's button stays off until "I want to erase my library" is typed). A task
+  alert's button stays off until "I want to erase my library" is typed, and
+  takes the Library and Search tabs back to their first page). A task
   that finishes within 0.5 s shows nothing, so a small library doesn't flicker;
   a longer one shows its progress.
 - **SYNQ**: Rate SYNQ, Contact Support, Source Code, X, Instagram, Discord, and

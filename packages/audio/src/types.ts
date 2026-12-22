@@ -6,6 +6,14 @@ export interface Track {
   title: string;
   artist: string;
   album?: string;
+  /**
+   * Identifies the album. With the track and disc numbers, an album's
+   * tracks played in order stay gapless when crossfading
+   * (`TransitionSettings.gaplessAlbums`).
+   */
+  albumId?: string;
+  trackNumber?: number;
+  discNumber?: number;
   /** Absolute local file URL of the cover shown on the lock screen. */
   artworkUrl?: string;
   durationMs?: number;
@@ -30,6 +38,14 @@ export interface EqualizerUpdate {
 }
 
 export type RepeatMode = "off" | "all" | "one";
+
+/** How one track joins the next. */
+export interface TransitionSettings {
+  /** How long tracks overlap, faded into each other; 0 is gapless. */
+  crossfadeMs: number;
+  /** An album's tracks played in order stay gapless even with a crossfade. */
+  gaplessAlbums: boolean;
+}
 
 export type PlaybackStatus =
   /** Nothing is loaded. */

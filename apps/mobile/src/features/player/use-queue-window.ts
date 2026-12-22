@@ -5,8 +5,8 @@ import { scheduleOnRN } from "react-native-worklets";
 
 import type { QueueEntry } from "./queue-model";
 import type { QueueGeometry } from "./use-queue-geometry";
+import { QUEUE_ROW_MIN_HEIGHT } from "~/lib/row-layout";
 import { assignSlots } from "./queue-layout";
-import { QUEUE_ROW_HEIGHT as ROW } from "./queue-row";
 
 /** How far past the screen, in points, rows stay mounted. */
 const OVERSCAN = 900;
@@ -24,13 +24,16 @@ const STEP = 4;
  */
 export function useQueueWindow(
   entries: readonly QueueEntry[],
-  { listTop }: QueueGeometry,
+  { listTop, rowHeight }: QueueGeometry,
 ) {
   const { height } = useWindowDimensions();
   const [firstRow, setFirstRow] = useState(0);
   const lastStep = useSharedValue(0);
-  const poolSize = Math.ceil((height + 2 * OVERSCAN) / ROW) + STEP;
-  const start = Math.max(0, firstRow - Math.floor(OVERSCAN / ROW));
+  // Enough rows of the least height, so the pool keeps up if the text size
+  // changes while the queue is open.
+  const poolSize =
+    Math.ceil((height + 2 * OVERSCAN) / QUEUE_ROW_MIN_HEIGHT) + STEP;
+  const start = Math.max(0, firstRow - Math.floor(OVERSCAN / rowHeight));
   const keys = entries.slice(start, start + poolSize).map((entry) => entry.key);
   const [slots, setSlots] = useState(() =>
     assignSlots(
@@ -44,7 +47,7 @@ export function useQueueWindow(
 
   function onScrolled(y: number) {
     "worklet";
-    const row = Math.floor((y - listTop.get()) / ROW);
+    const row = Math.floor((y - listTop.get()) / rowHeight);
     const step = Math.max(0, Math.floor(row / STEP) * STEP);
     if (step === lastStep.get()) return;
     lastStep.set(step);

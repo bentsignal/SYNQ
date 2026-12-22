@@ -11,7 +11,15 @@ import { createSongSelection } from "~/features/editing/song-selection";
 function song(id: number) {
   return {
     addedAt: id,
-    albums: [{ artworkVersion: null, id: 1, name: "Northbound", track: id }],
+    albums: [
+      {
+        artworkPath: null,
+        artworkVersion: null,
+        id: 1,
+        name: "Northbound",
+        track: id,
+      },
+    ],
     artists: [{ id: 1, name: "Mara Lind" }],
     artwork: null,
     ownArtwork: null,

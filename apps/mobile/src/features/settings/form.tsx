@@ -1,47 +1,53 @@
 import type { SFSymbol, SymbolViewProps } from "expo-symbols";
-import type { ComponentProps, ReactNode } from "react";
-import { FieldGroup, Host, ListItem, Text } from "@expo/ui";
+import type { ReactNode } from "react";
+import { FieldGroup, ListItem, Text } from "@expo/ui";
 import { HStack, Image, Text as SwiftUIText, Toggle } from "@expo/ui/swift-ui";
 import {
+  accessibilityAddTraits,
   aspectRatio,
   frame,
   resizable,
   scrollContentBackground,
 } from "@expo/ui/swift-ui/modifiers";
-import { useCSSVariable } from "uniwind";
 
 import { HeaderGlass } from "~/components/header-glass";
+import { NativeHost, useNativeColor } from "~/components/native-host";
 import { SymbolIcon } from "~/components/symbol-icon";
 
-/** iOS's secondary label gray, for `@expo/ui` text that takes a color. */
-export const SECONDARY_LABEL = "#8E8E93";
-
 /**
- * A SwiftUI host in SYNQ's dark appearance, tinted with the accent, so
- * native controls match the theme.
+ * A grouped native form on the app's grouped background (SwiftUI's own is
+ * pure black in dark mode), filling its screen.
  */
-export function FormHost(props: ComponentProps<typeof Host>) {
-  const accent = useCSSVariable("--color-accent");
+export function Form({ children }: { children: ReactNode }) {
+  const background = useNativeColor("--color-background-grouped");
   return (
-    <Host
-      seedColor={typeof accent === "string" ? accent : undefined}
-      colorScheme="dark"
-      {...props}
-    />
+    <NativeHost style={{ backgroundColor: background, flex: 1 }}>
+      <FieldGroup modifiers={[scrollContentBackground("hidden")]}>
+        {children}
+      </FieldGroup>
+    </NativeHost>
   );
 }
 
 /**
- * A grouped native form on the app's background (SwiftUI's own is pure
- * black), filling its screen.
+ * A form section, its title in `muted`: SwiftUI's own header gray is about
+ * 3.3:1 on the light grouped background.
  */
-export function Form({ children }: { children: ReactNode }) {
+export function FormSection({
+  title,
+  children,
+}: {
+  title: string;
+  children: ReactNode;
+}) {
+  const muted = useNativeColor("--color-muted");
   return (
-    <FormHost style={{ flex: 1 }} className="bg-background">
-      <FieldGroup modifiers={[scrollContentBackground("hidden")]}>
-        {children}
-      </FieldGroup>
-    </FormHost>
+    <FieldGroup.Section>
+      <FieldGroup.SectionHeader>
+        <Text textStyle={{ color: muted }}>{title}</Text>
+      </FieldGroup.SectionHeader>
+      {children}
+    </FieldGroup.Section>
   );
 }
 
@@ -125,14 +131,14 @@ export function SwitchRow({
   value: boolean;
   onValueChange: (value: boolean) => void;
 }) {
-  const accent = useCSSVariable("--color-accent");
+  const accent = useNativeColor("--color-accent");
   return (
     <Toggle isOn={value} onIsOnChange={onValueChange}>
       {/* Drawn like `Row`'s leading symbol: 19 pt, in the accent. */}
       <HStack spacing={12}>
         <Image
           systemName={icon}
-          color={typeof accent === "string" ? accent : undefined}
+          color={accent}
           modifiers={[
             resizable(),
             aspectRatio({ contentMode: "fit" }),
@@ -142,5 +148,44 @@ export function SwitchRow({
         <SwiftUIText>{label}</SwiftUIText>
       </HStack>
     </Toggle>
+  );
+}
+
+/** One of a few choices: a form row with an accent symbol, checked when chosen. */
+export function CheckRow({
+  icon,
+  label,
+  checked,
+  onPress,
+}: {
+  icon: SymbolViewProps["name"];
+  label: string;
+  checked: boolean;
+  onPress: () => void;
+}) {
+  return (
+    <ListItem
+      leading={
+        <SymbolIcon name={icon} size={19} tintColorClassName="accent-accent" />
+      }
+      trailing={
+        checked ? (
+          <SymbolIcon
+            name="checkmark"
+            size={15}
+            weight="semibold"
+            tintColorClassName="accent-accent"
+          />
+        ) : undefined
+      }
+      onPress={onPress}
+      modifiers={[
+        accessibilityAddTraits(
+          checked ? ["isButton", "isSelected"] : ["isButton"],
+        ),
+      ]}
+    >
+      <Text>{label}</Text>
+    </ListItem>
   );
 }

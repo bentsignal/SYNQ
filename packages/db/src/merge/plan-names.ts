@@ -59,17 +59,15 @@ export function planNamedRows<Row extends Album | Artist>(
     const same = created.get(name);
     if (same !== undefined) {
       targets.set(row.id, same.id);
-      same.artworkVersion ??= files.newCovers(kind, row, same.id);
+      if (same.artworkVersion === null) {
+        Object.assign(same, files.newCovers(kind, row, same.id));
+      }
       options.onSameName(row, same);
       continue;
     }
     const id = files.allocate(options.table, kind);
     targets.set(row.id, id);
-    created.set(name, {
-      ...row,
-      artworkVersion: files.newCovers(kind, row, id),
-      id,
-    });
+    created.set(name, { ...row, ...files.newCovers(kind, row, id), id });
   }
   return [...created.values()];
 }

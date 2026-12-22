@@ -16,18 +16,20 @@ export function artistLine(song: Pick<SongListItem, "artists">) {
     : song.artists.map((artist) => artist.name).join(", ");
 }
 
-/** Artwork files by version: a 2.5.2 cover may exist in one size only. */
+/** 2.5.2 cover pairs by version: one may exist in one size only. */
 const artworkFiles = new Map<string, string | undefined>();
 
 /**
- * A cover's file URL, preferring `size` and falling back to the other; for
- * native (the lock screen), which reads files directly.
+ * A cover's file URL, for native (the lock screen), which reads files
+ * directly: its one file, or of 2.5.2's pair the one at `size`, falling
+ * back to the other.
  */
 export function artworkFileUri(
   artwork: ArtworkRef | null,
   size: ArtworkSize = "full",
 ) {
   if (artwork === null) return undefined;
+  if (artwork.path !== null) return documentFile(artwork.path).uri;
   const cacheKey = `${artwork.kind}/${artwork.id}/${artwork.version}/${size}`;
   if (artworkFiles.has(cacheKey)) return artworkFiles.get(cacheKey);
   const sizes =
@@ -62,14 +64,19 @@ function audioUrl(path: string) {
  * 2.5.2 file names with `#` or `%` resolve.
  */
 export function trackFor(entry: QueueEntry, song: SongListItem) {
+  const album = song.albums[0];
   return {
-    album: song.albums[0]?.name,
+    album: album?.name,
+    // With the track number, keeps an album played in order gapless
+    // when crossfading.
+    albumId: album === undefined ? undefined : String(album.id),
     artist: artistLine(song),
     artworkUrl: artworkFileUri(song.artwork),
     durationMs: song.durationMs > 0 ? song.durationMs : undefined,
     equalizer: nativeEqualizerFor(song),
     id: entry.key,
     title: song.title,
+    trackNumber: album?.track ?? undefined,
     // A song without a file still gets a URL: native reports it missing
     // and moves past it, like any other file that went away.
     url: audioUrl(song.filePath ?? `library/${song.id}/missing`),
@@ -84,6 +91,8 @@ export function sameTrack(a: Track, b: Track) {
     a.title === b.title &&
     a.artist === b.artist &&
     a.album === b.album &&
+    a.albumId === b.albumId &&
+    a.trackNumber === b.trackNumber &&
     a.artworkUrl === b.artworkUrl &&
     a.durationMs === b.durationMs &&
     sameEqualizer(a.equalizer, b.equalizer)

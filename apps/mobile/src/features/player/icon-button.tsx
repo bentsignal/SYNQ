@@ -24,7 +24,9 @@ const PRESS_OUT = { duration: 220 };
  * the symbol itself, with a soft haptic tap. A gesture that only watches the
  * touches runs the animation on the UI thread, so it answers even while
  * JavaScript is busy, and a press re-renders nothing. It never activates, so
- * the `Pressable` still handles the press, its hit slop, and VoiceOver.
+ * the `Pressable` still handles the press, its hit slop, and VoiceOver. Its
+ * symbol keeps its size at every text size, as a bar's buttons do, so at the
+ * accessibility sizes a long press shows its name in the Large Content Viewer.
  */
 export function IconButton({
   label,
@@ -86,6 +88,8 @@ export function IconButton({
         accessibilityRole="button"
         accessibilityLabel={label}
         accessibilityState={{ disabled, selected }}
+        accessibilityShowsLargeContentViewer
+        accessibilityLargeContentTitle={label}
         disabled={disabled}
         hitSlop={hitSlop}
         className={cn("items-center justify-center", className)}
@@ -98,7 +102,7 @@ export function IconButton({
         <Animated.View
           className={cn(
             "items-center justify-center rounded-full",
-            circle !== undefined && "bg-white/10",
+            circle !== undefined && "bg-foreground/10",
           )}
           style={[
             { height: circle ?? side, width: circle ?? side },

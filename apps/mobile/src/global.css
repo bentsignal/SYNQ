@@ -2,15 +2,18 @@
 @import "uniwind";
 
 /*
- * SYNQ is always dark: a near-black background (2.5.2's #141414), iOS dark
- * system grays for grouped and elevated surfaces, and one pastel accent,
- * the person's theme color (blue by default), used sparingly.
+ * SYNQ follows the system's light or dark mode. Dark is 2.5.2's near-black
+ * (#141414) with iOS's dark grays; light is iOS's white and light grays.
+ * One accent, the person's theme color (blue by default), used sparingly.
+ *
+ * These are the standard-contrast values, with the blue accent, that the
+ * app starts with. `src/features/preferences/palette.ts` has every mode
+ * (Increase Contrast too) and every accent, `applyTheme` sets them at
+ * runtime, and `palette.test.ts` checks these match it and that every pair
+ * meets WCAG contrast.
  */
 @layer theme {
   :root {
-    /* The app's appearance is always dark (app.config.ts). Uniwind always
-       has light and dark themes and needs the same tokens in both, so
-       light repeats dark's values. */
     @variant dark {
       --color-background: #141414;
       --color-background-grouped: #141414;
@@ -18,38 +21,41 @@
       --color-background-elevated-2: #2c2c2e;
       --color-foreground: #ffffff;
       --color-muted: rgba(235, 235, 245, 0.6);
-      --color-subtle: rgba(235, 235, 245, 0.3);
+      --color-subtle: rgba(235, 235, 245, 0.4);
       --color-separator: rgba(84, 84, 88, 0.65);
       --color-fill: rgba(118, 118, 128, 0.24);
       --color-accent: #77adf8;
       --color-on-accent: #141414;
       --color-destructive: #ff453a;
-      /* A swipe action that isn't the accent or destructive (systemGray2). */
       --color-action: #636366;
     }
     @variant light {
-      --color-background: #141414;
-      --color-background-grouped: #141414;
-      --color-background-elevated: #1c1c1e;
-      --color-background-elevated-2: #2c2c2e;
-      --color-foreground: #ffffff;
-      --color-muted: rgba(235, 235, 245, 0.6);
-      --color-subtle: rgba(235, 235, 245, 0.3);
-      --color-separator: rgba(84, 84, 88, 0.65);
-      --color-fill: rgba(118, 118, 128, 0.24);
-      --color-accent: #77adf8;
-      --color-on-accent: #141414;
-      --color-destructive: #ff453a;
-      /* A swipe action that isn't the accent or destructive (systemGray2). */
-      --color-action: #636366;
+      --color-background: #ffffff;
+      --color-background-grouped: #f2f2f7;
+      --color-background-elevated: #f2f2f7;
+      --color-background-elevated-2: #e5e5ea;
+      --color-foreground: #000000;
+      --color-muted: rgba(60, 60, 67, 0.78);
+      --color-subtle: rgba(60, 60, 67, 0.6);
+      --color-separator: rgba(60, 60, 67, 0.29);
+      --color-fill: rgba(118, 118, 128, 0.12);
+      --color-accent: #086ad6;
+      --color-on-accent: #ffffff;
+      --color-destructive: #d70015;
+      --color-action: #8e8e93;
     }
   }
 }
 
-/* Apple Human Interface Guidelines text styles at the default size. */
+/*
+ * Apple Human Interface Guidelines text styles at the default size. `Text`
+ * (src/components/text.tsx) scales each as its iOS text style.
+ */
 @theme {
   --text-large-title: 34px;
   --text-title: 28px;
+  /* A root tab's title in its bar (tab-title.tsx), scaled as Title 1. */
+  --text-tab-title: 30px;
   --text-title-2: 22px;
   --text-title-3: 20px;
   --text-headline: 17px;
@@ -58,6 +64,7 @@
   --text-subhead: 15px;
   --text-footnote: 13px;
   --text-caption: 12px;
+  --text-caption-2: 11px;
 }
 
 @utility border-hairline {

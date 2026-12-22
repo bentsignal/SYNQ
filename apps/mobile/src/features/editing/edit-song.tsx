@@ -15,11 +15,12 @@ import {
 import type { Pick } from "./pick";
 import { NativeHost } from "~/components/native-host";
 import { TextInput } from "~/components/text-input";
-import { offerToDeleteEmptyAlbums, tryWrite } from "~/features/library/actions";
+import { offerToDeleteEmptyAlbums, trySave } from "~/features/library/actions";
 import { libraryDb } from "~/features/library/database";
 import { dotted, names } from "~/features/library/format";
 import { useIdParam } from "~/features/library/params";
 import { useLibraryQuery } from "~/features/library/queries";
+import { FormSection } from "~/features/settings/form";
 import { useArtistOptions } from "./artist-options";
 import { KEEP_ARTWORK, saveArtworkChange } from "./artwork-change";
 import { ArtworkField } from "./artwork-field";
@@ -44,7 +45,7 @@ function albumOf([pick]: readonly Pick[]) {
  */
 function save(song: SongDetail) {
   const edits = draft.get();
-  const edited = tryWrite("Couldn't Save Song", (db) =>
+  const edited = trySave("Couldn't Save Song", (db) =>
     editSong(db, song.id, {
       album: albumOf(edits.albums),
       artists: edits.artists.map(refOf),
@@ -120,14 +121,14 @@ function Form({ song }: { song: SongDetail }) {
               />
             </FieldGroup.Section>
           )}
-          <FieldGroup.Section title="Title">
+          <FormSection title="Title">
             <TextInput
               defaultValue={song.title}
               placeholder="Title"
               autoCapitalize="words"
               onChangeText={(title) => draft.update(() => ({ title }))}
             />
-          </FieldGroup.Section>
+          </FormSection>
           <FieldGroup.Section>
             <LinkRow
               label="Artists"
@@ -196,6 +197,7 @@ export function EditSongAlbumsScreen() {
       items.map((album) => ({
         artists: album.artists,
         detail: dotted(names(album.artists), album.year),
+        artworkPath: album.artwork?.path ?? null,
         artworkVersion: album.artwork?.version ?? null,
         id: album.id,
         name: album.name,

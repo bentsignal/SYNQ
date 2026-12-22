@@ -1,10 +1,12 @@
 import type { ViewProps } from "react-native";
 import { useState } from "react";
-import { Text, View } from "react-native";
+import { View } from "react-native";
 import { requireNativeView, requireOptionalNativeModule } from "expo";
 
 import { useProgress } from "@synq/audio";
 
+import { Text, useTypeScale } from "~/components/text";
+import { typeScale } from "~/lib/dynamic-type";
 import { selectionTick } from "~/lib/haptics";
 import { seekTo } from "./commands";
 import { formatTime, spokenPosition } from "./format-time";
@@ -32,6 +34,8 @@ const ROW_HEIGHT = 20;
 const TOUCH_HEIGHT = 52;
 /** Where the times start in the native view, under the bar at rest. */
 const TIMES_TOP = TOUCH_HEIGHT / 2 + 8;
+/** The times' line at the default text size, which the gap under the bar holds. */
+const DEFAULT_TIMES_LINE = typeScale(1).lineHeight("caption1");
 
 /**
  * The player's timeline: two nested bars that grow while dragged, elapsed time
@@ -39,7 +43,8 @@ const TIMES_TOP = TOUCH_HEIGHT / 2 + 8;
  * (`BarSliderView.swift`), and the seek happens on release. Disabled while
  * nothing is loaded. Its height is the bar's row: the times hang below it
  * without pushing anything, so what follows is spaced from the bar. They're
- * the native view's children, so it moves them with the bar as it grows.
+ * the native view's children, so it moves them with the bar as it grows. At
+ * larger text sizes, it takes the room their bigger line needs.
  */
 export function Scrubber({
   disabled,
@@ -50,6 +55,7 @@ export function Scrubber({
   fallbackDurationMs: number;
 }) {
   const progress = useProgress();
+  const timesLine = useTypeScale().lineHeight("caption1");
   const durationMs =
     progress.durationMs > 0 ? progress.durationMs : fallbackDurationMs;
   /** The dragged position in whole seconds, or -1 when not dragging. */
@@ -74,7 +80,12 @@ export function Scrubber({
   }
 
   return (
-    <View style={{ height: ROW_HEIGHT }}>
+    <View
+      style={{
+        height: ROW_HEIGHT,
+        marginBottom: Math.max(timesLine - DEFAULT_TIMES_LINE, 0),
+      }}
+    >
       {NativeScrubber !== null && (
         <NativeScrubber
           fraction={fraction}

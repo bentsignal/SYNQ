@@ -19,12 +19,13 @@ import type { ReorderRow } from "./reorder-list";
 import type { ArtworkPlaceholder } from "~/components/artwork";
 import { NativeHost } from "~/components/native-host";
 import { TextInput } from "~/components/text-input";
-import { tryWrite } from "~/features/library/actions";
+import { trySave } from "~/features/library/actions";
 import { libraryDb } from "~/features/library/database";
 import { songCount, songDetail } from "~/features/library/format";
 import { openLibraryScreen } from "~/features/library/links";
 import { songIdsParam, useIdParam } from "~/features/library/params";
 import { useLibraryQuery } from "~/features/library/queries";
+import { FormSection } from "~/features/settings/form";
 import { KEEP_ARTWORK, saveArtworkChange } from "./artwork-change";
 import { ArtworkField } from "./artwork-field";
 import { createDraft } from "./draft";
@@ -90,7 +91,7 @@ function songIds(edits: PlaylistDraft) {
 /** Saves the sheet: name and songs together, then (after it closes) artwork. */
 function saveEdits(playlist: PlaylistListItem) {
   const edits = draft.get();
-  const updated = tryWrite("Couldn't Save Playlist", (db) =>
+  const updated = trySave("Couldn't Save Playlist", (db) =>
     db.transaction((tx) => {
       if (edits.name !== playlist.name) {
         renamePlaylist(tx, playlist.id, edits.name);
@@ -113,7 +114,7 @@ function saveEdits(playlist: PlaylistListItem) {
  */
 function saveNew(fromAddToPlaylist: boolean) {
   const edits = draft.get();
-  const created = tryWrite("Couldn't Create Playlist", (db) =>
+  const created = trySave("Couldn't Create Playlist", (db) =>
     db.transaction((tx) => {
       const playlist = createPlaylist(tx, edits.name).value;
       setPlaylistSongs(tx, playlist.id, songIds(edits));
@@ -150,14 +151,14 @@ function PlaylistFields({
             onChange={(change) => draft.update(() => ({ artwork: change }))}
           />
         </FieldGroup.Section>
-        <FieldGroup.Section title="Name">
+        <FormSection title="Name">
           <TextInput
             defaultValue={edits.name}
             placeholder="Playlist Name"
             autoCapitalize="words"
             onChangeText={(name) => draft.update(() => ({ name }))}
           />
-        </FieldGroup.Section>
+        </FormSection>
         <FieldGroup.Section>
           <LinkRow
             label={edits.songs.length === 0 ? "Add Songs" : "Add/Remove Songs"}

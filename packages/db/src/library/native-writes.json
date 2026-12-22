@@ -1,0 +1,212 @@
+{
+  "about": "Library writes native code makes without JavaScript (apps/mobile/modules/synq-library, LibraryStore), run here through @synq/db (native-writes.test.ts) and there in Swift (swift test), on a database made by the same migrations. Both must end with `expected`. Regenerate it with UPDATE_NATIVE_WRITES=1 when @synq/db's writes change, then make the Swift side match.",
+  "scenarios": [
+    {
+      "name": "likes and adding to playlists by name",
+      "seed": [
+        "INSERT INTO songs (id, title, added_at) VALUES (1, 'Tidewater', 1), (2, 'Small Hours', 2), (3, 'Lowlight', 3), (4, 'Late Drives', 4)",
+        "INSERT INTO playlists (id, name, kind, created_at, updated_at) VALUES (1, 'Liked Songs', 'liked', 10, 10), (2, 'Road Trip', 'user', 20, 20), (3, 'Rock,Pop', 'user', 30, 30)",
+        "INSERT INTO playlist_songs (playlist_id, song_id, position) VALUES (1, 1, 1), (1, 2, 2.5), (2, 3, -0.5)"
+      ],
+      "steps": [
+        {
+          "op": "like",
+          "songId": 3,
+          "liked": true,
+          "now": 1000
+        },
+        {
+          "op": "like",
+          "songId": 3,
+          "liked": true,
+          "now": 1001
+        },
+        {
+          "op": "like",
+          "songId": 1,
+          "liked": false,
+          "now": 1002
+        },
+        {
+          "op": "like",
+          "songId": 4,
+          "liked": false,
+          "now": 1003
+        },
+        {
+          "op": "like",
+          "songId": 99,
+          "liked": true,
+          "now": 1004
+        },
+        {
+          "op": "add",
+          "songId": 4,
+          "playlist": " road   TRIP ",
+          "now": 1005
+        },
+        {
+          "op": "add",
+          "songId": 3,
+          "playlist": "Road Trip",
+          "now": 1006
+        },
+        {
+          "op": "add",
+          "songId": 2,
+          "playlist": "rock , pop",
+          "now": 1007
+        },
+        {
+          "op": "add",
+          "songId": 1,
+          "playlist": "Night Drive",
+          "now": 1008
+        },
+        {
+          "op": "add",
+          "songId": 2,
+          "playlist": "Night Drive",
+          "now": 1009
+        },
+        {
+          "op": "add",
+          "songId": 99,
+          "playlist": "Ghost",
+          "now": 1010
+        }
+      ],
+      "expected": {
+        "playlists": [
+          {
+            "id": 1,
+            "name": "Liked Songs",
+            "kind": "liked",
+            "createdAt": 10,
+            "updatedAt": 1002
+          },
+          {
+            "id": 2,
+            "name": "Road Trip",
+            "kind": "user",
+            "createdAt": 20,
+            "updatedAt": 1005
+          },
+          {
+            "id": 3,
+            "name": "Rock,Pop",
+            "kind": "user",
+            "createdAt": 30,
+            "updatedAt": 1007
+          },
+          {
+            "id": 4,
+            "name": "Night Drive",
+            "kind": "user",
+            "createdAt": 1008,
+            "updatedAt": 1009
+          }
+        ],
+        "playlistSongs": [
+          {
+            "playlistId": 1,
+            "songId": 2,
+            "position": 2.5
+          },
+          {
+            "playlistId": 1,
+            "songId": 3,
+            "position": 3
+          },
+          {
+            "playlistId": 2,
+            "songId": 3,
+            "position": -0.5
+          },
+          {
+            "playlistId": 2,
+            "songId": 4,
+            "position": 0
+          },
+          {
+            "playlistId": 3,
+            "songId": 2,
+            "position": 1
+          },
+          {
+            "playlistId": 4,
+            "songId": 1,
+            "position": 1
+          },
+          {
+            "playlistId": 4,
+            "songId": 2,
+            "position": 2
+          }
+        ]
+      }
+    },
+    {
+      "name": "a like makes Liked Songs when it's missing",
+      "seed": [
+        "INSERT INTO songs (id, title, added_at) VALUES (1, 'Tidewater', 1), (2, 'Small Hours', 2)",
+        "INSERT INTO playlists (id, name, kind, created_at, updated_at) VALUES (5, 'Road Trip', 'user', 20, 20)"
+      ],
+      "steps": [
+        {
+          "op": "like",
+          "songId": 2,
+          "liked": true,
+          "now": 2000
+        }
+      ],
+      "expected": {
+        "playlists": [
+          {
+            "id": 5,
+            "name": "Road Trip",
+            "kind": "user",
+            "createdAt": 20,
+            "updatedAt": 20
+          },
+          {
+            "id": 6,
+            "name": "Liked Songs",
+            "kind": "liked",
+            "createdAt": 2000,
+            "updatedAt": 2000
+          }
+        ],
+        "playlistSongs": [
+          {
+            "playlistId": 6,
+            "songId": 2,
+            "position": 1
+          }
+        ]
+      }
+    },
+    {
+      "name": "a library the 2.5.2 import hasn't filled gets nothing",
+      "seed": [],
+      "steps": [
+        {
+          "op": "like",
+          "songId": 1,
+          "liked": true,
+          "now": 3000
+        },
+        {
+          "op": "add",
+          "songId": 1,
+          "playlist": "Road Trip",
+          "now": 3001
+        }
+      ],
+      "expected": {
+        "playlists": [],
+        "playlistSongs": []
+      }
+    }
+  ]
+}

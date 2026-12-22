@@ -4,7 +4,7 @@ import { View } from "react-native";
 import { Image } from "expo-image";
 
 import type { ArtworkRef, ArtworkSize } from "@synq/db";
-import { artworkUri } from "@synq/db";
+import { artworkUri, COVER_PREVIEW_SCHEME } from "@synq/db";
 import { documentsUri } from "@synq/db/expo";
 
 import { SymbolIcon } from "~/components/symbol-icon";
@@ -27,15 +27,17 @@ const PLACEHOLDER_SYMBOL = {
 } as const satisfies Record<ArtworkPlaceholder, SymbolViewProps["name"]>;
 
 /**
- * Library artwork from the entity's folder (`cover_small.jpg` at row sizes,
- * `cover_full.jpg` above `SMALL_MAX`), keyed by its version so an edit
- * shows at once, or a placeholder symbol on `fill`. A 2.5.2 cover may exist
- * in only one size, so a file that fails moves on to the other one
- * (`useFallingBackSource`); not as expo-image's `placeholder`, which loads
- * on every mount at full size, so every row decoded a 1500 px cover beside
- * its 200 px one. Artists are circles.
+ * Library artwork: the cover's 200 px preview at row sizes (`synq-cover://`,
+ * read from its header by a native loader, or a 2.5.2 `cover_small.jpg`),
+ * the whole cover above `SMALL_MAX`, keyed by its version so an edit shows
+ * at once, or a placeholder symbol on `fill`. One that fails moves on to the
+ * other size (`useFallingBackSource`): a 2.5.2 cover may exist in only one.
+ * Not as expo-image's `placeholder`, which loads on every mount at full
+ * size, so every row decoded a 1500 px cover beside its preview. Previews
+ * are cached in memory only: decoding one costs less than reading a cached
+ * copy, and SYNQ keeps no copies of covers out of sight. Artists are circles.
  * A hairline edge, drawn over the art, keeps dark covers off the dark
- * background. Nothing sits behind the art or around it, so a cover with
+ * background (and light ones off the light). Nothing sits behind the art or around it, so a cover with
  * clear corners shows only what's behind the whole component.
  */
 export function Artwork({
@@ -76,12 +78,13 @@ export function Artwork({
           contentFit="cover"
           transition={120}
           recyclingKey={`${artwork.kind}-${artwork.id}`}
+          cachePolicy={isPreview(source) ? "memory" : undefined}
           onError={onError}
           accessibilityIgnoresInvertColors
         />
       )}
       <View
-        className="border-hairline absolute inset-0 border-white/10"
+        className="border-hairline border-foreground/10 absolute inset-0"
         pointerEvents="none"
         style={{ borderRadius: corner }}
       />
@@ -146,7 +149,7 @@ export function SeamlessArtwork({
         />
       )}
       <View
-        className="border-hairline absolute inset-0 border-white/10"
+        className="border-hairline border-foreground/10 absolute inset-0"
         pointerEvents="none"
         style={{ borderRadius: corner }}
       />
@@ -209,7 +212,11 @@ function PlaceholderSymbol({
   );
 }
 
-/** `cover_small.jpg` is 200 px: enough for rows at 3x, not for headers. */
+function isPreview(uri: string) {
+  return uri.startsWith(`${COVER_PREVIEW_SCHEME}:`);
+}
+
+/** A preview is 200 px: enough for rows at 3x, not for headers. */
 const SMALL_MAX = 66;
 
 function artworkSize(size: number) {

@@ -2,13 +2,7 @@ import type { PasteEventPayload } from "expo-clipboard";
 import type { SymbolViewProps } from "expo-symbols";
 import type { ReactNode } from "react";
 import { useRef, useState } from "react";
-import {
-  Alert,
-  Pressable,
-  Text,
-  useWindowDimensions,
-  View,
-} from "react-native";
+import { Alert, Pressable, useWindowDimensions, View } from "react-native";
 import { ClipboardPasteButton } from "expo-clipboard/build/ClipboardPasteButton";
 import {
   Button,
@@ -23,6 +17,7 @@ import { useCSSVariable } from "uniwind";
 import type { EqualizerCurve } from "@synq/db";
 
 import { SymbolIcon } from "~/components/symbol-icon";
+import { Text, useTypeScale } from "~/components/text";
 import { announce } from "~/lib/announce";
 import { clipboardAvailable, copyText } from "~/lib/clipboard";
 import { selectionTick } from "~/lib/haptics";
@@ -44,13 +39,37 @@ const COPIED_MS = 1500;
 const ROW_INSET = 32;
 const GAP = 12;
 
+/** A button's height at the default text size. */
+const PILL_HEIGHT = 44;
+
 /**
- * Every button is the same size, two to a row across the form: Paste is
- * iOS's paste control, which needs a size of its own.
+ * Room above and below a button's label. Paste is iOS's paste control, which
+ * draws nothing (a blank capsule) unless it's taller than its label with some
+ * room to spare, and its label grows with the text size.
  */
-function usePillSize() {
+const PILL_PADDING = 22;
+
+/**
+ * Every button is the same size, two to a row across the form, or one to a
+ * row at the accessibility sizes, as tall as its label needs: Paste is iOS's
+ * paste control, which needs a size of its own.
+ */
+function usePillLayout() {
   const { width } = useWindowDimensions();
-  return { height: 44, width: Math.floor((width - 2 * ROW_INSET - GAP) / 2) };
+  const scale = useTypeScale();
+  const across = width - 2 * ROW_INSET;
+  const perRow = scale.accessibility ? 1 : 2;
+  return {
+    /** The pills' rows: side by side, or one above another. */
+    rowStyle: {
+      flexDirection: perRow === 1 ? "column" : "row",
+      gap: GAP,
+    } as const,
+    size: {
+      height: Math.max(PILL_HEIGHT, scale.lineHeight("body") + PILL_PADDING),
+      width: Math.floor((across - (perRow - 1) * GAP) / perRow),
+    },
+  };
 }
 
 function Pill({
@@ -64,6 +83,8 @@ function Pill({
   size: { height: number; width: number };
   onPress: () => void;
 }) {
+  // The symbol grows with the label, as Paste's does.
+  const iconSize = useTypeScale().size("body");
   return (
     <Pressable
       accessibilityRole="button"
@@ -74,10 +95,12 @@ function Pill({
     >
       <SymbolIcon
         name={icon}
-        size={17}
-        tintColorClassName="accent-background"
+        size={iconSize}
+        tintColorClassName="accent-on-accent"
       />
-      <Text className="text-background text-[17px]">{label}</Text>
+      <Text numberOfLines={1} className="text-body text-on-accent">
+        {label}
+      </Text>
     </Pressable>
   );
 }
@@ -176,11 +199,11 @@ export function CurveActions({
   curve: EqualizerCurve;
   onChange: (curve: EqualizerCurve) => void;
 }) {
-  const [accent, background] = useCSSVariable([
+  const [accent, onAccent] = useCSSVariable([
     "--color-accent",
-    "--color-background",
+    "--color-on-accent",
   ]);
-  const size = usePillSize();
+  const { rowStyle, size } = usePillLayout();
   const saved = savedPresetFor(useSavedPresets(), curve);
   const [copied, setCopied] = useState(false);
   /** Whether Save is asking for a name, and how many times it has. */
@@ -219,7 +242,7 @@ export function CurveActions({
         <Spacer />
         <RNHostView matchContents>
           <View className="py-1" style={{ gap: GAP }}>
-            <View className="flex-row" style={{ gap: GAP }}>
+            <View style={rowStyle}>
               <Pill
                 icon="arrow.counterclockwise"
                 label="Reset"
@@ -243,7 +266,7 @@ export function CurveActions({
               )}
             </View>
             {clipboardAvailable && (
-              <View className="flex-row" style={{ gap: GAP }}>
+              <View style={rowStyle}>
                 <Pill
                   icon={copied ? "checkmark" : "doc.on.doc"}
                   label={copied ? "Copied" : "Copy"}
@@ -254,7 +277,7 @@ export function CurveActions({
                   acceptedContentTypes={["plain-text"]}
                   backgroundColor={typeof accent === "string" ? accent : null}
                   foregroundColor={
-                    typeof background === "string" ? background : null
+                    typeof onAccent === "string" ? onAccent : null
                   }
                   cornerStyle="capsule"
                   displayMode="iconAndLabel"

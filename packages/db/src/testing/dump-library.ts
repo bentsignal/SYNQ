@@ -15,13 +15,22 @@ import {
 
 /**
  * Without a row's pin and last play: they're 3.0's, so 2.5.2's expected data
- * has neither, and `home.test.ts` checks an import leaves them blank.
+ * has neither, and `home.test.ts` checks an import leaves them blank. Its
+ * cover's path too while it's null, as an import leaves it (2.5.2's covers
+ * stay in their id folders until `organizeLibraryFiles` names them).
  */
-function library<Row extends { lastPlayedAt: unknown; pinnedAt: unknown }>(
-  rows: readonly Row[],
-) {
+function library<
+  Row extends {
+    lastPlayedAt: unknown;
+    pinnedAt: unknown;
+    artworkPath: unknown;
+  },
+>(rows: readonly Row[]) {
   return rows.map(
-    ({ lastPlayedAt: _played, pinnedAt: _pinned, ...row }) => row,
+    ({ lastPlayedAt: _played, pinnedAt: _pinned, artworkPath, ...row }) => ({
+      ...row,
+      ...(artworkPath === null ? {} : { artworkPath }),
+    }),
   );
 }
 

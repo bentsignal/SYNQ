@@ -1,13 +1,15 @@
 import type { ReactNode } from "react";
 import { useEffect, useState } from "react";
-import { ActivityIndicator, Pressable, Text, View } from "react-native";
+import { ActivityIndicator, Pressable, View } from "react-native";
 import { Stack, useRouter } from "expo-router";
 import { Toggle } from "@expo/ui/swift-ui";
 import { labelsHidden } from "@expo/ui/swift-ui/modifiers";
 
 import type { WifiTransferState } from "~/features/import/wifi-transfer";
 import { EmptyState } from "~/components/empty-state";
+import { NativeHost } from "~/components/native-host";
 import { SymbolIcon } from "~/components/symbol-icon";
+import { Text } from "~/components/text";
 import { onTransferStart } from "~/features/import/session";
 import { displayAddress } from "~/features/import/transfer-link";
 import {
@@ -19,7 +21,6 @@ import {
   setTransfersOn,
   useWifiTransfer,
 } from "~/features/import/wifi-transfer";
-import { FormHost } from "~/features/settings/form";
 import { announce } from "~/lib/announce";
 import { cn } from "~/lib/cn";
 import { selectionTick } from "~/lib/haptics";
@@ -77,7 +78,7 @@ function ComputerRow() {
       <SheetRow
         label={`Computer, ${connected ? "Connected" : "Not Connected"}`}
       >
-        <Text className="text-body text-foreground">Computer</Text>
+        <Text className="text-body text-foreground shrink">Computer</Text>
         <Text
           className={cn(
             "text-body",
@@ -103,7 +104,7 @@ function SheetRow({
     <View
       accessible={label !== undefined}
       accessibilityLabel={label}
-      className="flex-row items-center justify-between px-4"
+      className="flex-row items-center justify-between gap-3 px-4 py-1.5"
       style={{ minHeight: ROW_HEIGHT }}
     >
       {children}
@@ -112,11 +113,11 @@ function SheetRow({
 }
 
 function RowLine() {
-  return <View className="ml-4 bg-white/15" style={{ height: 1 }} />;
+  return <View className="bg-foreground/15 ml-4" style={{ height: 1 }} />;
 }
 
 function Card({ children }: { children: ReactNode }) {
-  return <View className="rounded-[25px] bg-white/10">{children}</View>;
+  return <View className="bg-foreground/10 rounded-[25px]">{children}</View>;
 }
 
 /**
@@ -171,18 +172,18 @@ export default function ImportWifiScreen() {
               {/* The switch says its own name. */}
               <Text
                 accessibilityElementsHidden
-                className="text-body text-foreground"
+                className="text-body text-foreground shrink"
               >
                 Allow Transfers
               </Text>
-              <FormHost matchContents>
+              <NativeHost matchContents>
                 <Toggle
                   label="Allow Transfers"
                   isOn={on}
                   modifiers={[labelsHidden()]}
                   onIsOnChange={setTransfersOn}
                 />
-              </FormHost>
+              </NativeHost>
             </SheetRow>
           </Card>
           {/* An older binary's server runs only while transfers are on. */}
@@ -200,7 +201,7 @@ export default function ImportWifiScreen() {
                     <>
                       <Text
                         selectable
-                        className="text-body text-foreground font-medium tabular-nums"
+                        className="text-body text-foreground shrink font-medium tabular-nums"
                       >
                         {fullAddress(server)}
                       </Text>

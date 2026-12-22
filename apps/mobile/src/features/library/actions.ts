@@ -23,6 +23,7 @@ import { announce } from "~/lib/announce";
 import { selectionTick } from "~/lib/haptics";
 import { emptyAlbumPrompt } from "./empty-album-prompt";
 import { deleteLibraryFolders } from "./files";
+import { organizeLibrarySoon } from "./organize";
 import { writeLibrary } from "./queries";
 
 /** The app's one failure alert: "Couldn't Delete Song", "Try again." */
@@ -55,6 +56,19 @@ export function tryWrite<Value>(
     );
     return undefined;
   }
+}
+
+/**
+ * `tryWrite` for an edit that can change what files are called (a title, a
+ * name, credits), which then names them again (`organizeLibrarySoon`).
+ */
+export function trySave<Value>(
+  title: string,
+  write: (db: LibraryDb) => WriteResult<Value>,
+) {
+  const value = tryWrite(title, write);
+  if (value !== undefined) organizeLibrarySoon();
+  return value;
 }
 
 export function setLiked(songId: number, liked: boolean) {

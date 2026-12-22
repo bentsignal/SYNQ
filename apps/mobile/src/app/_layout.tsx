@@ -3,10 +3,19 @@ import "~/global.css";
 import type { ReactElement } from "react";
 import { useWindowDimensions, View } from "react-native";
 import { GestureHandlerRootView } from "react-native-gesture-handler";
-import { DarkTheme, router, Stack, ThemeProvider } from "expo-router";
+import {
+  DarkTheme,
+  DefaultTheme,
+  router,
+  Stack,
+  ThemeProvider,
+} from "expo-router";
 import { QueryClientProvider } from "@tanstack/react-query";
 import { useCSSVariable } from "uniwind";
 
+import type { TypeScale } from "~/lib/dynamic-type";
+import { useNativeColor, useScheme } from "~/components/native-host";
+import { useTypeScale } from "~/components/text";
 import { devAutomation } from "~/features/dev/dev-only";
 import { downloadFeature } from "~/features/download/feature";
 import { ExportBanner } from "~/features/export/export-banner";
@@ -17,6 +26,7 @@ import { holdSplash } from "~/features/library/launch-splash";
 import { LibraryGate } from "~/features/library/library-gate";
 import { QueueToast } from "~/features/player/queue-toast";
 import { applyStoredPreferences } from "~/features/preferences/store";
+import { typeScale } from "~/lib/dynamic-type";
 import { queryClient } from "~/lib/query-client";
 
 // The splash is a plain background, up until the Library tab has laid out.
@@ -33,21 +43,24 @@ function color<Fallback>(
   return typeof value === "string" ? value : fallback;
 }
 
-/** React Navigation's colors from the theme tokens in global.css. */
+/** React Navigation's colors from the theme tokens (palette.ts). */
 function useNavigationTheme() {
-  const [accent, background, separator] = useCSSVariable([
+  const base = useScheme() === "light" ? DefaultTheme : DarkTheme;
+  const [accent, background, separator, foreground] = useCSSVariable([
     "--color-accent",
     "--color-background",
     "--color-separator",
+    "--color-foreground",
   ]);
   return {
-    ...DarkTheme,
+    ...base,
     colors: {
-      ...DarkTheme.colors,
-      background: color(background, DarkTheme.colors.background),
-      border: color(separator, DarkTheme.colors.border),
-      card: color(background, DarkTheme.colors.card),
-      primary: color(accent, DarkTheme.colors.primary),
+      ...base.colors,
+      background: color(background, base.colors.background),
+      border: color(separator, base.colors.border),
+      card: color(background, base.colors.card),
+      primary: color(accent, base.colors.primary),
+      text: color(foreground, base.colors.text),
     },
   };
 }
@@ -80,7 +93,20 @@ const EQUALIZER_SHEET = {
 };
 
 /**
- * A sheet (the player, the queue, an edit sheet) closes with VoiceOver's escape
+ * How much taller Wi-Fi Transfer's text is than at the default text size: its
+ * three rows and its heading.
+ */
+function wifiTextGrowth(scale: TypeScale) {
+  const base = typeScale(1);
+  return (
+    3 * (scale.lineHeight("body") - base.lineHeight("body")) +
+    scale.lineHeight("subheadline") -
+    base.lineHeight("subheadline")
+  );
+}
+
+/**
+ * A sheet (the queue, an edit sheet) closes with VoiceOver's escape
  * gesture, a two-finger Z, as Cancel or a swipe down would: escape goes from
  * the focused element up through its parents until one takes it. Back, so in a
  * sheet with its own stack it leaves a pushed page first. A sheet that fits its
@@ -112,6 +138,15 @@ function sheetLayout({
 /** The tabs, with the library's sheets over them (docs/ui.md → Editing). */
 function RootStack() {
   const { height } = useWindowDimensions();
+  const scale = useTypeScale();
+  const wifiDetent = wifiSheetDetent(height, wifiTextGrowth(scale));
+  // In light mode the glass over the dark player is a mid-gray that gray
+  // text can't read on, so the queue is a solid sheet; in dark it's glass.
+  const background = useNativeColor("--color-background");
+  const queueBackground =
+    useScheme() === "light" && background !== undefined
+      ? { backgroundColor: background }
+      : undefined;
   return (
     <Stack screenOptions={{ headerShown: false }} screenLayout={sheetLayout}>
       <Stack.Screen name="(tabs)" />
@@ -158,12 +193,17 @@ function RootStack() {
       />
       <Stack.Screen
         name="player"
-        // A sheet over the tabs, closed with a swipe down.
-        options={{ presentation: "modal" }}
+        // Full screen over the tabs, which show as it's swiped down to close
+        // (use-dismiss-drag.ts).
+        options={{
+          animation: "slide_from_bottom",
+          presentation: "transparentModal",
+        }}
       />
       <Stack.Screen
         name="queue"
         options={{
+          contentStyle: queueBackground,
           headerShown: true,
           presentation: "formSheet",
           sheetAllowedDetents: [0.5, 1],
@@ -179,7 +219,12 @@ function RootStack() {
           headerShown: true,
           headerTransparent: true,
           presentation: "formSheet",
-          sheetAllowedDetents: [wifiSheetDetent(height)],
+          // At the accessibility sizes it can also open all the way, should an
+          // address wrap.
+          sheetAllowedDetents:
+            scale.accessibility && wifiDetent < 1
+              ? [wifiDetent, 1]
+              : [wifiDetent],
           sheetGrabberVisible: true,
           title: "Wi-Fi Transfer",
         }}

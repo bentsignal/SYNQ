@@ -27,7 +27,7 @@ const EAS_PROJECT_ID = "df86bb9d-1587-48b7-a40e-85a09eee2a72";
  * every update and the change ships in the next store build. 3.0 starts at
  * `ios-1`; raise it to `ios-2` and so on.
  */
-const RUNTIME_VERSION = "ios-1";
+const RUNTIME_VERSION = "ios-2";
 
 /**
  * The 2.5.2 app icons, registered as iOS alternate icons under the names
@@ -52,8 +52,13 @@ const ALTERNATE_ICONS = [
  */
 const CARPLAY_ENTITLEMENT = true;
 
-/** The app's background, behind the splash and every screen. */
+/**
+ * The app's background in dark mode, behind every screen and the splash
+ * (src/features/preferences/palette.ts).
+ */
 const BACKGROUND = "#141414";
+/** The splash in light mode, the light background. */
+const LIGHT_BACKGROUND = "#ffffff";
 
 export default ({ config }: ConfigContext): ExpoConfig => ({
   ...config,
@@ -64,8 +69,8 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
   version: "3.6.0",
   orientation: "portrait",
   icon: dev ? "./assets/icons/synq-dev.png" : "./assets/icons/icon-blue.png",
-  // SYNQ is always dark.
-  userInterfaceStyle: "dark",
+  // Light or dark, following the system.
+  userInterfaceStyle: "automatic",
   backgroundColor: BACKGROUND,
   platforms: ["ios"],
   // Over-the-air updates (EAS Update) reach only binaries with the same
@@ -123,7 +128,8 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
       {
         // No logo: the app starts fast enough that one only flickers. The
         // color matches the app background, which fades in over it.
-        backgroundColor: BACKGROUND,
+        backgroundColor: LIGHT_BACKGROUND,
+        dark: { backgroundColor: BACKGROUND },
       },
     ],
   ],

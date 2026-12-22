@@ -1,4 +1,4 @@
-import { Pressable, Text, View } from "react-native";
+import { Pressable, View } from "react-native";
 
 import type { ArtworkRef } from "@synq/db";
 
@@ -8,24 +8,30 @@ import { Artwork } from "~/components/artwork";
 import { ChoiceMark } from "~/components/choice-mark";
 import { NativeRow } from "~/components/native-row";
 import { SymbolIcon } from "~/components/symbol-icon";
-
-/** Every collection row's height, for the list's layout. */
-export const COLLECTION_ROW_HEIGHT = 72;
+import { Text, useTypeScale } from "~/components/text";
+import { collectionRowLayout } from "~/lib/row-layout";
 
 const ARTWORK_SIZE = 56;
 const LEADING = 16;
 const GAP = 12;
+
+/** Every collection row's height at the person's text size. */
+export function useCollectionRowHeight() {
+  return collectionRowLayout(useTypeScale()).height;
+}
 
 /** A choice's state: chosen, not, or (for some of several songs) mixed. */
 export type RowMark = "on" | "off" | "mixed";
 
 function RowText({
   name,
+  titleLines,
   detail,
   chevron,
   mark,
 }: {
   name: string;
+  titleLines: number;
   detail: string | undefined;
   chevron: boolean;
   mark: RowMark | undefined;
@@ -33,7 +39,7 @@ function RowText({
   return (
     <>
       <View className="flex-1 justify-center">
-        <Text numberOfLines={1} className="text-body text-foreground">
+        <Text numberOfLines={titleLines} className="text-body text-foreground">
           {name}
         </Text>
         {detail !== undefined && detail !== "" && (
@@ -84,10 +90,11 @@ export function CollectionRow({
   onPress: () => void;
 }) {
   const label = detail === undefined ? name : `${name}, ${detail}`;
+  const { height, titleLines } = collectionRowLayout(useTypeScale());
   if (menu !== undefined) {
     return (
       <NativeRow
-        height={COLLECTION_ROW_HEIGHT}
+        height={height}
         label={label}
         menu={menu}
         menuButton={false}
@@ -104,7 +111,13 @@ export function CollectionRow({
           className="h-full flex-1 flex-row items-center pr-4"
           style={{ marginLeft: GAP }}
         >
-          <RowText name={name} detail={detail} chevron={chevron} mark={mark} />
+          <RowText
+            name={name}
+            titleLines={titleLines}
+            detail={detail}
+            chevron={chevron}
+            mark={mark}
+          />
         </View>
       </NativeRow>
     );
@@ -119,7 +132,7 @@ export function CollectionRow({
           : { checked: mark === "mixed" ? "mixed" : mark === "on" }
       }
       className="active:bg-fill flex-row items-center"
-      style={{ height: COLLECTION_ROW_HEIGHT, paddingLeft: LEADING }}
+      style={{ height, paddingLeft: LEADING }}
       onPress={onPress}
     >
       <Artwork
@@ -131,7 +144,13 @@ export function CollectionRow({
         className="border-b-hairline border-separator h-full flex-1 flex-row items-center pr-4"
         style={{ marginLeft: GAP }}
       >
-        <RowText name={name} detail={detail} chevron={chevron} mark={mark} />
+        <RowText
+          name={name}
+          titleLines={titleLines}
+          detail={detail}
+          chevron={chevron}
+          mark={mark}
+        />
       </View>
     </Pressable>
   );

@@ -64,7 +64,10 @@ export const PAGE_GONE_MS = 2500;
 /** Wi-Fi Transfer's sheet, in points, which holds its form on any phone. */
 const SHEET_HEIGHT = 322;
 
-/** The sheet's detent: a share of the window, so the same height everywhere. */
-export function wifiSheetDetent(windowHeight: number) {
-  return Math.min(SHEET_HEIGHT / windowHeight, 1);
+/**
+ * The sheet's detent: a share of the window, so the same height everywhere.
+ * `textGrowth` is how much taller its text is than at the default text size.
+ */
+export function wifiSheetDetent(windowHeight: number, textGrowth = 0) {
+  return Math.min((SHEET_HEIGHT + textGrowth) / windowHeight, 1);
 }

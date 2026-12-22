@@ -156,11 +156,21 @@ type PlaybackState = {
 
 - **Equalizer.** Each player node runs through its own `AVAudioUnitEQ`: ten
   parametric bands an octave wide and the preamp (`globalGain`); flat or nil
-  bypasses it. A track plays on a node of its own, so the playing and coming
+  bypasses it. `globalGain` is the preamp less the curve's headroom: the most
+  the bands together boost any frequency (`Equalizer.headroomDb`, from the
+  same filters the unit runs), so a boost never pushes a loud master past full
+  scale. A track plays on a node of its own, so the playing and coming
   tracks keep their own settings through a gapless change or a crossfade, and
   a change is heard on the next render cycle. `setEqualizers` updates the
   queue's tracks by id and the current and preloaded items at once;
   `setQueue` with the playing track updates its equalizer too.
+
+- **Limiter.** The decks mix into Apple's peak limiter (`AUPeakLimiter`, 10
+  ms attack, 60 ms release) before the main mixer. Under full scale it
+  changes nothing but delays the output 10 ms; over it (a raised preamp, two
+  loud tracks in a crossfade) it turns the peak down instead of clipping.
+  Shorter times distort low bass while it limits. A pause, seek, or skip
+  clears what it holds, so the cut-off audio isn't heard after it.
 
 ## Native callers
 
@@ -230,11 +240,11 @@ ios/
     Transitions.swift     crossfade settings, and which changes stay gapless
     EdgeSilence.swift     padding and smear at a file's edges, found by reading them
     Player.swift          the current and next item, on the main queue
-    Renderer.swift        AVAudioEngine, decks (node + EQ), scheduling and fades
+    Renderer.swift        AVAudioEngine, decks (node + EQ), limiter, scheduling and fades
     Decoder.swift         one file as the engine's format, resampled if needed
     Slot.swift            one PlayerItem + its end/failure/status handlers
     NowPlaying.swift      MPNowPlayingInfoCenter + off-main artwork loading
-    Equalizer.swift       the setting
+    Equalizer.swift       the setting and its headroom
     RemoteCommands.swift  MPRemoteCommandCenter
     AudioSession.swift    AVAudioSession (iOS only)
     MainThread.swift

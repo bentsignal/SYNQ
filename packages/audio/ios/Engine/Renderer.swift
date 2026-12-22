@@ -5,7 +5,10 @@ import Foundation
 typealias ItemID = UInt64
 
 /// The audio side of `Player`: an `AVAudioEngine` with a few decks (a player
-/// node and its equalizer each), fed decoded audio a second or two ahead.
+/// node and its equalizer each), fed decoded audio a second or two ahead. The
+/// decks mix into a peak limiter, so anything pushed past full scale (a
+/// boosted preamp, two loud tracks overlapping in a crossfade) is turned down
+/// for a moment instead of clipping.
 ///
 /// Each item plays on a deck of its own. The next one starts on another deck
 /// at an exact sample time on the engine's clock: where the current one ends
@@ -47,6 +50,8 @@ final class Renderer: @unchecked Sendable {
   var onEvent: (@Sendable (Event) -> Void)?
 
   private let engine = AVAudioEngine()
+  private let decksMixer = AVAudioMixerNode()
+  private let limiter = Limiter.make()
   private let options: Options
   private var decks: [Deck] = []
   private var voices: [ItemID: Voice] = [:]
@@ -69,14 +74,18 @@ final class Renderer: @unchecked Sendable {
     // The engine runs at the output's rate, so the mixer never resamples.
     let outputRate = options.offline ? 0 : engine.outputNode.outputFormat(forBus: 0).sampleRate
     format = AVAudioFormat(standardFormatWithSampleRate: outputRate > 0 ? outputRate : 48_000, channels: 2)!
-    for _ in 0..<Self.deckCount {
+    engine.attach(decksMixer)
+    engine.attach(limiter)
+    for index in 0..<Self.deckCount {
       let deck = Deck()
       engine.attach(deck.node)
       engine.attach(deck.equalizer)
       engine.connect(deck.node, to: deck.equalizer, format: format)
-      engine.connect(deck.equalizer, to: engine.mainMixerNode, format: format)
+      engine.connect(deck.equalizer, to: decksMixer, fromBus: 0, toBus: AVAudioNodeBus(index), format: format)
       decks.append(deck)
     }
+    engine.connect(decksMixer, to: limiter, format: format)
+    engine.connect(limiter, to: engine.mainMixerNode, format: format)
     if options.offline {
       try? engine.enableManualRenderingMode(.offline, format: format, maximumFrameCount: 4096)
     }
@@ -136,6 +145,7 @@ final class Renderer: @unchecked Sendable {
       for id in fading { if let voice = voices[id] { finishFading(voice) } }
       if let old = currentID.flatMap({ voices[$0] }) { unbind(old) }
       if let previousNext, previousNext.id != current { unbind(previousNext) }
+      clearLimiter()
       currentID = current
       nextID = next
       self.crossfadeMs = crossfadeMs
@@ -176,6 +186,7 @@ final class Renderer: @unchecked Sendable {
         voice.deck?.node.pause()
       }
       if !options.offline { engine.pause() }
+      clearLimiter()
     }
   }
 
@@ -210,6 +221,7 @@ final class Renderer: @unchecked Sendable {
       return
     }
     unbind(voice)
+    clearLimiter()
     start(voice, at: frame)
     prepareHandoff()
   }
@@ -217,7 +229,7 @@ final class Renderer: @unchecked Sendable {
   func setEqualizer(_ id: ItemID, _ equalizer: Equalizer?) {
     guard let voice = voices[id] else { return }
     voice.equalizer = equalizer
-    voice.deck?.equalizer.apply(equalizer)
+    voice.deck?.equalizer.apply(equalizer, sampleRate: format.sampleRate)
   }
 
   /// Where an item is, in milliseconds.
@@ -298,7 +310,7 @@ final class Renderer: @unchecked Sendable {
     voice.buffersScheduled = 0
     voice.ended = false
     voice.started = false
-    deck.equalizer.apply(voice.equalizer)
+    deck.equalizer.apply(voice.equalizer, sampleRate: format.sampleRate)
   }
 
   /// Takes `voice` off its deck, dropping what it had scheduled.
@@ -312,6 +324,12 @@ final class Renderer: @unchecked Sendable {
     voice.started = false
     voice.inFlightFrames = 0
     voice.ended = false
+  }
+
+  /// Drops the moment of audio the limiter holds, when what was playing is
+  /// cut off (a pause, seek, or skip), so none of it is heard afterwards.
+  private func clearLimiter() {
+    limiter.reset()
   }
 
   private func freeDeck() -> Deck? {
@@ -592,6 +610,7 @@ final class Renderer: @unchecked Sendable {
     for id in fading { if let voice = voices[id] { finishFading(voice) } }
     if let next = nextID.flatMap({ voices[$0] }), !next.isStarted { unbind(next) }
     unbind(current)
+    clearLimiter()
     current.pausedPosition = position
     queue.asyncAfter(deadline: .now() + 0.25) { [weak self] in
       guard let self, self.playing, self.currentID == current.id, current.deck == nil else { return }
@@ -690,8 +709,9 @@ final class Voice {
 }
 
 extension AVAudioUnitEQ {
-  /// Sets the bands and preamp; nil or flat bypasses the unit.
-  func apply(_ equalizer: Equalizer?) {
+  /// Sets the bands, and the preamp less the headroom they need; nil or flat
+  /// bypasses the unit.
+  func apply(_ equalizer: Equalizer?, sampleRate: Double) {
     guard let equalizer, !equalizer.isFlat else {
       bypass = true
       return
@@ -699,7 +719,29 @@ extension AVAudioUnitEQ {
     for (band, gain) in zip(bands, equalizer.gainsDb) {
       band.gain = Float(gain)
     }
-    globalGain = Float(equalizer.preampDb)
+    globalGain = Float(equalizer.outputGainDb(sampleRate: sampleRate))
     bypass = false
+  }
+}
+
+/// Apple's peak limiter (AUPeakLimiter). Below full scale it passes audio
+/// through unchanged, only delayed by its attack time.
+enum Limiter {
+  /// How far ahead it looks, in seconds (and so its latency). Shorter attack
+  /// and release times distort low bass while it limits.
+  static let attackSeconds: Float = 0.01
+  static let releaseSeconds: Float = 0.06
+
+  static func make() -> AVAudioUnitEffect {
+    let unit = AVAudioUnitEffect(audioComponentDescription: AudioComponentDescription(
+      componentType: kAudioUnitType_Effect,
+      componentSubType: kAudioUnitSubType_PeakLimiter,
+      componentManufacturer: kAudioUnitManufacturer_Apple,
+      componentFlags: 0,
+      componentFlagsMask: 0
+    ))
+    AudioUnitSetParameter(unit.audioUnit, kLimiterParam_AttackTime, kAudioUnitScope_Global, 0, attackSeconds, 0)
+    AudioUnitSetParameter(unit.audioUnit, kLimiterParam_DecayTime, kAudioUnitScope_Global, 0, releaseSeconds, 0)
+    return unit
   }
 }

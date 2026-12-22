@@ -19,7 +19,7 @@ import { collectionSummary } from "../format";
 import { useIdParam } from "../params";
 import { PlayShuffleButtons } from "../play-shuffle-buttons";
 import { useLibraryQuery } from "../queries";
-import { SONG_ROW_HEIGHT, SongRow } from "../song-row";
+import { SongRow, useSongRowHeight } from "../song-row";
 import { playlistSongSort } from "../sort";
 import { sortMenuItems } from "../sort-menu";
 
@@ -62,6 +62,7 @@ function Playlist({ playlist }: { playlist: PlaylistListItem }) {
   });
   const liked = playlist.kind === "liked";
   const placeholder = liked ? "liked" : "playlist";
+  const songRowHeight = useSongRowHeight();
   const header = useHeaderTitle(placeholder);
   const bare = songs.length === 0 && playlist.artwork === null;
   const source = liked
@@ -80,8 +81,8 @@ function Playlist({ playlist }: { playlist: PlaylistListItem }) {
       <ScreenList
         data={songs}
         keyExtractor={(song) => String(song.entryId)}
-        getFixedItemSize={() => SONG_ROW_HEIGHT}
-        estimatedItemSize={SONG_ROW_HEIGHT}
+        getFixedItemSize={() => songRowHeight}
+        estimatedItemSize={songRowHeight}
         scrollEventThrottle={32}
         onScroll={header.onScroll}
         ListHeaderComponent={

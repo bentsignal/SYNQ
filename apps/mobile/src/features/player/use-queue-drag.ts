@@ -22,7 +22,6 @@ import {
   sameKeys,
   slotAtOffset,
 } from "./queue-layout";
-import { QUEUE_ROW_HEIGHT as ROW } from "./queue-row";
 
 /** How close to the list's edge a drag starts scrolling it. */
 const SCROLL_EDGE = 72;
@@ -58,7 +57,7 @@ interface QueueDragOptions {
 
 export function useQueueDrag(options: QueueDragOptions) {
   const { entries, geometry, scrollRef } = options;
-  const { listTop, scrollY, scrollYIsDriven } = geometry;
+  const { listTop, rowHeight: row, scrollY, scrollYIsDriven } = geometry;
   /**
    * What the floating copy shows: the last entry picked up, kept after the
    * drop (the copy is hidden then), since a render as the drop's order lands
@@ -134,7 +133,7 @@ export function useQueueDrag(options: QueueDragOptions) {
     hover.set(index);
     fingerY.set(y);
     grabOffset.set(grab);
-    floatY.set(listTop.get() + index * ROW - scrollY.get());
+    floatY.set(listTop.get() + index * row - scrollY.get());
     heldMs.set(0);
     lift.set(withTiming(LIFT_SCALE, SETTLE));
     scheduleOnRN(pickUp, index);
@@ -155,7 +154,7 @@ export function useQueueDrag(options: QueueDragOptions) {
     lift.set(withTiming(1, SETTLE));
     const slot = hover.get();
     floatY.set(
-      withTiming(listTop.get() + slot * ROW - scrollY.get(), SETTLE, () => {
+      withTiming(listTop.get() + slot * row - scrollY.get(), SETTLE, () => {
         scheduleOnRN(drop, slot);
       }),
     );
@@ -205,7 +204,7 @@ export type QueueDragValues = ReturnType<typeof useDragValues>;
 
 /** Keeps the floating copy under the finger, scrolling near the edges. */
 function useDragFollow({
-  geometry: { count, listTop, maxScroll, scrollY, topInset, viewportHeight },
+  geometry,
   scrollRef,
   values: { autoScrolling, fingerY, floatY, grabOffset, heldMs, hover, phase },
 }: {
@@ -213,16 +212,18 @@ function useDragFollow({
   scrollRef: AnimatedRef<Animated.ScrollView>;
   values: QueueDragValues;
 }) {
+  const { count, listTop, maxScroll, rowHeight: row, scrollY } = geometry;
+  const { topInset, viewportHeight } = geometry;
   function placeFloating(tick: boolean) {
     "worklet";
     const top = listTop.get() - scrollY.get();
     const finger = Math.min(
       Math.max(fingerY.get() - grabOffset.get(), topInset.get()),
-      viewportHeight.get() - ROW,
+      viewportHeight.get() - row,
     );
-    const y = Math.min(Math.max(finger, top), top + (count.get() - 1) * ROW);
+    const y = Math.min(Math.max(finger, top), top + (count.get() - 1) * row);
     floatY.set(y);
-    const slot = slotAtOffset(y - top, ROW, count.get());
+    const slot = slotAtOffset(y - top, row, count.get());
     if (slot === hover.get()) return;
     hover.set(slot);
     if (tick) scheduleOnRN(selectionTick);

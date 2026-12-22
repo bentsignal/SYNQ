@@ -1,5 +1,5 @@
 import { useRef, useState } from "react";
-import { Text, useWindowDimensions, View } from "react-native";
+import { useWindowDimensions, View } from "react-native";
 import { Stack, useFocusEffect } from "expo-router";
 
 import type { HomeItem } from "@synq/db";
@@ -15,7 +15,9 @@ import { HeaderGlass } from "~/components/header-glass";
 import { ScreenList } from "~/components/screen-list";
 import { ScreenScroll } from "~/components/screen-scroll";
 import { RootTabTitle } from "~/components/tab-title";
+import { Text, useTypeScale } from "~/components/text";
 import { playsArrive, playsLeave } from "~/features/player/record-play";
+import { useCollectionRowHeight } from "../collection-row";
 import { HomeCard } from "../home-card";
 import { CARD_GAP, CARD_PADDING, cardHeight } from "../home-layout";
 import { RECENTS_KEY } from "../home-queries";
@@ -34,8 +36,8 @@ import { usePopToRootOnErase } from "../use-pop-to-root-on-erase";
 
 /** How many more of Recents load each time the list nears its end. */
 const RECENTS_PAGE = 40;
-/** The heading's text and the space around it. */
-const HEADING_HEIGHT = 64;
+/** The space above a heading's text, and under it. */
+const HEADING_SPACE = 37;
 /** The space under a row of cards. */
 const CARD_ROW_GAP = 20;
 
@@ -167,6 +169,14 @@ function LibraryToolbar() {
 function LibraryHome() {
   const { width } = useWindowDimensions();
   const size = Math.floor((width - CARD_PADDING * 2 - CARD_GAP) / 2);
+  const scale = useTypeScale();
+  const rowHeight = useCollectionRowHeight();
+  // At the accessibility sizes the cards are rows (`HomeCard`), one column.
+  const columns = scale.accessibility ? 1 : 2;
+  const headingHeight = scale.lineHeight("title2") + HEADING_SPACE;
+  const itemHeight = scale.accessibility
+    ? rowHeight
+    : cardHeight(size, scale) + CARD_ROW_GAP;
   // How much of Recents to show. It's one read of the whole window rather than
   // pages kept side by side, so something played moves up without a duplicate
   // or a gap.
@@ -195,7 +205,7 @@ function LibraryHome() {
   return (
     <ScreenList
       data={rows}
-      numColumns={2}
+      numColumns={columns}
       holdThroughMoves
       onAtTopChange={(next) => {
         atTop.current = next;
@@ -204,14 +214,12 @@ function LibraryHome() {
       itemsAreEqual={sameRow}
       getItemType={(row) => row.type}
       overrideItemLayout={(layout, row) => {
-        layout.span = row.type === "heading" ? 2 : 1;
+        layout.span = row.type === "heading" ? columns : 1;
       }}
       getFixedItemSize={(row) =>
-        row.type === "heading"
-          ? HEADING_HEIGHT
-          : cardHeight(size) + CARD_ROW_GAP
+        row.type === "heading" ? headingHeight : itemHeight
       }
-      estimatedItemSize={cardHeight(size) + CARD_ROW_GAP}
+      estimatedItemSize={itemHeight}
       ListHeaderComponent={<LibraryLinks />}
       ListFooterComponent={<View className="h-8" />}
       onEndReached={() => {
@@ -224,12 +232,14 @@ function LibraryHome() {
         row.type === "heading" ? (
           <View
             className="justify-end px-4 pb-3"
-            style={{ height: HEADING_HEIGHT }}
+            style={{ height: headingHeight }}
           >
-            <Text className="text-foreground text-[22px] font-bold">
+            <Text className="text-title-2 text-foreground font-bold">
               {row.title}
             </Text>
           </View>
+        ) : scale.accessibility ? (
+          <HomeCard item={row.item} size={size} />
         ) : (
           // Half the screen each: the outer edges take the padding, and the
           // gap is shared between the two.

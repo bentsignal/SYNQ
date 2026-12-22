@@ -4,7 +4,7 @@ import { EmptyState } from "~/components/empty-state";
 import { ScreenList } from "~/components/screen-list";
 import { TabTitle } from "~/components/tab-title";
 import { playlistMenu } from "../collection-menu";
-import { COLLECTION_ROW_HEIGHT, CollectionRow } from "../collection-row";
+import { CollectionRow, useCollectionRowHeight } from "../collection-row";
 import { songCount } from "../format";
 import { openLibraryScreen, openNewPlaylist } from "../links";
 import {
@@ -28,6 +28,7 @@ function Empty({ query }: { query: string }) {
 
 /** Playlists, Liked Songs always first, with New Playlist in the toolbar. */
 export default function PlaylistsScreen() {
+  const rowHeight = useCollectionRowHeight();
   const sort = playlistsSort.useValue();
   const { items, query, search } = useSearchableList({
     key: ["playlists", sort.key, sort.order],
@@ -46,8 +47,8 @@ export default function PlaylistsScreen() {
       <ScreenList
         data={items}
         keyExtractor={(playlist) => String(playlist.id)}
-        getFixedItemSize={() => COLLECTION_ROW_HEIGHT}
-        estimatedItemSize={COLLECTION_ROW_HEIGHT}
+        getFixedItemSize={() => rowHeight}
+        estimatedItemSize={rowHeight}
         ListEmptyComponent={<Empty query={query} />}
         renderItem={({ item }) => (
           <CollectionRow

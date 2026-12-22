@@ -47,7 +47,7 @@ export function ImportActivity() {
       )}
       <Text
         modifiers={[
-          font({ size: 13, weight: "medium" }),
+          font({ textStyle: "footnote", weight: "medium" }),
           monospacedDigit(),
           foregroundStyle(foreground),
           contentTransition("numericText"),

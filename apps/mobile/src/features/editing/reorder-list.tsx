@@ -14,6 +14,7 @@ import type { ArtworkRef } from "@synq/db";
 
 import { Artwork } from "~/components/artwork";
 import { NativeHost } from "~/components/native-host";
+import { useTypeScale } from "~/components/text";
 
 export interface ReorderRow {
   key: string;
@@ -36,6 +37,7 @@ export function ReorderList({
   rows: readonly ReorderRow[];
   onMove: (from: number[], to: number) => void;
 }) {
+  const lines = useTypeScale().lines(1, 2);
   return (
     <NativeHost style={{ flex: 1 }}>
       <List modifiers={[listStyle("plain"), environment("editMode", "active")]}>
@@ -62,11 +64,11 @@ export function ReorderList({
                   frame({ alignment: "leading", maxWidth: Infinity }),
                 ]}
               >
-                <Text modifiers={[lineLimit(1)]}>{row.title}</Text>
+                <Text modifiers={[lineLimit(lines)]}>{row.title}</Text>
                 <Text
                   modifiers={[
-                    lineLimit(1),
-                    font({ size: 15 }),
+                    lineLimit(lines),
+                    font({ textStyle: "subheadline" }),
                     foregroundStyle({
                       style: "secondary",
                       type: "hierarchical",

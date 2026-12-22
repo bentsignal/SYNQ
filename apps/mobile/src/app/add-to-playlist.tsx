@@ -1,15 +1,16 @@
 import { useRef, useState } from "react";
-import { Pressable, ScrollView, Text, View } from "react-native";
+import { Pressable, ScrollView, View } from "react-native";
 import { router, Stack, useLocalSearchParams } from "expo-router";
 
 import { countSongsInPlaylists, listPlaylists } from "@synq/db";
 
 import type { RowMark } from "~/features/library/collection-row";
 import { SymbolIcon } from "~/components/symbol-icon";
+import { Text } from "~/components/text";
 import { changePlaylists } from "~/features/library/actions";
 import {
-  COLLECTION_ROW_HEIGHT,
   CollectionRow,
+  useCollectionRowHeight,
 } from "~/features/library/collection-row";
 import { songCount } from "~/features/library/format";
 import { songIdsParam } from "~/features/library/params";
@@ -23,11 +24,12 @@ import { selectionTick } from "~/lib/haptics";
 
 /** The top row: an accent `plus` where a playlist's artwork would be. */
 function NewPlaylistRow({ onPress }: { onPress: () => void }) {
+  const height = useCollectionRowHeight();
   return (
     <Pressable
       accessibilityRole="button"
       className="active:bg-fill flex-row items-center pl-4"
-      style={{ height: COLLECTION_ROW_HEIGHT }}
+      style={{ height }}
       onPress={onPress}
     >
       <View className="bg-fill size-14 items-center justify-center rounded-md">

@@ -1,8 +1,9 @@
-import { Pressable, Text, View } from "react-native";
+import { Pressable, View } from "react-native";
 import Animated, { FadeIn, FadeOut } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { SymbolIcon } from "~/components/symbol-icon";
+import { Text, useTypeScale } from "~/components/text";
 import { cancelExport, useExportStatus } from "./progress";
 
 /**
@@ -12,6 +13,7 @@ import { cancelExport, useExportStatus } from "./progress";
 export function ExportBanner() {
   const status = useExportStatus();
   const { top } = useSafeAreaInsets();
+  const lines = useTypeScale().lines(1, 2);
   if (status === undefined) return null;
   return (
     <Animated.View
@@ -28,7 +30,7 @@ export function ExportBanner() {
         <View className="flex-row items-center gap-3">
           <View className="flex-1">
             <Text
-              numberOfLines={1}
+              numberOfLines={lines}
               className="text-subhead text-foreground font-semibold"
             >
               {`Exporting ${status.name}`}

@@ -1,5 +1,6 @@
-import { Text } from "react-native";
 import { Stack } from "expo-router";
+
+import { Text } from "./text";
 
 /**
  * A tab's native large title: it starts big at the top left, scrolls with
@@ -21,7 +22,8 @@ export function TabTitle({ title }: { title: string }) {
  * no bar to see. `HeaderGlass`, with the page, fades in dark glass ending in a
  * hairline once content scrolls under it, which keeps the title readable over
  * bright artwork (docs/ui.md → Library). Pushed screens keep `TabTitle`: their
- * top left is Back.
+ * top left is Back. In the bar, it grows only to the largest standard text
+ * size, as a bar's own title does.
  */
 export function RootTabTitle({ title }: { title: string }) {
   return (
@@ -38,8 +40,9 @@ export function RootTabTitle({ title }: { title: string }) {
       <Stack.Toolbar placement="left">
         <Stack.Toolbar.View hidesSharedBackground>
           <Text
+            bar
             accessibilityRole="header"
-            className="text-foreground text-[30px] font-bold"
+            className="text-tab-title text-foreground font-bold"
           >
             {title}
           </Text>

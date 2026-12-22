@@ -1,5 +1,5 @@
 import { useRef } from "react";
-import { Text, View } from "react-native";
+import { View } from "react-native";
 import { Stack, useFocusEffect } from "expo-router";
 
 import type {
@@ -11,7 +11,9 @@ import type {
 } from "@synq/db";
 import { searchLibrary } from "@synq/db";
 
+import type { TypeScale } from "~/lib/dynamic-type";
 import { ScreenList } from "~/components/screen-list";
+import { Text, useTypeScale } from "~/components/text";
 import { playSongs } from "~/features/player/actions";
 import {
   blurNativeSearch,
@@ -22,17 +24,21 @@ import {
   useSearchQuery,
   useSearchText,
 } from "~/features/search/use-search-query";
+import { collectionRowLayout, songRowLayout } from "~/lib/row-layout";
 import { albumMenu, artistMenu, playlistMenu } from "../collection-menu";
-import { COLLECTION_ROW_HEIGHT, CollectionRow } from "../collection-row";
+import { CollectionRow } from "../collection-row";
 import { albumDetail, songCount } from "../format";
 import { LibraryLinkRow } from "../library-link-row";
 import { LIBRARY_ROWS, openLibraryScreen } from "../links";
 import { libraryQueryOptions } from "../queries";
 import { NoResults } from "../searchable-list";
-import { SONG_ROW_HEIGHT, SongRow } from "../song-row";
+import { SongRow } from "../song-row";
 import { usePopToRootOnErase } from "../use-pop-to-root-on-erase";
 
-const TITLE_HEIGHT = 48;
+/** A section title's height: its line, and the space above and below it. */
+function titleHeight(scale: TypeScale) {
+  return scale.lineHeight("title2") + 21;
+}
 
 type SearchItem =
   | { type: "title"; key: string; title: string }
@@ -78,20 +84,24 @@ function resultItems(results: LibrarySearchResults) {
   return items;
 }
 
-function itemSize(item: SearchItem) {
-  if (item.type === "title") return TITLE_HEIGHT;
-  return item.type === "song" ? SONG_ROW_HEIGHT : COLLECTION_ROW_HEIGHT;
+/** Each kind of row's height at the person's text size. */
+function itemSize(item: SearchItem, scale: TypeScale) {
+  if (item.type === "title") return titleHeight(scale);
+  return item.type === "song"
+    ? songRowLayout(scale).height
+    : collectionRowLayout(scale).height;
 }
 
 function ResultRow({ item }: { item: SearchItem }) {
+  const scale = useTypeScale();
   switch (item.type) {
     case "title":
       return (
         <View
           className="justify-end px-4 pb-1.5"
-          style={{ height: TITLE_HEIGHT }}
+          style={{ height: titleHeight(scale) }}
         >
-          <Text className="text-foreground text-[22px] font-bold">
+          <Text className="text-title-2 text-foreground font-bold">
             {item.title}
           </Text>
         </View>
@@ -173,6 +183,7 @@ function Browse() {
 export default function SearchScreen() {
   usePopToRootOnErase();
   const { clear, onChangeText, query } = useSearchText();
+  const scale = useTypeScale();
   const typed = useRef("");
   const found = useSearchQuery({
     options: {
@@ -233,7 +244,7 @@ export default function SearchScreen() {
           data={found.query === "" ? [] : (found.data ?? [])}
           keyExtractor={(item) => item.key}
           getItemType={(item) => item.type}
-          getFixedItemSize={itemSize}
+          getFixedItemSize={(item) => itemSize(item, scale)}
           ListEmptyComponent={
             found.query === "" ? <Browse /> : <NoResults query={found.query} />
           }

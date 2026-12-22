@@ -42,6 +42,13 @@ const GAP = 12;
 const PILL_HEIGHT = 44;
 
 /**
+ * Room above and below a button's label. Paste is iOS's paste control, which
+ * draws nothing (a blank capsule) unless it's taller than its label with some
+ * room to spare, and its label grows with the text size.
+ */
+const PILL_PADDING = 22;
+
+/**
  * Every button is the same size, two to a row across the form, or one to a
  * row at the accessibility sizes, as tall as its label needs: Paste is iOS's
  * paste control, which needs a size of its own.
@@ -58,7 +65,7 @@ function usePillLayout() {
       gap: GAP,
     } as const,
     size: {
-      height: Math.max(PILL_HEIGHT, scale.lineHeight("body") + 12),
+      height: Math.max(PILL_HEIGHT, scale.lineHeight("body") + PILL_PADDING),
       width: Math.floor((across - (perRow - 1) * GAP) / perRow),
     },
   };
@@ -75,6 +82,8 @@ function Pill({
   size: { height: number; width: number };
   onPress: () => void;
 }) {
+  // The symbol grows with the label, as Paste's does.
+  const iconSize = useTypeScale().size("body");
   return (
     <Pressable
       accessibilityRole="button"
@@ -83,7 +92,11 @@ function Pill({
       className="bg-accent flex-row items-center justify-center gap-2 rounded-full active:opacity-70"
       style={size}
     >
-      <SymbolIcon name={icon} size={17} tintColorClassName="accent-on-accent" />
+      <SymbolIcon
+        name={icon}
+        size={iconSize}
+        tintColorClassName="accent-on-accent"
+      />
       <Text numberOfLines={1} className="text-body text-on-accent">
         {label}
       </Text>

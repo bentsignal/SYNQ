@@ -55,12 +55,16 @@ SYNQ is usable at every text size, up to the largest accessibility size
   the equalizer's upright sliders become sliders across with their names, and
   checklists put the detail under the name. The player's artwork gives up the
   room its bigger text needs.
-- **Bars stop at the largest standard size and show the Large Content
-  Viewer**, as iOS's tab bar does: the mini player, a root tab's title, the
-  floating capsules, and the volume bar's notice grow only to xxxLarge
-  (`Text`'s `bar`), and a long press at the accessibility sizes shows the
-  song or the control's name large. The player's buttons keep their size and
-  show their names the same way.
+- **Bars stop at the largest standard size**, as iOS's tab bar does: the
+  mini player, a root tab's title, the floating capsules, and the volume
+  bar's notice grow only to xxxLarge (`Text`'s `bar`). The capsules, the
+  notice, and the player's buttons (which keep their size) show their names
+  in the Large Content Viewer on a long press at the accessibility sizes. The
+  mini player doesn't, as Music's doesn't: it sits in the tab bar, and a
+  viewer of its own flickered there on a phone.
+- **iOS's paste control draws nothing unless it has room around its label**,
+  which grows with the text size: the equalizer's buttons leave 22 pt
+  (`curve-actions.tsx`).
 - Lint enforces it (`synq/scaled-text`, `synq/derived-row-height`), and
   `perf/text-size.perf.tsx` renders the rows at every size iOS offers.
 

@@ -15,6 +15,7 @@ import { useCSSVariable } from "uniwind";
 
 import type { TypeScale } from "~/lib/dynamic-type";
 import { useNativeColor, useScheme } from "~/components/native-host";
+import { SheetBackground } from "~/components/sheet-background";
 import { useTypeScale } from "~/components/text";
 import { devAutomation } from "~/features/dev/dev-only";
 import { downloadFeature } from "~/features/download/feature";
@@ -115,15 +116,24 @@ function wifiTextGrowth(scale: TypeScale) {
  */
 function sheetLayout({
   children,
+  navigation,
   options,
+  route,
 }: {
   children: ReactElement;
+  navigation: { getState: () => { routes: { key: string; name: string }[] } };
   options: { presentation?: string; sheetAllowedDetents?: unknown };
+  route: { key: string };
 }) {
   const sheet =
     options.presentation === "modal" || options.presentation === "formSheet";
   if (!sheet || options.sheetAllowedDetents === "fitToContents")
     return children;
+  const { routes } = navigation.getState();
+  const below = routes.slice(
+    0,
+    routes.findIndex((each) => each.key === route.key),
+  );
   return (
     <View
       collapsable={false}
@@ -131,8 +141,35 @@ function sheetLayout({
       onAccessibilityEscape={() => router.back()}
     >
       {children}
+      {/* After the content: iOS finds the scroll view that expands a sheet by
+          following first children, so nothing may come before it. */}
+      {below.some((each) => each.name === "player") && (
+        <PlayerSheetBackground
+          lowestDetent={lowestDetent(options.sheetAllowedDetents)}
+        />
+      )}
     </View>
   );
+}
+
+/** A sheet's lowest detent, as a fraction of full height. */
+function lowestDetent(detents: unknown) {
+  return Array.isArray(detents) &&
+    detents.every((each) => typeof each === "number")
+    ? Math.min(...detents)
+    : 1;
+}
+
+/**
+ * A sheet over the player turns solid as it rises to full height. Without its
+ * own background it's glass, which is what it should be partway up; but at full
+ * height iOS swaps the glass for a material tinted by what's behind it, and
+ * over the player's colors that comes out a murky green.
+ */
+function PlayerSheetBackground({ lowestDetent }: { lowestDetent: number }) {
+  const background = useNativeColor("--color-background");
+  if (background === undefined) return null;
+  return <SheetBackground color={background} lowestDetent={lowestDetent} />;
 }
 
 /** The tabs, with the library's sheets over them (docs/ui.md → Editing). */

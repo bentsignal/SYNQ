@@ -15,6 +15,7 @@ import {
   setLiked,
 } from "./actions";
 import { goToMenu } from "./go-to-menu";
+import { openFromPlayer, openLibraryScreen } from "./links";
 
 /** Where a song row is, which changes what its menu offers. */
 export interface SongMenuPlace {
@@ -26,6 +27,8 @@ export interface SongMenuPlace {
   albumId?: number;
   /** The artist page the row is on: drops Go to Artist for them. */
   artistId?: number;
+  /** The full player: Go to Album and Go to Artist close it first. */
+  player?: boolean;
 }
 
 /** Shares the song with the library's current tags written in (features/export). */
@@ -74,6 +77,7 @@ function removeGroup(
  * row's ellipsis menu and its long-press menu.
  */
 export function songMenu(song: SongListItem, place: SongMenuPlace) {
+  const open = place.player === true ? openFromPlayer : openLibraryScreen;
   const queue = [
     {
       icon: "text.line.first.and.arrowtriangle.forward",
@@ -125,10 +129,12 @@ export function songMenu(song: SongListItem, place: SongMenuPlace) {
     ...goToMenu(
       "album",
       place.albumId === undefined ? song.albums.slice(0, 1) : [],
+      open,
     ),
     ...goToMenu(
       "artist",
       song.artists.filter((artist) => artist.id !== place.artistId),
+      open,
     ),
   ] satisfies MenuItem[];
   const edit = [

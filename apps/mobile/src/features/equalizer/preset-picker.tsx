@@ -3,7 +3,7 @@ import { pickerStyle, tag } from "@expo/ui/swift-ui/modifiers";
 
 import type { EqualizerCurve } from "@synq/db";
 
-import { PRESETS, sameCurve } from "./curves";
+import { PRESETS, presetFor } from "./curves";
 import { savedPresetFor, useSavedPresets } from "./saved-presets";
 
 /** Not a preset: the picker's choice for a curve someone shaped by hand. */
@@ -36,9 +36,7 @@ export function PresetPicker({
 }) {
   const saved = [...useSavedPresets()].sort(byName);
   const savedMatch = savedPresetFor(saved, curve);
-  const builtInMatch = BUILT_IN.find((preset) =>
-    sameCurve(preset.curve, curve),
-  );
+  const builtInMatch = presetFor(curve);
   const selection =
     savedMatch !== undefined
       ? savedTag(savedMatch.id)

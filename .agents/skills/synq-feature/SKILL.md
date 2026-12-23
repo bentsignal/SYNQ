@@ -133,10 +133,9 @@ tested, what it does to stored data, and whether native code changed. Link
 it to the thread with the T3 `link_pull_request` tool. Review your own diff
 (`gh pr diff`) as a skeptical reviewer would, and fix what you find. Wait
 for CI and fix failures. If the "📱 Native Change" label appears, the
-"Native change" line can't say "no": say "yes, compatible" only after
-running this JavaScript on a dev client without the native change, or
-raise `RUNTIME_VERSION` in `apps/mobile/app.config.ts` and say "yes, new
-runtime".
+"Native change" line says "yes". Every change ships in a store build
+(AGENTS.md → Releases), so don't make JavaScript wait for, or check for,
+the native code it ships with.
 
 Then serve it to Shawn's phone (step 7) and tell him it's ready to test:
 the block `phone.sh up` prints first, then the PR link, a two-line summary,

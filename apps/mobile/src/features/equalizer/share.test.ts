@@ -24,7 +24,7 @@ void test("the text names a preset, and reads on its own", () => {
   const bass = PRESETS[1];
   assert.equal(
     curveText(bass.curve),
-    "SYNQ Equalizer: Bass Boost\nPre −3 · 32 +6 · 64 +5 · 125 +4 · 250 +2 · 500 0 · 1K 0 · 2K 0 · 4K 0 · 8K 0 · 16K 0",
+    "SYNQ Equalizer: Bass Boost\nPre 0 · 32 +6 · 64 +5 · 125 +4 · 250 +2 · 500 0 · 1K 0 · 2K 0 · 4K 0 · 8K 0 · 16K 0",
   );
   assert.equal(curveText(CUSTOM).split("\n")[0], "SYNQ Equalizer");
 });

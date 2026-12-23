@@ -25,15 +25,24 @@ export const FLAT = {
 export interface Preset {
   name: string;
   curve: EqualizerCurve;
+  /**
+   * The preamp it had in 3.0, before native made room for boosts itself.
+   * A curve chosen then still goes by the preset's name.
+   */
+  earlierPreampDb: number;
 }
 
-function preset(name: string, gainsDb: number[], preampDb = 0) {
-  return { curve: { gainsDb, preampDb }, name } satisfies Preset;
+function preset(name: string, gainsDb: number[], earlierPreampDb = 0) {
+  return {
+    curve: { gainsDb, preampDb: 0 },
+    earlierPreampDb,
+    name,
+  } satisfies Preset;
 }
 
 /**
- * Starting points for a curve. The ones that boost lower the preamp, so a
- * loud master doesn't clip.
+ * Starting points for a curve. None lowers the preamp: native turns a curve
+ * down by as much as its bands boost, so a loud master doesn't clip.
  */
 export const PRESETS = [
   preset("Flat", FLAT.gainsDb),
@@ -63,8 +72,19 @@ export function isFlat(curve: EqualizerCurve) {
 }
 
 /** The preset a curve is, if it is one. */
+export function presetFor(curve: EqualizerCurve) {
+  return PRESETS.find(
+    (candidate) =>
+      sameCurve(candidate.curve, curve) ||
+      sameCurve(
+        { ...candidate.curve, preampDb: candidate.earlierPreampDb },
+        curve,
+      ),
+  );
+}
+
 export function presetNamed(curve: EqualizerCurve) {
-  return PRESETS.find((candidate) => sameCurve(candidate.curve, curve))?.name;
+  return presetFor(curve)?.name;
 }
 
 /** Whose curve is playing: the song's own, its album's, the global one, or none. */

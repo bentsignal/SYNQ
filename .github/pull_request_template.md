@@ -24,4 +24,4 @@
 ## Release notes
 
 - Stored data: <!-- untouched / migrated: the migration, what it changes in an existing library, and its test (AGENTS.md → Stored data) -->
-- Native change: <!-- no / yes, compatible: native code changed, but binaries without it still run this JavaScript (any new native feature is optional and checked for), so updates keep reaching them and it ships in the next store build / yes, new runtime: this JavaScript needs native code older binaries lack, so this raises RUNTIME_VERSION in apps/mobile/app.config.ts and they stop getting updates until they install a store build. CI labels native changes "📱 Native Change". -->
+- Native change: <!-- no / yes. Every change ships in a store build either way (docs/releasing.md); CI labels native changes "📱 Native Change" and checks this line. -->

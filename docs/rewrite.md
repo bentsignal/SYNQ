@@ -556,9 +556,9 @@ is a trim on top of that, so raising it can still push past full scale. For
 that, and for two loud tracks overlapping in a crossfade, everything goes
 through Apple's peak limiter (AUPeakLimiter, 10 ms attack, 60 ms release),
 which passes audio under full scale through untouched, only 10 ms later. The
-presets that boost still lower the preamp a little (they did before native
-made room itself, and binaries from then still play them), so they come out
-a few decibels quieter than they need to.
+presets leave the preamp at 0. In 3.0 the ones that boost lowered it 2 to
+3 dB; a curve chosen then keeps that preamp, plays that much quieter, and
+still goes by the preset's name.
 
 The preset menu lists saved presets (My Presets), then the built-in ones,
 each alphabetical. A curve shaped by hand reads Custom, and becomes a preset

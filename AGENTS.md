@@ -125,11 +125,17 @@ Follow the `synq-release` skill and [docs/releasing.md](docs/releasing.md).
 Don't release anything (store builds, `eas update`, submissions) unless Shawn
 asks for that step by name.
 
-Over-the-air updates reach only binaries with the same runtime version
-(`RUNTIME_VERSION` in `apps/mobile/app.config.ts`); raise it only when the
-JavaScript needs native code older binaries lack. Build numbers continue above
-99 (EAS keeps them, `appVersionSource: remote`). Store builds use release Xcode
-(`/Applications/Xcode-27.app`).
+**Every feature and change ships in a store build.** Over-the-air updates
+are only for hotfixes: something broken in a released build that JavaScript
+alone can fix, sent when Shawn asks for one. So a change's JavaScript and
+native code reach people together, and its JavaScript can rely on its own
+native code: don't hold back a JavaScript change, or add a "does native
+support this" check, for binaries without the native side. A hotfix is
+built from the tag of the store build it fixes, never from `main`
+(docs/releasing.md → Hotfixes).
+
+Build numbers continue above 99 (EAS keeps them, `appVersionSource: remote`).
+Store builds use release Xcode (`/Applications/Xcode-27.app`).
 
 ## Phone builds
 
@@ -174,11 +180,8 @@ banned in favor of stores with selectors; and `useEffect` is banned except
 with an `eslint-disable-next-line` comment saying why nothing else works.
 Animations never animate layout (`synq/no-layout-animation`). CI also
 exports the iOS bundle, reports Reassure render timings, and labels PRs
-that change native code ("📱 Native Change"), since those reach people only
-in a store build. Every PR says "Native change: no", "yes, compatible", or
-"yes, new runtime" in its release notes, and CI checks it. Keep native
-features optional: the native side reports what it supports and the
-JavaScript checks, so a native change rarely needs a new runtime.
+that change native code ("📱 Native Change"). Every PR says "Native change:
+no" or "yes" in its release notes, and CI checks it.
 
 Two more rules, also enforced by lint:
 

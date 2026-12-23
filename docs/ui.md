@@ -94,7 +94,9 @@ SYNQ is usable at every text size, up to the largest accessibility size
 - **Song menu** (the ellipsis and the context menu, one data definition):
   Play Next, Add to Queue, Add to Playlist…, Add to Liked / Remove from Liked,
   Pin / Unpin, Go to Album (not on an album page), Go to Artist (a Go to
-  Artists submenu listing each by name when there are several), Edit Info,
+  Artists submenu listing each by name when there are several; from the full
+  player, either one closes it and opens the page in the tab underneath, as
+  Apple Music's does), Edit Info,
   Equalizer (see docs/rewrite.md → Equalizer), Share (export with tags), Remove
   from Playlist (inside a user playlist), Delete from Library (destructive,
   confirmed with an alert: cancel first, destructive second). Run list

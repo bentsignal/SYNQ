@@ -28,7 +28,7 @@ export function SongMenuButton({ song }: { song: SongListItem }) {
   const circle = useResolveClassNames("bg-foreground/10").backgroundColor;
   return (
     <MenuButton
-      menu={songMenu(song, { liked })}
+      menu={songMenu(song, { liked, player: true })}
       width={PLAYER_CIRCLE}
       height={PLAYER_CIRCLE}
       color={foreground}

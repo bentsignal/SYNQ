@@ -51,6 +51,15 @@ export function openLibraryScreen(target: LibraryScreen) {
 }
 
 /**
+ * From the full player: closes it and opens the library screen in the tab
+ * underneath, as Apple Music does. A push would put a second copy of the tabs
+ * over the player.
+ */
+export function openFromPlayer(target: LibraryScreen) {
+  router.dismissTo(libraryHref(target));
+}
+
+/**
  * Opens an import flow (docs/ui.md → Import): the Files picker, for files or
  * a folder, the photo picker for videos, or Wi-Fi Transfer.
  */

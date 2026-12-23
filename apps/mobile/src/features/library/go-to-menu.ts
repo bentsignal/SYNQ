@@ -1,3 +1,4 @@
+import type { LibraryScreen } from "./links";
 import type { MenuAction, MenuSubmenu } from "~/components/menu";
 import { openLibraryScreen } from "./links";
 
@@ -8,11 +9,12 @@ const KINDS = {
 
 /**
  * Go to Album or Go to Artist for one, or a Go to Artists submenu listing
- * each by name for several (docs/ui.md → Song menu).
+ * each by name for several (docs/ui.md → Song menu). `open` shows the page.
  */
 export function goToMenu(
   kind: keyof typeof KINDS,
   targets: readonly { id: number; name: string }[],
+  open: (target: LibraryScreen) => void = openLibraryScreen,
 ) {
   const { icon, noun } = KINDS[kind];
   const [only] = targets;
@@ -23,7 +25,7 @@ export function goToMenu(
         icon,
         key: kind,
         label: `Go to ${noun}`,
-        onPress: () => openLibraryScreen({ id: only.id, screen: kind }),
+        onPress: () => open({ id: only.id, screen: kind }),
       } satisfies MenuAction,
     ];
   }
@@ -36,7 +38,7 @@ export function goToMenu(
             icon,
             key: `${kind}-${target.id}`,
             label: target.name,
-            onPress: () => openLibraryScreen({ id: target.id, screen: kind }),
+            onPress: () => open({ id: target.id, screen: kind }),
           }) satisfies MenuAction,
       ),
       key: `${kind}s`,

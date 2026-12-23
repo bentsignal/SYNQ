@@ -97,9 +97,19 @@ void test("presets are named, ten bands, within range, and distinct", () => {
       assert.ok(Math.abs(value) <= 12, name);
     }
     assert.equal(presetNamed(curve), name);
+    assert.equal(curve.preampDb, 0, name);
   }
   assert.ok(isFlat(PRESETS[0].curve));
   assert.equal(presetNamed(SONG), undefined);
+});
+
+void test("a preset chosen in 3.0, with its lowered preamp, keeps its name", () => {
+  const bass = PRESETS[1];
+  assert.equal(
+    presetNamed({ ...bass.curve, preampDb: bass.earlierPreampDb }),
+    "Bass Boost",
+  );
+  assert.equal(presetNamed({ ...bass.curve, preampDb: -1 }), undefined);
 });
 
 void test("values round to half decibels within range and read with a sign", () => {

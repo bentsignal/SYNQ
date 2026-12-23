@@ -20,12 +20,11 @@ const EAS_PROJECT_ID = "df86bb9d-1587-48b7-a40e-85a09eee2a72";
 
 /**
  * The iOS runtime version: an over-the-air update reaches only the
- * binaries built with the same one. Raise it only when this JavaScript
- * needs native code its older binaries don't have (a new native module,
- * prop, event, dependency, config plugin, or permission string). Native
- * changes the JavaScript doesn't depend on keep it, so older binaries keep
- * every update and the change ships in the next store build. 3.0 starts at
- * `ios-1`; raise it to `ios-2` and so on.
+ * binaries built with the same one. Updates are only hotfixes, built from
+ * the tag of the store build they fix. A store build whose native code
+ * differs from the previous store build's raises it before building
+ * (docs/releasing.md), so a hotfix never reaches native code it wasn't
+ * built against. 3.0 starts at `ios-1`; raise it to `ios-2` and so on.
  */
 const RUNTIME_VERSION = "ios-2";
 

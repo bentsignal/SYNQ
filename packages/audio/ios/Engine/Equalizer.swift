@@ -24,6 +24,35 @@ public struct Equalizer: Equatable, Sendable {
     preampDb == 0 && gainsDb.allSatisfy { $0 == 0 }
   }
 
+  /// How far the bands together lift the loudest frequency, in decibels (0
+  /// when nothing is boosted). Neighboring bands overlap, so this can be more
+  /// than any one band's gain.
+  func headroomDb(sampleRate: Double) -> Double {
+    let filters = zip(Self.frequencies, gainsDb).map { frequency, gain in
+      Biquad.peaking(frequency: frequency, gainDb: gain, sampleRate: sampleRate)
+    }
+    guard filters.contains(where: { $0 != .identity }) else { return 0 }
+    let top = min(20_000, sampleRate * 0.49)
+    // Each band's center, and every 1/24 octave from 20 Hz between them: where
+    // bands overlap, the sum peaks within a few hundredths of a decibel of a
+    // point checked.
+    let grid = sequence(first: 20.0) { $0 * Self.stepRatio }.prefix { $0 <= top }
+    var highest = 0.0
+    for frequency in Self.frequencies.filter({ $0 <= top }) + grid {
+      highest = max(highest, filters.reduce(0) { $0 + $1.responseDb(at: frequency, sampleRate: sampleRate) })
+    }
+    return highest
+  }
+
+  /// The gain applied to the whole signal: the preamp, less the headroom the
+  /// bands need, so a curve changes the balance of a loud master without
+  /// pushing it past full scale.
+  func outputGainDb(sampleRate: Double) -> Double {
+    preampDb - headroomDb(sampleRate: sampleRate)
+  }
+
+  private static let stepRatio = pow(2, 1.0 / 24)
+
   private static func clamp(_ value: Double) -> Double {
     value.isFinite ? min(max(value, range.lowerBound), range.upperBound) : 0
   }

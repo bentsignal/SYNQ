@@ -544,8 +544,21 @@ dozen times a second and saves it when the slider is let go. Native applies it
 with an `AVAudioUnitEQ` after each player node: ten parametric bands an octave
 wide and the preamp. Each track plays on a node of its own, so the playing and
 coming tracks keep their own settings through a gapless change or a
-crossfade. The presets that boost lower the preamp, so a loud master doesn't
-clip. Builds without the native side hide every way in.
+crossfade. Builds without the native side hide every way in.
+
+A loud master has no room above it, so a boost would clip (3.0 did, audibly:
+Shawn, December 2026). Native makes the room itself: it works out how far the
+bands together lift the loudest frequency (neighboring bands overlap, so
+three bass bands at +3 lift the frequencies between them by 4) and turns the
+whole curve down by that much. A curve then changes the balance, not the
+level past full scale; a curve that boosts plays quieter overall. The preamp
+is a trim on top of that, so raising it can still push past full scale. For
+that, and for two loud tracks overlapping in a crossfade, everything goes
+through Apple's peak limiter (AUPeakLimiter, 10 ms attack, 60 ms release),
+which passes audio under full scale through untouched, only 10 ms later. The
+presets leave the preamp at 0. In 3.0 the ones that boost lowered it 2 to
+3 dB; a curve chosen then keeps that preamp, plays that much quieter, and
+still goes by the preset's name.
 
 The preset menu lists saved presets (My Presets), then the built-in ones,
 each alphabetical. A curve shaped by hand reads Custom, and becomes a preset

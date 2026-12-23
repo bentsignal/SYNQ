@@ -3,7 +3,7 @@ import { pickerStyle, tag } from "@expo/ui/swift-ui/modifiers";
 
 import type { EqualizerCurve } from "@synq/db";
 
-import { PRESETS, presetFor } from "./curves";
+import { presetFor, PRESETS } from "./curves";
 import { savedPresetFor, useSavedPresets } from "./saved-presets";
 
 /** Not a preset: the picker's choice for a curve someone shaped by hand. */

@@ -1,11 +1,12 @@
 import { Directory, File, Paths } from "expo-file-system";
 
-import { addSongs, deleteSongs, setArtwork } from "@synq/db";
+import { addSongs, deleteSongs, setArtwork, setArtworkPath } from "@synq/db";
 import { documentFile } from "@synq/db/expo";
 
 import type { NativeAudioInfo } from "~/features/media/native";
 import type { RawTags } from "~/features/media/song-tags";
 import { libraryDb } from "~/features/library/database";
+import { withLibraryFiles } from "~/features/library/library-files";
 import { withFileSource } from "~/features/media/file-source";
 import { synqMedia } from "~/features/media/native";
 import { readEmbeddedTags } from "~/features/media/retag";
@@ -46,8 +47,8 @@ export interface ReadSong {
   track: number | null;
   durationMs: number;
   mimeType: string | null;
-  /** The covers rendered from the embedded artwork, in the staging folder. */
-  covers: Directory | null;
+  /** The cover rendered from the embedded artwork, in the staging folder. */
+  cover: File | null;
   /** A video's sound, in the staging folder: what goes in the library. */
   extracted?: { name: string; uri: string };
 }
@@ -114,13 +115,13 @@ function withEmbeddedTags(
   return { hasArtwork: true, tags };
 }
 
-/** Renders the covers from embedded artwork; null if the image is broken. */
-function renderCovers(staging: Directory, artwork: File) {
-  const directory = new Directory(staging, "covers");
+/** Renders the cover from embedded artwork; null if the image is broken. */
+function renderCover(staging: Directory, artwork: File) {
+  const cover = new File(staging, "cover.jpg");
   return synqMedia()
-    .writeCovers(artwork.uri, directory.uri)
+    .writeCover(artwork.uri, cover.uri)
     .then(
-      () => directory,
+      () => cover,
       () => null,
     );
 }
@@ -152,7 +153,7 @@ async function videoFrame(video: ImportSource, artwork: File) {
 }
 
 /**
- * Reads a file's tags, duration, and artwork (rendering the covers into
+ * Reads a file's tags, duration, and artwork (rendering the cover into
  * its staging folder). A video's sound is extracted first, and its middle
  * frame is the cover. Throws when the file isn't playable audio.
  */
@@ -168,10 +169,10 @@ export async function readSource(source: ImportSource) {
   const hasArtwork =
     read.hasArtwork ||
     (audio !== source && (await videoFrame(source, artwork)));
-  const covers = hasArtwork ? await renderCovers(staging, artwork) : null;
+  const cover = hasArtwork ? await renderCover(staging, artwork) : null;
   return {
     ...cleanTags(audio.name, read.tags),
-    covers,
+    cover,
     durationMs: info.durationMs,
     mimeType: audioMimeType(audio.name, audio.mimeType),
     ...(audio === source
@@ -187,12 +188,17 @@ async function moveInto(file: File, destination: File) {
 
 /**
  * Adds a read song to the library: the row (finding or creating its
- * artists and album), then its audio and covers moved into its folders.
- * The caller refreshes library screens afterwards, once the files are in
- * place, so a new song never shows without its artwork. If the audio can't
- * be moved, the row is removed again. Returns the song's id.
+ * artists and album), then its audio and cover moved into its id folders,
+ * which `organizeLibrarySoon` names once the batch is in. The caller
+ * refreshes library screens afterwards, once the files are in place, so a
+ * new song never shows without its artwork. If the audio can't be moved,
+ * the row is removed again. Returns the song's id.
  */
-export async function importSong(source: ImportSource, read: ReadSong) {
+export function importSong(source: ImportSource, read: ReadSong) {
+  return withLibraryFiles(() => addImported(source, read));
+}
+
+async function addImported(source: ImportSource, read: ReadSong) {
   const db = libraryDb();
   const audioFile = read.extracted ?? source;
   const [added] = addSongs(
@@ -205,7 +211,7 @@ export async function importSong(source: ImportSource, read: ReadSong) {
         compilation: read.compilation,
         durationMs: read.durationMs,
         fileName: audioFile.name,
-        hasArtwork: read.covers !== null,
+        hasArtwork: read.cover !== null,
         mimeType: read.mimeType,
         title: read.title,
         track: read.track,
@@ -226,16 +232,13 @@ export async function importSong(source: ImportSource, read: ReadSong) {
     throw error;
   }
   const target = added.artworkTarget;
-  if (target !== null && read.covers !== null) {
+  if (target !== null && read.cover !== null) {
+    const path = `${target.dir}/cover.jpg`;
     try {
-      const folder = new Directory(Paths.document, ...target.dir.split("/"));
-      folder.create({ idempotent: true, intermediates: true });
-      const covers = read.covers;
-      await Promise.all(
-        ["cover_full.jpg", "cover_small.jpg"].map((name) =>
-          moveInto(new File(covers, name), new File(folder, name)),
-        ),
-      );
+      const cover = documentFile(path);
+      cover.parentDirectory.create({ idempotent: true, intermediates: true });
+      await moveInto(read.cover, cover);
+      setArtworkPath(db, { id: target.id, kind: target.kind, path });
     } catch {
       // The song stays; it just has no artwork.
       setArtwork(db, { id: target.id, kind: target.kind, present: false });
@@ -245,7 +248,7 @@ export async function importSong(source: ImportSource, read: ReadSong) {
 }
 
 /** Removes a source's staged files (its copy, extracted sound, artwork, and
- * covers). */
+ * cover). */
 export function discardSource(source: ImportSource) {
   for (const entry of [new File(source.uri), stagingFor(source.key)]) {
     try {

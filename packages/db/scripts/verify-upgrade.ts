@@ -1,6 +1,9 @@
 /**
- * Checks a simulator's SYNQ data container after 3.0 was installed over the
- * real 2.5.2 fixture (`scripts/upgrade-test.sh` runs it):
+ * Checks a simulator's SYNQ data container after 3.x was installed over the
+ * real 2.5.2 fixture (`scripts/upgrade-test.sh` runs it). 3.x names the
+ * library's files (`src/library/organize.ts`): every song's audio must be its
+ * 2.5.2 file byte for byte under `Songs/`, every cover one JPEG in its named
+ * folder, and every other 2.5.2 file untouched.
  *
  *   node scripts/verify-upgrade.ts manifest <container> <out.json>
  *       hashes 2.5.2's files (Documents and its AsyncStorage folder)
@@ -17,78 +20,41 @@
  * own files. Prints one line per check and exits 1 if any failed.
  */
 import assert from "node:assert/strict";
-import { createHash } from "node:crypto";
 import {
   copyFileSync,
   existsSync,
   mkdtempSync,
-  readdirSync,
-  readFileSync,
   rmSync,
-  statSync,
   writeFileSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
+import { eq } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/expo-sqlite/driver";
 
 import * as schema from "../src/schema.ts";
 import { dumpLibrary } from "../src/testing/dump-library.ts";
 import { NodeExpoDatabase } from "../src/testing/node-sqlite.ts";
 import {
-  assertExactLibrary,
+  assertLibraryRows,
   EXPECTED_COUNTS,
   EXPECTED_SETTINGS,
   EXPECTED_WARNINGS,
 } from "../src/testing/real-fixture-assert.ts";
-import { BUNDLE_ID } from "../src/testing/synthetic-install.ts";
-
-/** The 2.5.2 folders 3.0 must leave byte for byte as they were. */
-const LEGACY_ROOTS = [
-  "Documents",
-  join("Library", "Application Support", BUNDLE_ID),
-];
-
-/** Files 3.0 adds next to 2.5.2's, which the legacy check allows. */
-const NEW_FILE =
-  /^Documents\/SQLite\/(library|preferences)\.db(-wal|-shm|-journal)?$/;
-
-/** PostHog's own files (2.5.2's SDK wrote them): not library data. */
-const ANALYTICS_FILE = /^(\.posthog-rn\.json|posthog\.)/;
-
-/**
- * sha256 of every file under the legacy roots but PostHog's, keyed by raw
- * relative path.
- */
-function hashLegacyFiles(container: string) {
-  const files = new Map<string, string>();
-  function walk(relative: string) {
-    const absolute = join(container, relative);
-    if (!existsSync(absolute)) return;
-    if (statSync(absolute).isDirectory()) {
-      for (const name of readdirSync(absolute)) {
-        if (!ANALYTICS_FILE.test(name)) walk(join(relative, name));
-      }
-      return;
-    }
-    files.set(
-      relative,
-      createHash("sha256").update(readFileSync(absolute)).digest("hex"),
-    );
-  }
-  for (const root of LEGACY_ROOTS) walk(root);
-  return files;
-}
-
-/** Widens `JSON.parse`'s `any`, so callers check what they read. */
-function asUnknown(value: unknown) {
-  return value;
-}
-
-function readJsonFile(path: string) {
-  return asUnknown(JSON.parse(readFileSync(path, "utf8")));
-}
+import {
+  asUnknown,
+  check,
+  checkCovers,
+  checkLegacyFiles,
+  checkSongFiles,
+  COVER_TABLES,
+  failureCount,
+  hashLegacyFiles,
+  legacyManifest,
+  NEW_FILE,
+  readJsonFile,
+} from "./verify-upgrade-files.ts";
 
 /** Copies a SQLite database and its WAL files, so reading it changes nothing. */
 function copyDatabase(path: string) {
@@ -128,19 +94,6 @@ function readKvStore(path: string) {
   }
 }
 
-let failures = 0;
-
-function check(name: string, run: () => string | void) {
-  try {
-    const note = run();
-    console.log(`PASS ${name}${note ? `: ${note}` : ""}`);
-  } catch (error) {
-    failures += 1;
-    const message = error instanceof Error ? error.message : String(error);
-    console.log(`FAIL ${name}\n${message.replace(/^/gm, "     ")}`);
-  }
-}
-
 function option(args: readonly string[], name: string) {
   const index = args.indexOf(name);
   return index === -1 ? undefined : args[index + 1];
@@ -155,30 +108,12 @@ function manifest(container: string, out: string) {
   console.log(`${files.size} legacy files hashed to ${out}`);
 }
 
-function checkLegacyFiles(container: string, runDir: string) {
-  check("2.5.2's files are untouched", () => {
-    const stored = readJsonFile(join(runDir, "legacy-files.json"));
-    assert.ok(typeof stored === "object" && stored !== null);
-    const before = new Map(
-      Object.entries(stored).map(([path, hash]) => [path, String(hash)]),
-    );
-    const after = hashLegacyFiles(container);
-    const changed = [...before].filter(
-      ([path, hash]) => after.get(path) !== hash,
-    );
-    const added = [...after.keys()].filter((path) => !before.has(path));
-    assert.deepEqual(changed, [], "changed or missing legacy files");
-    assert.deepEqual(
-      added.filter((path) => !NEW_FILE.test(path)),
-      [],
-      "unexpected new files",
-    );
-    return `${before.size} files identical; 3.0 added ${added.join(", ")}`;
-  });
-}
-
 /** Checks library.db; returns its import record and contents, or null if it has none. */
-function checkLibrary(documents: string, fileNames: Record<number, string>) {
+function checkLibrary(
+  documents: string,
+  runDir: string,
+  fileNames: Record<number, string>,
+) {
   const libraryPath = join(documents, "SQLite", "library.db");
   if (!existsSync(libraryPath)) {
     check("library.db exists", () => assert.fail(`${libraryPath} is missing`));
@@ -205,26 +140,24 @@ function checkLibrary(documents: string, fileNames: Record<number, string>) {
       assert.deepEqual(imported.settings, EXPECTED_SETTINGS);
       assert.deepEqual(imported.warnings, EXPECTED_WARNINGS);
     });
-    check(
-      "the library matches EXPECTED.md (stored paths are the on-disk bytes)",
-      () => {
-        assertExactLibrary(db, documents, imported.importedAt, fileNames);
-        const songs = new Map(
-          dumpLibrary(db).songs.map((song) => [song.id, song.filePath]),
-        );
-        // The device's NFD names (restored from the backup zip's bytes).
-        assert.equal(
-          songs.get(10),
-          "library/10/Café Ünïcødé.mp3".normalize("NFD"),
-        );
-        assert.equal(
-          songs.get(18),
-          "library/18/Saoirse Ní Bhriain - Dew Point.flac".normalize("NFD"),
-        );
-        return "19 songs, 7 artists, 5 albums, 4 playlists, joins, tracks, artwork, sequences";
-      },
-    );
-    return { imported, library: dumpLibrary(db) };
+    const library = dumpLibrary(db);
+    const legacyPaths = checkSongFiles(db, documents, legacyManifest(runDir));
+    checkCovers(db, documents);
+    check("the library matches EXPECTED.md, apart from where files are", () => {
+      // This is a copy: put 2.5.2's paths back to compare with what it had.
+      for (const [id, path] of legacyPaths) {
+        db.update(schema.songs)
+          .set({ filePath: path })
+          .where(eq(schema.songs.id, id))
+          .run();
+      }
+      for (const [, table] of COVER_TABLES) {
+        db.update(table).set({ artworkPath: null }).run();
+      }
+      assertLibraryRows(db, imported.importedAt, fileNames);
+      return "19 songs, 7 artists, 5 albums, 4 playlists, joins, tracks, artwork, sequences";
+    });
+    return { imported, library };
   } finally {
     client.closeSync();
     copy.remove();
@@ -292,6 +225,7 @@ function verify(
   checkLegacyFiles(container, runDir);
   const result = checkLibrary(
     documents,
+    runDir,
     renamedId && renamedName ? { [Number(renamedId)]: renamedName } : {},
   );
   if (result === null) return;
@@ -332,9 +266,11 @@ if (command === "manifest" && args[0] && args[1]) {
 } else if (command === "check" && args[0] && args[1] && args[2]) {
   verify(args[0], args[1], args[2], args.slice(3));
   console.log(
-    failures === 0 ? "all checks passed" : `${failures} check(s) failed`,
+    failureCount() === 0
+      ? "all checks passed"
+      : `${failureCount()} check(s) failed`,
   );
-  process.exitCode = failures === 0 ? 0 : 1;
+  process.exitCode = failureCount() === 0 ? 0 : 1;
 } else {
   console.error(
     "usage: verify-upgrade.ts manifest <container> <out.json>\n" +

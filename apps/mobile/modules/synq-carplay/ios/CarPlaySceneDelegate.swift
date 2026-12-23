@@ -1,4 +1,5 @@
 import CarPlay
+import ImageIO
 import MediaPlayer
 import SynqAudio
 import SynqLibrary
@@ -349,7 +350,19 @@ final class ArtworkCache {
     queue.async { [weak self] in
       let format = UIGraphicsImageRendererFormat()
       format.scale = scale
-      guard let source = UIImage(contentsOfFile: url.path) else { return }
+      // A library cover carries a 200 px preview in its header, which is
+      // all a row needs; anything else is scaled down as it's read.
+      let pixels = Int(max(size.width, size.height) * scale)
+      let options: [CFString: Any] = [
+        kCGImageSourceCreateThumbnailFromImageIfAbsent: true,
+        kCGImageSourceCreateThumbnailWithTransform: true,
+        kCGImageSourceShouldCacheImmediately: true,
+        kCGImageSourceThumbnailMaxPixelSize: pixels,
+      ]
+      guard let file = CGImageSourceCreateWithURL(url as CFURL, nil),
+        let thumbnail = CGImageSourceCreateThumbnailAtIndex(file, 0, options as CFDictionary)
+      else { return }
+      let source = UIImage(cgImage: thumbnail)
       let image = UIGraphicsImageRenderer(size: size, format: format).image { _ in
         source.draw(in: CGRect(origin: .zero, size: size))
       }

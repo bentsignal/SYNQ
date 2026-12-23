@@ -3,7 +3,12 @@ import { Paths } from "expo-file-system";
 
 import type { LibraryDb } from "@synq/db";
 import type { LegacySettings } from "@synq/db/legacy";
-import { ensureLikedPlaylist } from "@synq/db";
+import {
+  countUnorganizedSongs,
+  ensureLikedPlaylist,
+  finishFileMoves,
+  organizeLibraryFiles,
+} from "@synq/db";
 import {
   createExpoLegacyFileSystem,
   hasLegacyDatabase,
@@ -19,7 +24,9 @@ import {
 } from "@synq/db/legacy";
 
 import { recoverInterruptedRestore } from "~/features/backup/restore-files";
+import { readJson, writeJson } from "~/lib/kv";
 import { applyLegacySettings } from "./legacy-settings";
+import { libraryFiles } from "./library-files";
 import { watchNativeLibraryChanges } from "./native-changes";
 
 /**
@@ -72,6 +79,32 @@ async function importLegacyInstall(db: LibraryDb) {
   });
 }
 
+/** Songs left unnamed after the last launch's run: files that are gone. */
+const UNNAMED_KEY = "unnamedSongFiles";
+
+function countFrom(stored: unknown) {
+  return typeof stored === "number" ? stored : -1;
+}
+
+/**
+ * Before the library opens: finishes the moves the app didn't live to
+ * finish, and names songs' files still in 2.5.2-style id folders (the first
+ * launch after updating), so the player starts with their new paths. Songs
+ * that stay unnamed (their file is gone) don't hold up later launches. The
+ * rest (cover pairs, names an edit changed) waits for `organizeLibrarySoon`.
+ */
+async function organizeOnLaunch(db: LibraryDb) {
+  try {
+    await finishFileMoves(db, libraryFiles);
+    const unnamed = countUnorganizedSongs(db);
+    if (unnamed === 0 || unnamed === readJson(UNNAMED_KEY, countFrom)) return;
+    await organizeLibraryFiles(db, libraryFiles, { kinds: ["move"] });
+    writeJson(UNNAMED_KEY, countUnorganizedSongs(db));
+  } catch {
+    // Unnamed files still play; the next launch tries again.
+  }
+}
+
 /**
  * Opens the library: Drizzle migrations, then (once, on the first launch
  * after updating from 2.5.2) the legacy import, then the 2.5.2 settings
@@ -79,7 +112,8 @@ async function importLegacyInstall(db: LibraryDb) {
  * 2.5.2's files untouched, so a failure here retries cleanly next time.
  * Settings are applied from the import's own record, so a crash between
  * the import and applying them can't lose them. A restore the app didn't
- * live to finish is cleared away here too.
+ * live to finish is cleared away here too, and files still in 2.5.2's id
+ * folders are named (`organizeOnLaunch`).
  */
 export async function openLibrary() {
   const { client, db } = openLibraryDb();
@@ -92,6 +126,7 @@ export async function openLibrary() {
     applyLegacySettings(imported.id, legacySettingsFrom(imported.settings));
   }
   recoverInterruptedRestore(db);
+  await organizeOnLaunch(db);
   ensureLikedPlaylist(db);
   current = db;
   currentClient = client;

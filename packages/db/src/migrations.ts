@@ -40,6 +40,13 @@ export const libraryMigrations = {
         "when": 1796225051968,
         "tag": "0004_equalizers",
         "breakpoints": true
+      },
+      {
+        "idx": 5,
+        "version": "6",
+        "when": 1797790746157,
+        "tag": "0005_library_file_names",
+        "breakpoints": true
       }
     ]
   },
@@ -49,6 +56,7 @@ export const libraryMigrations = {
     m0002: "ALTER TABLE `songs` ADD `use_album_artwork` integer DEFAULT true NOT NULL;",
     m0003: "-- A song is on one album (docs/rewrite.md → One album per song). Each song on\n-- several keeps the first, by position, whose album has a cover, so its artwork\n-- doesn't change, else the first: the rule in src/library/one-album.ts. Albums\n-- left without songs stay, as every other write leaves them.\nDELETE FROM `album_songs` WHERE `rowid` NOT IN (\n  SELECT `kept` FROM (\n    SELECT\n      `album_songs`.`rowid` AS `kept`,\n      ROW_NUMBER() OVER (\n        PARTITION BY `album_songs`.`song_id`\n        ORDER BY `albums`.`artwork_version` IS NULL, `album_songs`.`position`, `album_songs`.`rowid`\n      ) AS `rank`\n    FROM `album_songs`\n    JOIN `albums` ON `albums`.`id` = `album_songs`.`album_id`\n  ) WHERE `rank` = 1\n);--> statement-breakpoint\nUPDATE `album_songs` SET `position` = 0 WHERE `position` <> 0;--> statement-breakpoint\nDROP INDEX `album_songs_song_idx`;--> statement-breakpoint\nCREATE UNIQUE INDEX `album_songs_song_idx` ON `album_songs` (`song_id`);\n",
     m0004: "CREATE TABLE `album_equalizers` (\n\t`album_id` integer PRIMARY KEY NOT NULL,\n\t`mode` text NOT NULL,\n\t`curve` text,\n\tFOREIGN KEY (`album_id`) REFERENCES `albums`(`id`) ON UPDATE no action ON DELETE cascade,\n\tCONSTRAINT \"album_equalizers_mode_check\" CHECK(\"album_equalizers\".\"mode\" IN ('global', 'custom', 'off'))\n);\n--> statement-breakpoint\nCREATE TABLE `song_equalizers` (\n\t`song_id` integer PRIMARY KEY NOT NULL,\n\t`mode` text NOT NULL,\n\t`curve` text,\n\tFOREIGN KEY (`song_id`) REFERENCES `songs`(`id`) ON UPDATE no action ON DELETE cascade,\n\tCONSTRAINT \"song_equalizers_mode_check\" CHECK(\"song_equalizers\".\"mode\" IN ('album', 'global', 'custom', 'off'))\n);\n",
+    m0005: "CREATE TABLE `file_moves` (\n\t`id` integer PRIMARY KEY AUTOINCREMENT NOT NULL,\n\t`table_name` text NOT NULL,\n\t`row_id` integer NOT NULL,\n\t`column_name` text NOT NULL,\n\t`kind` text NOT NULL,\n\t`from_path` text NOT NULL,\n\t`to_path` text NOT NULL,\n\tCONSTRAINT \"file_moves_kind_check\" CHECK(\"file_moves\".\"kind\" IN ('move', 'cover'))\n);\n--> statement-breakpoint\nALTER TABLE `albums` ADD `artwork_path` text;--> statement-breakpoint\nALTER TABLE `artists` ADD `artwork_path` text;--> statement-breakpoint\nALTER TABLE `playlists` ADD `artwork_path` text;--> statement-breakpoint\nALTER TABLE `songs` ADD `artwork_path` text;",
   },
 };
 

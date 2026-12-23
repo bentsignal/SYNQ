@@ -22,6 +22,31 @@ enum Menu {
     }
   }
 
+  /// The same items as accessibility actions, in menu order: a submenu's items
+  /// are named with it ("Go to Artists: Mara").
+  static func accessibilityActions(json: String, select: @escaping (String) -> Void)
+    -> [UIAccessibilityCustomAction]
+  {
+    guard let data = json.data(using: .utf8),
+      let groups = try? JSONDecoder().decode([[MenuItemData]].self, from: data)
+    else { return [] }
+    func action(_ name: String, _ item: MenuItemData) -> UIAccessibilityCustomAction {
+      let id = item.id
+      return UIAccessibilityCustomAction(
+        name: name, image: item.image.flatMap { UIImage(systemName: $0) }
+      ) { _ in
+        select(id)
+        return true
+      }
+    }
+    return groups.flatMap { group in
+      group.flatMap { item in
+        guard let children = item.children else { return [action(item.title, item)] }
+        return children.map { action("\(item.title): \($0.title)", $0) }
+      }
+    }
+  }
+
   private static func element(_ item: MenuItemData, select: @escaping (String) -> Void)
     -> UIMenuElement
   {

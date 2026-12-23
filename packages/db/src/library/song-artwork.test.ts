@@ -75,6 +75,7 @@ void describe("a 2.5.2 library, just upgraded", () => {
         assert.deepEqual(song.artwork, {
           id: cover.id,
           kind: "album",
+          path: null,
           version: cover.artworkVersion,
         });
       } else {
@@ -112,6 +113,7 @@ void describe("the switch", () => {
     assert.deepEqual(shown(db, first), {
       id: albumId,
       kind: "album",
+      path: null,
       version: ALBUM_COVER,
     });
   });
@@ -122,6 +124,7 @@ void describe("the switch", () => {
     assert.deepEqual(shown(db, first), {
       id: first,
       kind: "song",
+      path: null,
       version: SONG_COVER,
     });
     editSong(db, first, { useAlbumArtwork: true });
@@ -173,7 +176,10 @@ void describe("an album's cover", () => {
   void test("survives deleting one of its songs", () => {
     const { albumId, first, second } = albumWithCover(db);
     const deleted = deleteSongs(db, [second]).value;
-    assert.deepEqual(deleted.deletePaths, [`library/${String(second)}`]);
+    assert.deepEqual(deleted.deletePaths, [
+      `library/${String(second)}/b.mp3`,
+      `library/${String(second)}`,
+    ]);
     assert.equal(getAlbum(db, albumId)?.artwork?.version, ALBUM_COVER);
     assert.equal(shown(db, first)?.kind, "album");
   });

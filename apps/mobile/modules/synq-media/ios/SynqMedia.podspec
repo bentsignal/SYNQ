@@ -10,6 +10,8 @@ Pod::Spec.new do |s|
   s.swift_version  = '5.9'
 
   s.dependency 'ExpoModulesCore'
+  # expo-image's; covers' previews load through its loader manager.
+  s.dependency 'SDWebImage'
 
   s.source_files = '**/*.swift'
   s.pod_target_xcconfig = {

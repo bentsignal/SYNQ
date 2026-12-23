@@ -53,7 +53,11 @@ export default function DeleteAlbumScreen() {
           className="bg-foreground/10 flex-row items-center justify-between rounded-[25px] px-4"
           style={{ minHeight: ROW_HEIGHT }}
         >
-          <Text className="text-body text-foreground flex-1 py-2">
+          {/* The switch says its own name. */}
+          <Text
+            accessibilityElementsHidden
+            className="text-body text-foreground flex-1 py-2"
+          >
             {deleteSongsLabel(Number(songs))}
           </Text>
           <NativeHost matchContents>

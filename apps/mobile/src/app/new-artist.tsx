@@ -5,7 +5,7 @@ import { createArtist } from "@synq/db";
 import type { PickFor } from "~/features/editing/pick-created";
 import { NameSheet } from "~/features/editing/name-sheet";
 import { pickNewArtist } from "~/features/editing/pick-created";
-import { tryWrite } from "~/features/library/actions";
+import { trySave } from "~/features/library/actions";
 import { openLibraryScreen } from "~/features/library/links";
 
 /**
@@ -20,7 +20,7 @@ export default function NewArtistScreen() {
       placeholder="Artist Name"
       onCancel={() => router.back()}
       onSave={(name) => {
-        const artist = tryWrite("Couldn't Create Artist", (db) =>
+        const artist = trySave("Couldn't Create Artist", (db) =>
           createArtist(db, name),
         );
         if (artist === undefined) return false;

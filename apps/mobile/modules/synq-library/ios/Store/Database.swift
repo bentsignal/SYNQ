@@ -89,6 +89,13 @@ public final class Database {
     return results
   }
 
+  /// Whether `table` has `column`: native code can run on a database the app
+  /// hasn't migrated yet, before its first launch after an update.
+  public func hasColumn(_ table: String, _ column: String) -> Bool {
+    let found = try? rows("SELECT 1 FROM pragma_table_info(?) WHERE name = ?", [table, column]) { _ in true }
+    return found?.isEmpty == false
+  }
+
   /// Runs `body` in one transaction, taking the write lock up front so a
   /// write from JavaScript waits (busy timeout) rather than failing halfway.
   /// Rolls back when it throws.

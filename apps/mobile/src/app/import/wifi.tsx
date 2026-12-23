@@ -21,6 +21,7 @@ import {
   setTransfersOn,
   useWifiTransfer,
 } from "~/features/import/wifi-transfer";
+import { announce } from "~/lib/announce";
 import { cn } from "~/lib/cn";
 import { selectionTick } from "~/lib/haptics";
 
@@ -54,6 +55,7 @@ function CopyButton({ address }: { address: string }) {
       onPress={() => {
         copyAddress(address);
         selectionTick();
+        announce("Copied");
         setCopied(true);
         setTimeout(() => setCopied(false), COPIED_MS);
       }}
@@ -73,7 +75,9 @@ function ComputerRow() {
   return (
     <>
       <RowLine />
-      <SheetRow>
+      <SheetRow
+        label={`Computer, ${connected ? "Connected" : "Not Connected"}`}
+      >
         <Text className="text-body text-foreground shrink">Computer</Text>
         <Text
           className={cn(
@@ -88,9 +92,18 @@ function ComputerRow() {
   );
 }
 
-function SheetRow({ children }: { children: ReactNode }) {
+/** A row of the sheet: with a `label`, VoiceOver reads all of it as one. */
+function SheetRow({
+  label,
+  children,
+}: {
+  label?: string;
+  children: ReactNode;
+}) {
   return (
     <View
+      accessible={label !== undefined}
+      accessibilityLabel={label}
       className="flex-row items-center justify-between gap-3 px-4 py-1.5"
       style={{ minHeight: ROW_HEIGHT }}
     >
@@ -156,7 +169,11 @@ export default function ImportWifiScreen() {
         <View className="flex-1 px-4" style={{ paddingTop: CONTENT_TOP }}>
           <Card>
             <SheetRow>
-              <Text className="text-body text-foreground shrink">
+              {/* The switch says its own name. */}
+              <Text
+                accessibilityElementsHidden
+                className="text-body text-foreground shrink"
+              >
                 Allow Transfers
               </Text>
               <NativeHost matchContents>
@@ -172,7 +189,10 @@ export default function ImportWifiScreen() {
           {/* An older binary's server runs only while transfers are on. */}
           {server.state === "idle" && !canShowConnected() ? null : (
             <>
-              <Text className="text-subhead text-muted mx-4 mt-5 mb-2 font-semibold">
+              <Text
+                accessibilityRole="header"
+                className="text-subhead text-muted mx-4 mt-5 mb-2 font-semibold"
+              >
                 Open in a browser on the same Wi-Fi
               </Text>
               <Card>

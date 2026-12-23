@@ -45,6 +45,28 @@ struct SongSource: Equatable {
   }
 }
 
+/// A cover: its one file (`Album Covers/x.jpg`), with its small size inside
+/// it as a preview, or 2.5.2's pair (`cover_full.jpg`, `cover_small.jpg`) in
+/// an id folder it hasn't left yet.
+struct CoverFile {
+  var path: String?
+  var folder: String
+
+  func url(small: Bool) -> URL? {
+    let candidates =
+      path.map { [$0] }
+      ?? (small ? ["small", "full"] : ["full", "small"]).map { "\(folder)/cover_\($0).jpg" }
+    return candidates
+      .map { documentsURL.appendingPathComponent($0) }
+      .first { FileManager.default.fileExists(atPath: $0.path) }
+  }
+
+  /// A row's cover: none without a version.
+  static func from(_ row: Row, version: Int32, path: Int32, folder: String) -> CoverFile? {
+    row.isNull(version) ? nil : CoverFile(path: row.text(path), folder: folder)
+  }
+}
+
 struct LibrarySong {
   var id: Int
   var title: String
@@ -52,15 +74,11 @@ struct LibrarySong {
   var album: String?
   var durationMs: Double
   var fileURL: URL
-  /// `Documents/`-relative folder of the artwork it shows, if any.
-  var artworkFolder: String?
+  /// The artwork it shows, if any.
+  var artwork: CoverFile?
 
   func artworkURL(small: Bool) -> URL? {
-    guard let artworkFolder else { return nil }
-    let sizes = small ? ["small", "full"] : ["full", "small"]
-    return sizes
-      .map { documentsURL.appendingPathComponent("\(artworkFolder)/cover_\($0).jpg") }
-      .first { FileManager.default.fileExists(atPath: $0.path) }
+    artwork?.url(small: small)
   }
 }
 
@@ -68,13 +86,11 @@ struct LibraryCollection {
   var source: SongSource
   var name: String
   var detail: String?
-  var artworkFolder: String?
+  var artwork: CoverFile?
   var songCount: Int
 
   var artworkURL: URL? {
-    guard let artworkFolder else { return nil }
-    let url = documentsURL.appendingPathComponent("\(artworkFolder)/cover_small.jpg")
-    return FileManager.default.fileExists(atPath: url.path) ? url : nil
+    artwork?.url(small: true)
   }
 }
 
@@ -89,7 +105,7 @@ enum LibraryReader {
         """
         SELECT p.id, p.name, p.artwork_version,
           (SELECT COUNT(*) FROM playlist_songs ps WHERE ps.playlist_id = p.id),
-          p.kind = 'liked'
+          p.kind = 'liked', \(db.artworkPath("p"))
         FROM playlists p
         WHERE p.kind IN ('liked', 'user')
         ORDER BY p.kind = 'liked' DESC, p.created_at DESC, p.id DESC
@@ -101,7 +117,7 @@ enum LibraryReader {
           source: row.int(4) != 0 ? SongSource(kind: .liked, id: nil) : SongSource(kind: .playlist, id: id),
           name: row.text(1) ?? "",
           detail: songCount(count),
-          artworkFolder: row.isNull(2) ? nil : "playlists/\(id)",
+          artwork: CoverFile.from(row, version: 2, path: 5, folder: "playlists/\(id)"),
           songCount: count
         )
       }
@@ -113,7 +129,7 @@ enum LibraryReader {
     read { db in
       try db.rows(
         """
-        SELECT a.id, a.name, a.artwork_version, COUNT(sa.song_id) AS songs
+        SELECT a.id, a.name, a.artwork_version, COUNT(sa.song_id) AS songs, \(db.artworkPath("a"))
         FROM artists a JOIN song_artists sa ON sa.artist_id = a.id
         GROUP BY a.id
         ORDER BY a.name COLLATE NOCASE, a.id
@@ -125,7 +141,7 @@ enum LibraryReader {
           source: SongSource(kind: .artist, id: id),
           name: row.text(1) ?? "",
           detail: songCount(count),
-          artworkFolder: row.isNull(2) ? nil : "artists/\(id)",
+          artwork: CoverFile.from(row, version: 2, path: 4, folder: "artists/\(id)"),
           songCount: count
         )
       }
@@ -141,7 +157,7 @@ enum LibraryReader {
           (SELECT group_concat(name, ', ') FROM (
             SELECT a.name FROM album_artists aa JOIN artists a ON a.id = aa.artist_id
             WHERE aa.album_id = al.id ORDER BY aa.position)),
-          COUNT(als.song_id)
+          COUNT(als.song_id), \(db.artworkPath("al"))
         FROM albums al JOIN album_songs als ON als.album_id = al.id
         GROUP BY al.id
         ORDER BY al.name COLLATE NOCASE, al.id
@@ -152,7 +168,7 @@ enum LibraryReader {
           source: SongSource(kind: .album, id: id),
           name: row.text(1) ?? "",
           detail: row.text(3),
-          artworkFolder: row.isNull(2) ? nil : "albums/\(id)",
+          artwork: CoverFile.from(row, version: 2, path: 5, folder: "albums/\(id)"),
           songCount: row.int(4)
         )
       }
@@ -165,10 +181,11 @@ enum LibraryReader {
       switch source.kind {
       case .library:
         // The Songs screen's default sort, Date Added.
-        return try db.rows(songQuery(join: "", order: "s.added_at DESC, s.id DESC"), map: song)
+        return try db.rows(songQuery(db, join: "", order: "s.added_at DESC, s.id DESC"), map: song)
       case .liked:
         return try db.rows(
           songQuery(
+            db,
             join: "JOIN playlist_songs ps ON ps.song_id = s.id JOIN playlists p ON p.id = ps.playlist_id AND p.kind = 'liked'",
             order: "ps.position"
           ),
@@ -176,13 +193,14 @@ enum LibraryReader {
         )
       case .playlist:
         return try db.rows(
-          songQuery(join: "JOIN playlist_songs ps ON ps.song_id = s.id AND ps.playlist_id = ?1", order: "ps.position"),
+          songQuery(db, join: "JOIN playlist_songs ps ON ps.song_id = s.id AND ps.playlist_id = ?1", order: "ps.position"),
           [source.id ?? 0],
           map: song
         )
       case .album:
         return try db.rows(
           songQuery(
+            db,
             join: "JOIN album_songs src ON src.song_id = s.id AND src.album_id = ?1",
             order: "src.track IS NULL, src.track, s.added_at, s.id"
           ),
@@ -192,6 +210,7 @@ enum LibraryReader {
       case .artist:
         return try db.rows(
           songQuery(
+            db,
             join: "JOIN song_artists src ON src.song_id = s.id AND src.artist_id = ?1",
             order: "s.added_at DESC, s.id DESC"
           ),
@@ -210,7 +229,7 @@ enum LibraryReader {
     else { return [] }
     return read { db in
       try db.rows(
-        songQuery(join: "JOIN json_each(?1) j ON j.value = s.id", order: "j.key"),
+        songQuery(db, join: "JOIN json_each(?1) j ON j.value = s.id", order: "j.key"),
         [list],
         map: song
       )
@@ -245,13 +264,13 @@ enum LibraryReader {
 
   /// Every song query: the artists in credit order and the song's album,
   /// with the cover it shows chosen as `resolveSongArtwork` does.
-  private static func songQuery(join: String, order: String) -> String {
+  private static func songQuery(_ db: Database, join: String, order: String) -> String {
     """
     SELECT s.id, s.title, s.file_path, s.duration_ms, s.artwork_version, s.use_album_artwork,
       (SELECT group_concat(name, ', ') FROM (
         SELECT a.name FROM song_artists sa JOIN artists a ON a.id = sa.artist_id
         WHERE sa.song_id = s.id ORDER BY sa.position)),
-      al.id, al.name, al.artwork_version
+      al.id, al.name, al.artwork_version, \(db.artworkPath("s")), \(db.artworkPath("al"))
     FROM songs s
     \(join)
     LEFT JOIN album_songs als ON als.song_id = s.id
@@ -262,8 +281,9 @@ enum LibraryReader {
 
   private static func song(_ row: Row) -> LibrarySong {
     let id = row.int(0)
-    let ownArtwork = row.isNull(4) ? nil : "library/\(id)"
-    let albumArtwork = row.isNull(7) || row.isNull(9) ? nil : "albums/\(row.int(7))"
+    let ownArtwork = CoverFile.from(row, version: 4, path: 10, folder: "library/\(id)")
+    let albumArtwork =
+      row.isNull(7) ? nil : CoverFile.from(row, version: 9, path: 11, folder: "albums/\(row.int(7))")
     let usesAlbum = row.int(5) != 0
     let path = row.text(2) ?? "library/\(id)/missing"
     let artists = row.text(6) ?? ""
@@ -275,7 +295,7 @@ enum LibraryReader {
       album: row.text(8),
       durationMs: durationMs,
       fileURL: documentsURL.appendingPathComponent(path),
-      artworkFolder: usesAlbum ? albumArtwork ?? ownArtwork : ownArtwork
+      artwork: usesAlbum ? albumArtwork ?? ownArtwork : ownArtwork
     )
   }
 
@@ -291,5 +311,14 @@ enum LibraryReader {
 
   private static func write(_ body: (Database) throws -> Void) {
     LibraryStore.app.write(body)
+  }
+}
+
+extension Database {
+  /// A row's cover path column (`p.artwork_path`), or NULL in a database the
+  /// app hasn't migrated yet: CarPlay can start before the app first opens
+  /// after an update.
+  func artworkPath(_ alias: String) -> String {
+    hasColumn("songs", "artwork_path") ? "\(alias).artwork_path" : "NULL"
   }
 }

@@ -16,18 +16,20 @@ export function artistLine(song: Pick<SongListItem, "artists">) {
     : song.artists.map((artist) => artist.name).join(", ");
 }
 
-/** Artwork files by version: a 2.5.2 cover may exist in one size only. */
+/** 2.5.2 cover pairs by version: one may exist in one size only. */
 const artworkFiles = new Map<string, string | undefined>();
 
 /**
- * A cover's file URL, preferring `size` and falling back to the other; for
- * native (the lock screen), which reads files directly.
+ * A cover's file URL, for native (the lock screen), which reads files
+ * directly: its one file, or of 2.5.2's pair the one at `size`, falling
+ * back to the other.
  */
 export function artworkFileUri(
   artwork: ArtworkRef | null,
   size: ArtworkSize = "full",
 ) {
   if (artwork === null) return undefined;
+  if (artwork.path !== null) return documentFile(artwork.path).uri;
   const cacheKey = `${artwork.kind}/${artwork.id}/${artwork.version}/${size}`;
   if (artworkFiles.has(cacheKey)) return artworkFiles.get(cacheKey);
   const sizes =

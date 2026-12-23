@@ -2,14 +2,15 @@ import CoreImage
 
 /// The player's backdrop colors: the average color of a cover's top and
 /// bottom thirds, so the gradient behind the player runs the way the art
-/// does (2.5.2's look). Reads the 200 px cover, which averages the same as
-/// the full one at a fraction of the cost.
+/// does (2.5.2's look). Reads the cover's 200 px preview (`CoverPreview`),
+/// which averages the same as the full one at a fraction of the cost.
 enum ArtworkColors {
   private static let context = CIContext(options: [.workingColorSpace: NSNull()])
 
   /// `["#rrggbb", "#rrggbb"]` (top, bottom), or none for an unreadable image.
   static func read(imageURL: URL) -> [String] {
-    guard let image = CIImage(contentsOf: imageURL) else { return [] }
+    guard let preview = CoverPreview.image(at: imageURL, maxPixel: 200) else { return [] }
+    let image = CIImage(cgImage: preview)
     let extent = image.extent
     let third = extent.height / 3
     // Core Image's origin is the bottom left.

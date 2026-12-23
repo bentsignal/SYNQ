@@ -95,6 +95,8 @@ function ModeSection<Mode extends SongEqualizerMode>({
   return (
     <Section title={title}>
       <Picker
+        // Unseen in the segmented style; VoiceOver says it before the choice.
+        label="Equalizer"
         selection={mode}
         onSelectionChange={onChange}
         modifiers={[pickerStyle("segmented")]}

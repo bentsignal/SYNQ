@@ -27,6 +27,7 @@ function albumPick(id: number) {
   const album = getAlbum(libraryDb(), id);
   if (album === null) return undefined;
   return {
+    artworkPath: album.artwork?.path ?? null,
     artworkVersion: album.artwork?.version ?? null,
     id,
     name: album.name,

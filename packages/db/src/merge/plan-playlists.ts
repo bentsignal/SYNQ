@@ -35,7 +35,7 @@ export function planPlaylists(
     const id = files.allocate("playlists", "playlist");
     created.set(key, {
       ...playlist,
-      artworkVersion: files.newCovers("playlist", playlist, id),
+      ...files.newCovers("playlist", playlist, id),
       id,
     });
     return id;

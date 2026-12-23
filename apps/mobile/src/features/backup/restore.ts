@@ -15,6 +15,8 @@ import {
 } from "@synq/db/merge";
 
 import { libraryDb } from "~/features/library/database";
+import { withLibraryFiles } from "~/features/library/library-files";
+import { organizeLibrarySoon } from "~/features/library/organize";
 import { queryClient } from "~/lib/query-client";
 import { pathOf, resetWork, withZipProgress } from "./backup";
 import { BACKUP_VERSION, manifestFrom } from "./manifest";
@@ -154,6 +156,7 @@ export async function restoreLibrary(
   return mergeExtracted(uri, onProgress).then(
     async (summary) => {
       void queryClient.invalidateQueries({ queryKey: ["library"] });
+      organizeLibrarySoon();
       await clearWork();
       return summary;
     },
@@ -203,13 +206,16 @@ async function mergeExtracted(
     () => unzip(pathOf(new File(uri)), pathOf(extracted)),
   );
   const { backup, root } = await readExtracted(extracted);
-  return mergeBackup({
-    backup,
-    db: libraryDb(),
-    fs: restoreFileSystem(root),
-    journal: restoreJournal,
-    onProgress: (fraction) =>
-      onProgress(UNZIP_SHARE + fraction * (1 - UNZIP_SHARE)),
-    pause,
-  });
+  // The backup's files arrive in id folders, which are named afterwards.
+  return withLibraryFiles(() =>
+    mergeBackup({
+      backup,
+      db: libraryDb(),
+      fs: restoreFileSystem(root),
+      journal: restoreJournal,
+      onProgress: (fraction) =>
+        onProgress(UNZIP_SHARE + fraction * (1 - UNZIP_SHARE)),
+      pause,
+    }),
+  );
 }

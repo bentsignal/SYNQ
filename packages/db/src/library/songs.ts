@@ -122,7 +122,10 @@ export function markSongsExported(db: LibraryDb, ids: readonly number[]) {
 
 export interface DeletedSongs {
   ids: number[];
-  /** Folders (relative to `Documents/`) the app must delete after the commit. */
+  /**
+   * Files and folders (relative to `Documents/`) the app must delete after
+   * the commit: each song's audio and own cover, and its id folder.
+   */
   deletePaths: string[];
 }
 
@@ -138,7 +141,7 @@ export function deleteSongs(
   const now = nowFrom(options);
   const deleted = db.transaction((tx) => {
     const unique = uniqueIds(ids);
-    if (unique.length === 0) return { emptied: [], ids: [] };
+    if (unique.length === 0) return { emptied: [], ids: [], paths: [] };
     const albumIds = tx
       .select({ id: albumSongs.albumId })
       .from(albumSongs)
@@ -154,7 +157,11 @@ export function deleteSongs(
     const rows = tx
       .delete(songs)
       .where(inArray(songs.id, unique))
-      .returning({ id: songs.id })
+      .returning({
+        artworkPath: songs.artworkPath,
+        filePath: songs.filePath,
+        id: songs.id,
+      })
       .all();
     if (affected.length > 0)
       tx.update(playlists)
@@ -164,11 +171,18 @@ export function deleteSongs(
     return {
       emptied: listEmptyAlbums(tx, albumIds),
       ids: rows.map((r) => r.id).sort((a, b) => a - b),
+      paths: rows.flatMap((r) => [
+        ...(r.filePath === null ? [] : [r.filePath]),
+        ...(r.artworkPath === null ? [] : [r.artworkPath]),
+      ]),
     };
   });
   return written(
     {
-      deletePaths: deleted.ids.map((id) => artworkDir("song", id)),
+      deletePaths: [
+        ...deleted.paths,
+        ...deleted.ids.map((id) => artworkDir("song", id)),
+      ],
       emptied: deleted.emptied,
       ids: deleted.ids,
     },

@@ -12,7 +12,7 @@ import {
   assertUniqueAlbum,
 } from "./album-uniqueness.ts";
 import { artworkDir, artworkRef } from "./artwork.ts";
-import { changesOf, nowFrom, written } from "./changes.ts";
+import { nowFrom, written } from "./changes.ts";
 import { LibraryError } from "./errors.ts";
 import { requireName, uniqueIds } from "./find-or-create.ts";
 import { loadSongItems, songSearchFields } from "./song-items.ts";
@@ -96,6 +96,7 @@ export function loadAlbumItems(db: LibraryDb, where?: SQL) {
       name: albums.name,
       year: albums.year,
       artworkVersion: albums.artworkVersion,
+      artworkPath: albums.artworkPath,
       addedAt: albums.addedAt,
       pinnedAt: albums.pinnedAt,
       songCount: sql<number>`count(${songs.id})`,
@@ -132,9 +133,9 @@ export function loadAlbumItems(db: LibraryDb, where?: SQL) {
     if (list) list.push(credit);
     else byAlbum.set(albumId, [credit]);
   }
-  return rows.map(({ artworkVersion, ...row }) => ({
+  return rows.map(({ artworkVersion, artworkPath, ...row }) => ({
     ...row,
-    artwork: artworkRef("album", row.id, artworkVersion),
+    artwork: artworkRef("album", row.id, artworkVersion, artworkPath),
     artists: byAlbum.get(row.id) ?? [],
   }));
 }
@@ -291,9 +292,15 @@ export function listEmptyAlbums(db: LibraryDb, ids: readonly number[]) {
 
 /** Deletes an album and its song and artist credits; its songs stay in the library. */
 export function deleteAlbum(db: LibraryDb, id: number) {
-  const deleted = changesOf(db.delete(albums).where(eq(albums.id, id)).run());
-  if (deleted === 0) throw new LibraryError("not-found", `No album ${id}`);
-  return written({ deletePaths: [artworkDir("album", id)] }, [
+  const [deleted] = db
+    .delete(albums)
+    .where(eq(albums.id, id))
+    .returning({ artworkPath: albums.artworkPath })
+    .all();
+  if (deleted === undefined)
+    throw new LibraryError("not-found", `No album ${id}`);
+  const cover = deleted.artworkPath === null ? [] : [deleted.artworkPath];
+  return written({ deletePaths: [...cover, artworkDir("album", id)] }, [
     "albums",
     "album_songs",
     "album_artists",

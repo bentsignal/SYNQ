@@ -1,15 +1,21 @@
+import { LEGACY_LIBRARY_FOLDERS, LIBRARY_FOLDERS } from "@synq/db";
+
 /** What a 3.0 backup zip holds besides `library.db`: its manifest's shape. */
 export const BACKUP_FORMAT = "synq-backup";
-/** Raise when a backup's layout changes in a way older apps can't read. */
-export const BACKUP_VERSION = 1;
+/**
+ * Raise when a backup's layout changes in a way older apps can't read. 2:
+ * files named in their folders (`Songs/`, `Album Covers/`, ...).
+ */
+export const BACKUP_VERSION = 2;
 
-/** The library's media folders in Documents, as 2.5.2 laid them out. */
-export const LIBRARY_FOLDERS = [
-  "library",
-  "albums",
-  "artists",
-  "playlists",
-] as const;
+/**
+ * The library's media folders in Documents: the named ones, and 2.5.2's id
+ * folders, which hold files until they're named.
+ */
+export const MEDIA_FOLDERS = [
+  ...Object.values(LIBRARY_FOLDERS),
+  ...LEGACY_LIBRARY_FOLDERS,
+];
 
 export interface BackupManifest {
   readonly format: typeof BACKUP_FORMAT;

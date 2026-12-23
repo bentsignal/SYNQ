@@ -6,6 +6,7 @@ import { useNativeColor } from "~/components/native-host";
 import { SymbolIcon } from "~/components/symbol-icon";
 import { useBackupActions } from "~/features/backup/use-backup-actions";
 import { Form, Row } from "~/features/settings/form";
+import { infoRow } from "~/features/settings/info-row";
 
 /** Backup & Restore: back up, restore (3.0 or 2.5.2 backups), erase. */
 export default function BackupScreen() {
@@ -36,6 +37,12 @@ export default function BackupScreen() {
             </>
           ) : (
             <ListItem
+              modifiers={infoRow(
+                `${task.label}…`,
+                task.progress === null
+                  ? undefined
+                  : `${String(Math.round(task.progress * 100))}%`,
+              )}
               supportingText={
                 task.progress === null
                   ? undefined

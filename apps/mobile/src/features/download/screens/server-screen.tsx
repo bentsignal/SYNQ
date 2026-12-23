@@ -9,6 +9,7 @@ import type { ServerInfo, ServerUsage } from "../contract";
 import type { DownloadServer } from "../servers";
 import { NativeHost, useNativeColor } from "~/components/native-host";
 import { FormSection, Row } from "~/features/settings/form";
+import { infoRow } from "~/features/settings/info-row";
 import { fetchServerInfo, ServerError } from "../client";
 import {
   removeServer,
@@ -65,11 +66,15 @@ function StatusRows({ id }: { id: string }) {
         : "Can't Reach Server";
   return (
     <>
-      <ListItem trailing={<Text textStyle={{ color: muted }}>{status}</Text>}>
+      <ListItem
+        modifiers={infoRow("Status", status)}
+        trailing={<Text textStyle={{ color: muted }}>{status}</Text>}
+      >
         <Text>Status</Text>
       </ListItem>
       {data?.usage == null ? null : (
         <ListItem
+          modifiers={infoRow("Used Today", usageLine(data.usage))}
           trailing={
             <Text textStyle={{ color: muted }}>{usageLine(data.usage)}</Text>
           }
@@ -112,7 +117,7 @@ export function ServerScreen() {
             <StatusRows id={server.id} />
           </FieldGroup.Section>
           <FormSection title="Address">
-            <ListItem>
+            <ListItem modifiers={infoRow(revealed ?? "Address Hidden")}>
               <Text>{revealed ?? HIDDEN_ADDRESS}</Text>
             </ListItem>
             <Row

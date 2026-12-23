@@ -1,10 +1,18 @@
-import { Directory, File, Paths } from "expo-file-system";
-import { ImageManipulator, SaveFormat } from "expo-image-manipulator";
+import { Directory, Paths } from "expo-file-system";
 
 import type { ArtworkKind, ArtworkRef } from "@synq/db";
-import { artworkDir, artworkPath, setArtwork } from "@synq/db";
+import {
+  artworkDir,
+  currentArtworkPath,
+  legacyArtworkPath,
+  setArtwork,
+} from "@synq/db";
 import { documentFile } from "@synq/db/expo";
 
+import { synqMedia } from "~/features/media/native";
+import { libraryDb } from "./database";
+import { withLibraryFiles } from "./library-files";
+import { organizeLibrarySoon } from "./organize";
 import { writeLibrary } from "./queries";
 
 /**
@@ -19,8 +27,8 @@ export function documentDirectory(relativePath: string) {
 }
 
 /**
- * Removes the folders a delete reported (`deletePaths`), after its commit.
- * A folder that's already gone, or won't go, is left: the database no
+ * Removes the files and folders a delete reported (`deletePaths`), after its
+ * commit. One that's already gone, or won't go, is left: the database no
  * longer points at it.
  */
 export function deleteLibraryFolders(paths: readonly string[]) {
@@ -28,69 +36,49 @@ export function deleteLibraryFolders(paths: readonly string[]) {
     try {
       const folder = documentDirectory(path);
       if (folder.exists) folder.delete();
+      const file = documentFile(path);
+      if (file.exists) file.delete();
     } catch {
       // Orphaned files are harmless; the delete itself already happened.
     }
   }
 }
 
-/** 2.5.2's sizes: `cover_full.jpg` up to 1500 px, `cover_small.jpg` up to 200 px. */
-const COVER_SIZES = { full: 1500, small: 200 } as const;
-
-/** Scales a square image, then saves it as JPEG at `target`. */
-async function saveCover(
-  source: string,
-  side: number,
-  edge: number,
-  target: File,
-) {
-  const context = ImageManipulator.manipulate(source);
-  const size = Math.min(side, edge);
-  const rendered = await context
-    .resize({ height: size, width: size })
-    .renderAsync();
-  const saved = await rendered.saveAsync({
-    compress: 0.85,
-    format: SaveFormat.JPEG,
-  });
-  const file = new File(saved.uri);
-  if (target.exists) target.delete();
-  file.moveSync(target);
+/** 2.5.2's cover pair in an entity's id folder, if any of it is left. */
+function removeLegacyPair(kind: ArtworkKind, id: number) {
+  for (const size of ["full", "small"] as const) {
+    const file = documentFile(legacyArtworkPath({ id, kind }, size));
+    if (file.exists) file.delete();
+  }
 }
 
 /**
  * Writes a picked photo (already square, from Move and Scale) as the
- * entity's cover in both sizes, then records it, so the new artwork shows
- * everywhere at once (`artwork_version` changes).
+ * entity's cover, then records it, so the new artwork shows everywhere at
+ * once (`artwork_version` changes). A cover that has a file is written over
+ * in place; a new one goes in the entity's id folder until it's named.
  */
-export async function writeArtwork({
+export function writeArtwork({
   kind,
   id,
   uri,
-  width,
 }: {
   kind: ArtworkKind;
   id: number;
   /** The picked image's URI. */
   uri: string;
-  /** Its width in pixels; its height is the same. */
-  width: number;
 }) {
-  const folder = documentDirectory(artworkDir(kind, id));
-  if (!folder.exists) folder.create({ intermediates: true });
-  await saveCover(
-    uri,
-    width,
-    COVER_SIZES.full,
-    new File(folder, "cover_full.jpg"),
-  );
-  await saveCover(
-    uri,
-    width,
-    COVER_SIZES.small,
-    new File(folder, "cover_small.jpg"),
-  );
-  writeLibrary((db) => setArtwork(db, { id, kind, present: true }));
+  return withLibraryFiles(async () => {
+    const path =
+      currentArtworkPath(libraryDb(), kind, id) ??
+      `${artworkDir(kind, id)}/cover.jpg`;
+    const file = documentFile(path);
+    file.parentDirectory.create({ idempotent: true, intermediates: true });
+    await synqMedia().writeCover(uri, file.uri);
+    writeLibrary((db) => setArtwork(db, { id, kind, path, present: true }));
+    removeLegacyPair(kind, id);
+    organizeLibrarySoon();
+  });
 }
 
 /**
@@ -100,27 +88,41 @@ export async function writeArtwork({
  */
 export function copyCoverToAlbum(albumId: number, cover: ArtworkRef) {
   try {
-    const folder = documentDirectory(artworkDir("album", albumId));
-    if (!folder.exists) folder.create({ intermediates: true });
-    for (const size of ["full", "small"] as const) {
-      const target = new File(folder, `cover_${size}.jpg`);
+    // Where the song's cover is now: a run may have named it since `cover`.
+    const source = currentArtworkPath(libraryDb(), cover.kind, cover.id);
+    const path =
+      source === null ? null : `${artworkDir("album", albumId)}/cover.jpg`;
+    const copies =
+      source === null || path === null
+        ? (["full", "small"] as const).map((size) => ({
+            from: legacyArtworkPath(cover, size),
+            to: legacyArtworkPath({ id: albumId, kind: "album" }, size),
+          }))
+        : [{ from: source, to: path }];
+    for (const { from, to } of copies) {
+      const original = documentFile(from);
+      if (!original.exists) continue;
+      const target = documentFile(to);
+      target.parentDirectory.create({ idempotent: true, intermediates: true });
       if (target.exists) target.delete();
-      documentFile(artworkPath(cover, size)).copySync(target);
+      original.copySync(target);
     }
     writeLibrary((db) =>
-      setArtwork(db, { id: albumId, kind: "album", present: true }),
+      setArtwork(db, { id: albumId, kind: "album", path, present: true }),
     );
+    organizeLibrarySoon();
   } catch {
     // The album shows its placeholder, and can be given a cover in Edit.
   }
 }
 
-/** Deletes an entity's cover files and records that it has none. */
+/** Deletes an entity's cover file and records that it has none. */
 export function removeArtwork(kind: ArtworkKind, id: number) {
-  const folder = documentDirectory(artworkDir(kind, id));
-  for (const name of ["cover_full.jpg", "cover_small.jpg"]) {
-    const file = new File(folder, name);
+  const path = currentArtworkPath(libraryDb(), kind, id);
+  if (path !== null) {
+    const file = documentFile(path);
     if (file.exists) file.delete();
   }
+  removeLegacyPair(kind, id);
   writeLibrary((db) => setArtwork(db, { id, kind, present: false }));
 }

@@ -55,6 +55,8 @@ void describe("deleting an album and its songs", () => {
       [...songIds].sort((a, b) => a - b),
     );
     assert.deepEqual(value.deletePaths, [
+      "library/15/LOUD.MP3",
+      "library/16/Blueprints - Scaffold & Steel.m4a",
       ...value.ids.map((songId) => `library/${songId}`),
       `albums/${id}`,
     ]);

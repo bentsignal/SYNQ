@@ -65,7 +65,7 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
   slug: "synq",
   owner: "directedbyshawn",
   scheme: dev ? "synq-dev" : "synq",
-  version: "3.6.0",
+  version: "3.7.0",
   orientation: "portrait",
   icon: dev ? "./assets/icons/synq-dev.png" : "./assets/icons/icon-blue.png",
   // Light or dark, following the system.

@@ -52,6 +52,6 @@ dist/
 # Vercel CLI
 .vercel
 
-# SwiftPM (swift test in packages/audio and modules/synq-library)
+# SwiftPM (swift test in packages/audio and the app's modules)
 .build
 .swiftpm

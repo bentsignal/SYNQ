@@ -24,7 +24,7 @@ public final class SynqSiriModule: Module {
       return MainActor.assumeIsolated {
         guard let library = Library(), let match = MediaResolver.resolve(search, in: library) else { return nil }
         let played = SiriPlayback.play(match.selection, shuffle: shuffle, repeatMode: .unknown)
-        return played ? match.selection.identifier : nil
+        return played ? match.selection.shuffled(shuffle).identifier : nil
       }
     }.runOnQueue(.main)
 

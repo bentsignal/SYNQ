@@ -140,12 +140,14 @@ function sheetLayout({
       className="flex-1"
       onAccessibilityEscape={() => router.back()}
     >
+      {children}
+      {/* After the content: iOS finds the scroll view that expands a sheet by
+          following first children, so nothing may come before it. */}
       {below.some((each) => each.name === "player") && (
         <PlayerSheetBackground
           lowestDetent={lowestDetent(options.sheetAllowedDetents)}
         />
       )}
-      {children}
     </View>
   );
 }

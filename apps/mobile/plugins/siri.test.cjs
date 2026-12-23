@@ -84,11 +84,14 @@ test("the App Intents keep their names, which Shortcuts saves", () => {
     "PauseIntent",
     "PlayAlbumIntent",
     "PlayArtistIntent",
+    "PlayLikedSongsIntent",
     "PlayPlaylistIntent",
     "PlaySongIntent",
     "PreviousSongIntent",
     "ResumeIntent",
     "ShuffleAllIntent",
+    "ShuffleLikedSongsIntent",
+    "ShufflePlaylistIntent",
     "UnlikeSongIntent",
   ]);
   const entities = [...swift.matchAll(/^struct (\w+): AppEntity \{/gm)].map(
@@ -112,6 +115,29 @@ test("every App Shortcut phrase names the app", () => {
   assert.ok(phrases.length > 10);
   for (const phrase of phrases) assert.match(phrase, /\\\(\.applicationName\)/);
   assert.equal(new Set(phrases).size, phrases.length);
+});
+
+test("Liked Songs has its own shuffle and play phrases, within iOS's limits", () => {
+  const swift = fs.readFileSync(
+    path.join(SIRI, "app/SynqAppIntents.swift"),
+    "utf8",
+  );
+  const provider = swift.slice(swift.indexOf("struct SynqShortcuts"));
+  const shortcuts = provider.split("    AppShortcut(").slice(1);
+  // iOS takes ten App Shortcuts from an app.
+  assert.ok(shortcuts.length <= 10);
+  const phrases = (intent) =>
+    shortcuts.find((shortcut) => shortcut.includes(`intent: ${intent}()`));
+  for (const word of ["in", "on", "with", "using"]) {
+    assert.ok(
+      phrases("ShuffleLikedSongsIntent").includes(
+        `"Shuffle my liked songs ${word} `,
+      ),
+    );
+    assert.ok(
+      phrases("PlayLikedSongsIntent").includes(`"Play my liked songs ${word} `),
+    );
+  }
 });
 
 /** The `with-siri` options app.config.ts gives a variant. */

@@ -18,42 +18,51 @@ struct MediaMatch {
 /// wins, and a request of one kind that finds nothing tries the others, since
 /// Siri often guesses the kind wrong for a library of the person's own files.
 enum MediaResolver {
-  private static let libraryNames: Set<String> = [
-    "music", "my music", "library", "my library", "songs", "my songs", "all songs",
-    "all my songs", "all music", "all my music", "everything", "anything", "something",
-    "some music",
-  ]
-
-  /// The app's own name as the thing to play: "Play SYNQ" means resume.
-  private static let appNames: Set<String> = ["synq", "sync", "synq dev", "sync dev"]
+  private static let resume = MediaMatch(selection: .resume, title: "Music", type: .music)
 
   static func resolve(_ search: INMediaSearch?, in library: Library) -> MediaMatch? {
-    guard let search else { return MediaMatch(selection: .resume, title: "Music", type: .music) }
-    if search.reference == .currentlyPlaying {
-      return MediaMatch(selection: .resume, title: "Music", type: .music)
-    }
+    guard let search, search.reference != .currentlyPlaying else { return resume }
     let type = search.mediaType
     let name = search.mediaName ?? (type == .album ? search.albumName : nil)
-    let artist = search.artistName
+    var artist = search.artistName
+    // "In Sync" heard as the band, whose songs aren't in the library.
+    if let heard = artist, SpokenRequest.isMisheardAppName(heard), exact(heard, in: library.artists(), as: .artist) == nil {
+      artist = nil
+    }
 
-    guard let name, !normalized(name).isEmpty else {
+    let request = SpokenRequest(
+      name: name, mine: search.reference == .my, recommended: search.sortOrder == .recommended)
+    switch request {
+    case .liked:
+      return library.playlists().first(where: \.liked).map {
+        MediaMatch(selection: .liked(playlistId: $0.id), title: $0.name, type: .playlist)
+      }
+    case .library:
+      return MediaMatch(selection: .library(songId: nil), title: "Library", type: .music)
+    case .nothing:
+      // Someone who has *NSYNC's songs can ask for them.
+      if let name, SpokenRequest.isMisheardAppName(name),
+        let match = exact(name, in: library.artists(), as: .artist)
+      {
+        return match
+      }
       // "Play <artist>" can arrive with only the artist.
       if let artist, let match = best(artist, in: library.artists(), as: .artist) { return match }
-      return MediaMatch(selection: .resume, title: "Music", type: .music)
+      return resume
+    case .named(let names):
+      for name in names.dropLast() {
+        // Heard with what may be the app's name: only something called
+        // exactly that ("Stay in Sync") means it isn't.
+        if let match = match(name, type: type, artist: artist, in: library), score(match.title, name) == 3 {
+          return match
+        }
+      }
+      return names.last.flatMap { match($0, type: type, artist: artist, in: library) }
     }
-    let key = normalized(name)
-    if appNames.contains(key) {
-      return MediaMatch(selection: .resume, title: "Music", type: .music)
-    }
-    if libraryNames.contains(key) {
-      return MediaMatch(selection: .library(songId: nil), title: "Library", type: .music)
-    }
+  }
 
+  private static func match(_ name: String, type: INMediaItemType, artist: String?, in library: Library) -> MediaMatch? {
     let playlists = library.playlists()
-    if Names.likedSongs.contains(key), let liked = playlists.first(where: \.liked) {
-      return MediaMatch(selection: .liked(playlistId: liked.id), title: liked.name, type: .playlist)
-    }
-
     switch type {
     case .song:
       if let match = song(name, artist: artist, in: library) { return match }
@@ -74,7 +83,12 @@ enum MediaResolver {
       best(name, in: library.artists(), as: .artist),
       song(name, artist: artist, in: library),
     ].compactMap { $0 }
+    let key = normalized(name)
     return candidates.max { score($0.title, key) < score($1.title, key) }
+  }
+
+  private static func exact(_ name: String, in items: [Library.Named], as type: INMediaItemType) -> MediaMatch? {
+    best(name, in: items, as: type).flatMap { score($0.title, normalized(name)) == 3 ? $0 : nil }
   }
 
   static func song(_ name: String, artist: String?, in library: Library) -> MediaMatch? {

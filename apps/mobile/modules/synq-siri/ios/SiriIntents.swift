@@ -37,11 +37,16 @@ final class PlayMediaHandler: NSObject, INPlayMediaIntentHandling {
     for intent: INPlayMediaIntent,
     with completion: @escaping ([INPlayMediaMediaItemResolutionResult]) -> Void
   ) {
+    SiriRequestLog.add(
+      "siri: shuffle=\(intent.playShuffled ?? false) \(intent.mediaSearch.map { "\($0)" } ?? "no search")"
+        .split(whereSeparator: \.isWhitespace).joined(separator: " "))
     guard let library = Library(), let match = MediaResolver.resolve(intent.mediaSearch, in: library) else {
+      SiriRequestLog.add("  nothing matched")
       siriLog.notice("resolve: nothing matched")
       completion([.unsupported()])
       return
     }
+    SiriRequestLog.add("  \(match.selection.identifier)")
     siriLog.notice("resolve: \(match.selection.identifier, privacy: .public)")
     completion(INPlayMediaMediaItemResolutionResult.successes(with: [match.mediaItem]))
   }

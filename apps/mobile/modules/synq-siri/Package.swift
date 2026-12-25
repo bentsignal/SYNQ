@@ -1,5 +1,5 @@
 // swift-tools-version: 6.0
-// What a request means and plays (SpokenRequest, MediaSelection, PlayerSession) builds as a plain Swift
+// What a request means and plays (SpokenRequest, SpokenHints, MediaSelection, PlayerSession) builds as a plain Swift
 // package so it can be tested on macOS with `swift test`. The CocoaPod
 // (ios/SynqSiri.podspec) compiles the same sources with the rest, which needs
 // iOS (SiriKit's media search, the playback engine).
@@ -16,7 +16,7 @@ let package = Package(
       name: "SynqSiriRequests",
       dependencies: [.product(name: "SynqLibraryStore", package: "synq-library")],
       path: "ios",
-      sources: ["MediaSelection.swift", "PlayerSession.swift", "SpokenRequest.swift"],
+      sources: ["MediaSelection.swift", "PlayerSession.swift", "SpokenHints.swift", "SpokenRequest.swift"],
       swiftSettings: [.swiftLanguageMode(.v5)]
     ),
     .testTarget(

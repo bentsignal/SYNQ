@@ -57,9 +57,24 @@ puts the request back together from them:
 | "Shuffle my liked songs in Sync"           | `reference` my, `sortOrder` recommended, `mediaName` "Sync"                               |
 | "Shuffle my songs in Sync"                 | `reference` my, `mediaName` "sync"                                                        |
 | "Shuffle Road Trip in Sync"                | `mediaName` "road trip in sync"                                                           |
+| "Play Best Of Vices V1 in Sync"            | `sortOrder` best, `mediaName` "vices v1 in sync"                                          |
+| "Play sad songs in Sync"                   | `moodNames` Sad, `mediaName` "sync"                                                       |
+| "Play my 90s Hits playlist in Sync"        | `releaseDate` 1990 to 1999, no name                                                       |
+| "Play my Sync playlist Best Of Vices V1"   | `mediaType` playlist, `mediaName` "Sync": the playlist's name is gone                     |
 | "Shuffle my liked songs", heard "…\*NSYNC" | nothing: Siri turns on shuffle for what's playing, which SYNQ can't tell from the request |
 
-A playlist named aloud is the one with the same name as the app compares
+Siri takes words like "best of", "new", "top", "sad", "rock", and "90s" out
+of names, because they mean something to it. `SpokenHints` puts them back:
+something whose whole name is what Siri heard plus the words those fields
+stand for wins, so "Best Of Vices V1" is that playlist, not the album Vices
+V1. When Siri lost the name altogether, SYNQ has it ask "What do you want to
+play in SYNQ?" with the playlists, rather than resume something else.
+
+For SiriKit the app's name goes after "in", or before "playlist" ("my Sync
+playlist Road Trip"). "Play Road Trip on Sync" gets "I don't see an app for
+that" in a simulator; "on" only works through the App Shortcuts' phrases.
+
+A playlist added to by voice is the one with the same name as the app compares
 names (`nameKey`), else the same ignoring punctuation and accents, then the
 same without "my" and "playlist" around it; Liked Songs also answers to "my
 favorites" and the like. Only the same name: "Road" never lands in "Road
@@ -96,7 +111,7 @@ made refer to them by name (`plugins/siri.test.cjs` checks).
 
 ## Tests
 
-What a request means and plays (`SpokenRequest.swift`,
+What a request means and plays (`SpokenRequest.swift`, `SpokenHints.swift`,
 `MediaSelection.swift`, `PlayerSession.swift`) builds as a Swift package too:
 `pnpm test:swift` in `apps/mobile`. Finding a name in the library needs SiriKit's `INMediaSearch`, which macOS doesn't have, so check that in a
 simulator.

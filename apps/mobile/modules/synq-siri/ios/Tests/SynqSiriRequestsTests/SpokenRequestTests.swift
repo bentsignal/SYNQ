@@ -52,4 +52,10 @@ final class SpokenRequestTests: XCTestCase {
   func testANamedThingBeatsLiked() {
     XCTAssertEqual(SpokenRequest(name: "jazz", mine: true, recommended: true), .named(["jazz"]))
   }
+
+  func testAPlaylistWhoseNameSiriLost() {
+    // "Play my SYNQ Dev playlist Best Of Lowlight", most of it dropped.
+    XCTAssertEqual(SpokenRequest(name: "Sync Dev", mine: true, playlist: true), .unnamedPlaylist)
+    XCTAssertEqual(SpokenRequest(name: "best of lowlight", mine: true, playlist: true), .named(["best of lowlight"]))
+  }
 }

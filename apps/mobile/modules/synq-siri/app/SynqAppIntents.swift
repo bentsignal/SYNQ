@@ -466,6 +466,8 @@ struct SynqShortcuts: AppShortcutsProvider {
         "Play \(\.$playlist) in \(.applicationName)",
         "Play \(\.$playlist) on \(.applicationName)",
         "Play my \(\.$playlist) playlist in \(.applicationName)",
+        "Play my \(\.$playlist) playlist on \(.applicationName)",
+        "Play my \(.applicationName) playlist \(\.$playlist)",
         "Play a playlist in \(.applicationName)",
       ],
       shortTitle: "Play Playlist",
@@ -508,6 +510,7 @@ struct SynqShortcuts: AppShortcutsProvider {
         "Shuffle \(\.$playlist) in \(.applicationName)",
         "Shuffle \(\.$playlist) on \(.applicationName)",
         "Shuffle my \(\.$playlist) playlist in \(.applicationName)",
+        "Shuffle my \(.applicationName) playlist \(\.$playlist)",
       ],
       shortTitle: "Shuffle Playlist",
       systemImageName: "shuffle"

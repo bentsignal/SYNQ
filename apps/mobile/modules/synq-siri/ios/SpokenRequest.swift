@@ -13,6 +13,9 @@ import Foundation
 enum SpokenRequest: Equatable {
   /// Nothing named: "Play SYNQ", "shuffle music".
   case nothing
+  /// A playlist, but Siri lost which: "Play my SYNQ playlist Best Of Vices
+  /// V1" can arrive with everything after "playlist" missing.
+  case unnamedPlaylist
   case library
   case liked
   /// Names to look for, best first: as Siri heard it ("road trip in sync"),
@@ -24,7 +27,9 @@ enum SpokenRequest: Equatable {
   ///   - mine: Siri heard "my" (`INMediaReference.my`).
   ///   - recommended: Siri heard "liked", "I like", or "favorite"
   ///     (`INMediaSortOrder.recommended`).
-  init(name: String?, mine: Bool = false, recommended: Bool = false) {
+  ///   - playlist: Siri heard "playlist" (`INMediaItemType.playlist`), or only
+  ///     "my", which leaves a name it lost.
+  init(name: String?, mine: Bool = false, recommended: Bool = false, playlist: Bool = false) {
     let key = name.map(Names.spoken) ?? ""
     let rest = Self.withoutAppName(key)
     // "My liked songs" arrives as those two fields, never as a name: the
@@ -34,7 +39,7 @@ enum SpokenRequest: Equatable {
     } else if Names.likedSongs.contains(rest) {
       self = .liked
     } else if rest.isEmpty {
-      self = .nothing
+      self = playlist ? .unnamedPlaylist : .nothing
     } else if Self.libraryNames.contains(rest) {
       self = .library
     } else {

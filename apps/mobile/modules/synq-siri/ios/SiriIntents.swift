@@ -40,15 +40,26 @@ final class PlayMediaHandler: NSObject, INPlayMediaIntentHandling {
     SiriRequestLog.add(
       "siri: shuffle=\(intent.playShuffled ?? false) \(intent.mediaSearch.map { "\($0)" } ?? "no search")"
         .split(whereSeparator: \.isWhitespace).joined(separator: " "))
-    guard let library = Library(), let match = MediaResolver.resolve(intent.mediaSearch, in: library) else {
+    // Picked from the question below: Siri comes back with the item.
+    if let picked = intent.mediaItems?.first, picked.identifier.flatMap(MediaSelection.init(identifier:)) != nil {
+      SiriRequestLog.add("  picked \(picked.identifier ?? "")")
+      completion(INPlayMediaMediaItemResolutionResult.successes(with: [picked]))
+      return
+    }
+    switch Library().map({ MediaResolver.resolve(intent.mediaSearch, shuffle: intent.playShuffled, in: $0) }) ?? .nothing {
+    case .play(let match):
+      SiriRequestLog.add("  \(match.selection.identifier)")
+      siriLog.notice("resolve: \(match.selection.identifier, privacy: .public)")
+      completion(INPlayMediaMediaItemResolutionResult.successes(with: [match.mediaItem]))
+    case .ask(let matches):
+      SiriRequestLog.add("  ask which playlist")
+      siriLog.notice("resolve: ask which playlist")
+      completion([.disambiguation(with: matches.map(\.mediaItem))])
+    case .nothing:
       SiriRequestLog.add("  nothing matched")
       siriLog.notice("resolve: nothing matched")
       completion([.unsupported()])
-      return
     }
-    SiriRequestLog.add("  \(match.selection.identifier)")
-    siriLog.notice("resolve: \(match.selection.identifier, privacy: .public)")
-    completion(INPlayMediaMediaItemResolutionResult.successes(with: [match.mediaItem]))
   }
 
   /// Plays here and answers `.success`. Not `.handleInApp`: that sends the
@@ -64,7 +75,7 @@ final class PlayMediaHandler: NSObject, INPlayMediaIntentHandling {
   static func play(_ intent: INPlayMediaIntent) -> Bool {
     let selection =
       intent.mediaItems?.first.flatMap { $0.identifier.flatMap(MediaSelection.init(identifier:)) }
-      ?? Library().flatMap { MediaResolver.resolve(intent.mediaSearch, in: $0)?.selection }
+      ?? Library().flatMap { MediaResolver.resolve(intent.mediaSearch, shuffle: intent.playShuffled, in: $0).match?.selection }
       ?? .resume
     return SiriPlayback.play(selection, shuffle: intent.playShuffled, repeatMode: intent.playbackRepeatMode)
   }

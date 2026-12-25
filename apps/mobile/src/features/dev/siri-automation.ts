@@ -6,6 +6,7 @@ interface SynqSiriModule {
     name: string | null,
     artist: string | null,
     shuffle: boolean | null,
+    liked: boolean,
   ): Promise<string | null>;
   simulateLike(liked: boolean, song: string | null): Promise<unknown>;
   simulateAdd(playlist: string | null, song: string | null): Promise<unknown>;
@@ -39,8 +40,8 @@ function keep(result: Promise<unknown>) {
 
 /**
  * `synqDev.siri` (development builds): sends requests through the same
- * handlers as Siri and Shortcuts (`modules/synq-siri`), which a simulator
- * can't talk to. Each result also lands in `synqDev.siri.last`.
+ * handlers as Siri and Shortcuts (`modules/synq-siri`), without speaking to
+ * either. Each result also lands in `synqDev.siri.last`.
  *
  * `scripts/sim.sh eval "synqDev.siri.play('playlist', 'road trip')"`
  * `scripts/sim.sh eval "synqDev.siri.like()"` ("I like this song")
@@ -54,12 +55,13 @@ export const siriAutomation = {
 
   /**
    * "Play …": `type` is song, album, artist, playlist, music, unknown, or
-   * resume; resolves the identifier played, or null.
+   * resume; resolves the identifier played, or null. `liked` is "my liked
+   * songs", which Siri never sends as a name: "in Sync" becomes the name.
    */
   play(
     type: string,
     name?: string,
-    options: { artist?: string; shuffle?: boolean } = {},
+    options: { artist?: string; shuffle?: boolean; liked?: boolean } = {},
   ) {
     return keep(
       siri().simulate(
@@ -67,6 +69,7 @@ export const siriAutomation = {
         name ?? null,
         options.artist ?? null,
         options.shuffle ?? null,
+        options.liked ?? false,
       ),
     );
   },
@@ -81,7 +84,7 @@ export const siriAutomation = {
     return keep(siri().simulateAdd(playlist ?? null, song ?? null));
   },
 
-  /** What a Shortcuts action does: like, unlike, add, resume, pause, next, previous, shuffle, current. */
+  /** What a Shortcuts action does: like, unlike, add, resume, pause, next, previous, shuffle, liked (`value` "shuffle"), current. */
   action(action: string, value?: string) {
     return keep(siri().handsFree(action, value ?? null));
   },

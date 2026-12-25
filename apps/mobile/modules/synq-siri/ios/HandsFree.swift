@@ -39,6 +39,7 @@ public enum HandsFree {
     case song(Int)
     /// Every song.
     case library
+    case liked
   }
 
   // MARK: - The song playing
@@ -112,14 +113,19 @@ public enum HandsFree {
     case .artist(let id): selection = .artist(id)
     case .song(let id): selection = .library(songId: id)
     case .library: selection = .library(songId: nil)
+    case .liked:
+      guard let id = LibraryStore.app.likedPlaylistId() else { return false }
+      selection = .liked(playlistId: id)
     }
+    SiriRequestLog.add("shortcut: \(selection.identifier) shuffle=\(shuffle)")
     return SiriPlayback.play(selection, shuffle: shuffle, repeatMode: .unknown)
   }
 
   /// Plays what's queued, or the last session (the app was closed), or
   /// shuffles the library when there's neither.
   public static func resume() -> Bool {
-    SiriPlayback.play(.resume, shuffle: nil, repeatMode: .unknown)
+    SiriRequestLog.add("shortcut: resume")
+    return SiriPlayback.play(.resume, shuffle: nil, repeatMode: .unknown)
   }
 
   /// False when nothing is loaded.

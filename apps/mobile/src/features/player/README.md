@@ -80,7 +80,8 @@ handler itself (answering `.success`; `.handleInApp` fails on iOS 27, whose
 AppDelegate no longer receives the intent), builds the queue as
 `buildQueue` would, and hands it to the shared engine with keys of its own
 (`<song>.S<n>`, never a JavaScript key). "Play SYNQ" resumes what's queued, or
-the stored session on a cold launch, or shuffles the library.
+the stored session on a cold launch, or shuffles the library. "Shuffle SYNQ"
+always shuffles the library, in a new order.
 
 With it goes a handoff in the stored-session shape. `external-play.ts` takes it
 over (`adoptExternalPlay`) when the player starts, or on the `external` event

@@ -1,6 +1,7 @@
 import Foundation
 import Intents
 import SynqAudio
+import SynqLibrary
 
 /// Starts what a Siri request asked for, natively: Siri can launch the app in
 /// the background, where React Native hasn't started. The queue goes to the
@@ -13,48 +14,22 @@ enum SiriPlayback {
   /// is lowercase, so the capital S keeps the two apart.
   private static var lastKey = 0
 
-  /// Plays `selection`. False when there was nothing to play.
-  static func play(_ selection: MediaSelection, shuffle: Bool?, repeatMode: INPlaybackRepeatMode) -> Bool {
-    let stored = PlayerSession.stored()
-    let repeatChoice: String
-    switch repeatMode {
-    case .none: repeatChoice = "off"
-    case .all: repeatChoice = "all"
-    case .one: repeatChoice = "one"
-    default: repeatChoice = stored?.repeatMode ?? "off"
-    }
+  /// Plays `asked`. False when there was nothing to play.
+  static func play(_ asked: MediaSelection, shuffle: Bool?, repeatMode: INPlaybackRepeatMode) -> Bool {
+    let selection = asked.shuffled(shuffle)
+    if selection == .resume, SynqPlayback.resume() { return true }
 
-    if selection == .resume, shuffle == nil, SynqPlayback.resume() { return true }
     guard let library = Library() else { return false }
     let songs = library.songs()
-
-    let session: PlayerSession?
-    var chosenSongId: Int?
-    switch selection {
-    case .resume:
-      // Nothing queued yet (a cold launch): the stored session, else the library.
-      if var resumed = stored?.keeping({ songs[$0] != nil }) {
-        resumed.repeatMode = repeatChoice
-        session = resumed
-      } else {
-        session = fresh(library.librarySongIds(), start: nil, shuffle: true, selection: .library(songId: nil), repeatMode: repeatChoice)
-      }
-    case .library(let songId):
-      let ids = library.librarySongIds()
-      chosenSongId = songId
-      session = fresh(
-        ids, start: songId.flatMap { ids.firstIndex(of: $0) },
-        shuffle: shuffle ?? (songId == nil ? true : stored?.shuffle ?? false),
-        selection: selection, repeatMode: repeatChoice)
-    case .liked(let id), .playlist(let id):
-      session = fresh(library.playlistSongIds(id), start: nil, shuffle: shuffle ?? false, selection: selection, repeatMode: repeatChoice)
-    case .album(let id):
-      session = fresh(library.albumSongIds(id), start: nil, shuffle: shuffle ?? false, selection: selection, repeatMode: repeatChoice)
-    case .artist(let id):
-      session = fresh(library.artistSongIds(id), start: nil, shuffle: shuffle ?? false, selection: selection, repeatMode: repeatChoice)
-    }
-
-    guard let session = session?.keeping({ songs[$0] != nil }) else { return false }
+    let session = PlayerSession.requested(
+      selection,
+      shuffle: shuffle,
+      repeatMode: repeatChoice(repeatMode),
+      stored: PlayerSession.stored(),
+      songIds: library.songIds,
+      exists: { songs[$0] != nil }
+    )
+    guard let session else { return false }
     let keys = session.songIds.map { songId -> String in
       lastKey += 1
       return "\(songId).S\(lastKey)"
@@ -65,7 +40,7 @@ enum SiriPlayback {
     guard tracks.count == keys.count else { return false }
 
     var handoff: [String: Any] = ["session": session.json, "keys": keys, "resumed": selection == .resume]
-    if let chosenSongId { handoff["chosenSongId"] = chosenSongId }
+    if case .library(let chosenSongId?) = selection { handoff["chosenSongId"] = chosenSongId }
     guard let data = try? JSONSerialization.data(withJSONObject: handoff),
       let json = String(data: data, encoding: .utf8)
     else { return false }
@@ -80,10 +55,32 @@ enum SiriPlayback {
     return true
   }
 
-  private static func fresh(
-    _ songIds: [Int], start: Int?, shuffle: Bool, selection: MediaSelection, repeatMode: String
-  ) -> PlayerSession? {
-    guard !songIds.isEmpty else { return nil }
-    return PlayerSession.playing(songIds, start: start, shuffle: shuffle, source: selection.source, repeatMode: repeatMode)
+  /// The player's repeat mode for Siri's; nil when the request didn't say.
+  private static func repeatChoice(_ mode: INPlaybackRepeatMode) -> String? {
+    switch mode {
+    case .none: return "off"
+    case .all: return "all"
+    case .one: return "one"
+    default: return nil
+    }
+  }
+}
+
+extension PlayerSession {
+  /// The session JavaScript last stored, if any.
+  static func stored() -> PlayerSession? {
+    SessionStore.read().map(decoded)
+  }
+}
+
+extension Library {
+  /// The songs a selection plays, in its own order.
+  fileprivate func songIds(_ selection: MediaSelection) -> [Int] {
+    switch selection {
+    case .resume, .library: return librarySongIds()
+    case .liked(let id), .playlist(let id): return playlistSongIds(id)
+    case .album(let id): return albumSongIds(id)
+    case .artist(let id): return artistSongIds(id)
+    }
   }
 }

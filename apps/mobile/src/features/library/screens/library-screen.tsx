@@ -10,26 +10,23 @@ import {
   listRecents,
 } from "@synq/db";
 
-import { EmptyState } from "~/components/empty-state";
 import { HeaderGlass } from "~/components/header-glass";
 import { ScreenList } from "~/components/screen-list";
-import { ScreenScroll } from "~/components/screen-scroll";
 import { RootTabTitle } from "~/components/tab-title";
 import { Text, useTypeScale } from "~/components/text";
 import { playsArrive, playsLeave } from "~/features/player/record-play";
 import { useCollectionRowHeight } from "../collection-row";
+import { EmptyLibrary } from "../empty-library";
 import { HomeCard } from "../home-card";
 import { CARD_GAP, CARD_PADDING, cardHeight } from "../home-layout";
 import { RECENTS_KEY } from "../home-queries";
 import { revealWhenSettled } from "../launch-splash";
 import { LibraryLinkRow } from "../library-link-row";
 import {
-  DOWNLOAD_ACTION,
+  IMPORT_ACTIONS,
   LIBRARY_ROWS,
-  openImport,
   openLibraryScreen,
   openNewPlaylist,
-  VIDEO_IMPORT,
 } from "../links";
 import { useLibraryQuery } from "../queries";
 import { usePopToRootOnErase } from "../use-pop-to-root-on-erase";
@@ -119,40 +116,15 @@ function LibraryToolbar() {
     <Stack.Toolbar placement="right">
       <Stack.Toolbar.Menu icon="plus" accessibilityLabel="Add Music">
         <Stack.Toolbar.Menu inline>
-          <Stack.Toolbar.MenuAction
-            icon="folder"
-            onPress={() => openImport("files")}
-          >
-            Import Files
-          </Stack.Toolbar.MenuAction>
-          <Stack.Toolbar.MenuAction
-            icon="folder.badge.plus"
-            onPress={() => openImport("folder")}
-          >
-            Import Folder
-          </Stack.Toolbar.MenuAction>
-          {VIDEO_IMPORT ? (
+          {IMPORT_ACTIONS.map((action) => (
             <Stack.Toolbar.MenuAction
-              icon="video"
-              onPress={() => openImport("video")}
+              key={action.key}
+              icon={action.icon}
+              onPress={action.onPress}
             >
-              Import from Video
+              {action.label}
             </Stack.Toolbar.MenuAction>
-          ) : null}
-          <Stack.Toolbar.MenuAction
-            icon="wifi"
-            onPress={() => openImport("wifi")}
-          >
-            Wi-Fi Transfer
-          </Stack.Toolbar.MenuAction>
-          {DOWNLOAD_ACTION !== null ? (
-            <Stack.Toolbar.MenuAction
-              icon="arrow.down.circle"
-              onPress={DOWNLOAD_ACTION.onPress}
-            >
-              {DOWNLOAD_ACTION.label}
-            </Stack.Toolbar.MenuAction>
-          ) : null}
+          ))}
         </Stack.Toolbar.Menu>
         <Stack.Toolbar.MenuAction
           icon="music.note.list"
@@ -260,8 +232,8 @@ function LibraryHome() {
 }
 
 /**
- * The Library tab (docs/ui.md → Library). With no music yet, an invitation to
- * import. Erasing the library brings the tab back here.
+ * The Library tab (docs/ui.md → Library). With no music yet, the way to add
+ * some. Erasing the library brings the tab back here.
  */
 export default function LibraryScreen() {
   usePopToRootOnErase();
@@ -274,14 +246,7 @@ export default function LibraryScreen() {
     <>
       <RootTabTitle title="Library" />
       <LibraryToolbar />
-      {hasMusic ? (
-        <LibraryHome />
-      ) : (
-        <>
-          <ScreenScroll onLayout={revealWhenSettled} />
-          <EmptyState icon="music.note.house" title="No Music Yet" centered />
-        </>
-      )}
+      {hasMusic ? <LibraryHome /> : <EmptyLibrary />}
       <HeaderGlass />
     </>
   );

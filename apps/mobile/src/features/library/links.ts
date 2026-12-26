@@ -2,6 +2,7 @@ import type { Href } from "expo-router";
 import type { SFSymbol } from "expo-symbols";
 import { router } from "expo-router";
 
+import type { MenuAction } from "~/components/menu";
 import { downloadFeature } from "~/features/download/feature";
 import { importFromFiles } from "~/features/import/pick-files";
 import { importFromFolder } from "~/features/import/pick-folder";
@@ -78,6 +79,52 @@ export const DOWNLOAD_ACTION =
   downloadFeature === null
     ? null
     : { label: "Download", onPress: () => router.push("/import/download") };
+
+/**
+ * The ways to add music, in the Library's `plus` menu and the empty
+ * library's Add Music button: Import Files, Import Folder, Import from
+ * Video, Wi-Fi Transfer, Download.
+ */
+export const IMPORT_ACTIONS = [
+  {
+    icon: "folder",
+    key: "files",
+    label: "Import Files",
+    onPress: () => openImport("files"),
+  },
+  {
+    icon: "folder.badge.plus",
+    key: "folder",
+    label: "Import Folder",
+    onPress: () => openImport("folder"),
+  },
+  ...(VIDEO_IMPORT
+    ? [
+        {
+          icon: "video",
+          key: "video",
+          label: "Import from Video",
+          onPress: () => openImport("video"),
+        } satisfies MenuAction,
+      ]
+    : []),
+  {
+    icon: "wifi",
+    key: "wifi",
+    label: "Wi-Fi Transfer",
+    onPress: () => openImport("wifi"),
+  },
+  ...(DOWNLOAD_ACTION === null
+    ? []
+    : [
+        {
+          icon: "arrow.down.circle",
+          key: "download",
+          label: DOWNLOAD_ACTION.label,
+          onPress: DOWNLOAD_ACTION.onPress,
+        } satisfies MenuAction,
+      ]),
+] satisfies readonly MenuAction[];
 
 /** Opens the New Playlist sheet. */
 export function openNewPlaylist() {

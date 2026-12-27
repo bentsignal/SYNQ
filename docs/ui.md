@@ -162,10 +162,12 @@ SYNQ is usable at every text size, up to the largest accessibility size
 - **Empty states** (`EmptyState`, one component for every empty page and
   every "no results"): a small `subtle` symbol (26 pt), a short `muted` title,
   and only the actions that help, as quiet capsules on `fill`, sitting in the
-  upper part of the page. The empty library is the exception, since it's
-  the first thing a new person sees: centered, with Add Music as a
-  prominent button (a menu of the `plus` menu's import choices), and "Get
-  Started" with an arrow up to the `plus` itself. A page that's empty and has no artwork drops its
+  upper part of the page. The symbol is decoration, so VoiceOver skips it.
+  The empty library's, alone on its page, is centered, with "Get Started"
+  and an arrow up to the `plus`: no button of its own, so the first import
+  teaches where music always comes in. A light sheen crosses the text every
+  few seconds and the arrow nudges up (SF Symbols' bounce); both stay still
+  with Reduce Motion. A page that's empty and has no artwork drops its
   collection header, so there's no large placeholder: its name moves to the
   bar and the state stands alone (Liked Songs: "No Liked Songs" + Add Songs).
 - **Errors**: `Alert.alert("Couldn't <Verb> <Noun>", "Try again.")`.

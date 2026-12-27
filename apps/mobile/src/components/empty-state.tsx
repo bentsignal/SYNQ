@@ -42,7 +42,12 @@ export function EmptyState({
           : { paddingTop: compact ? 24 : Math.round(height * TOP_FRACTION) }
       }
     >
-      <SymbolIcon name={icon} size={26} tintColorClassName="accent-subtle" />
+      <SymbolIcon
+        accessibilityElementsHidden
+        name={icon}
+        size={26}
+        tintColorClassName="accent-subtle"
+      />
       <Text className="text-subhead text-muted text-center font-medium">
         {title}
       </Text>

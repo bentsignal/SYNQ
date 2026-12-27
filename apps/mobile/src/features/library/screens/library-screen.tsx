@@ -23,10 +23,12 @@ import { RECENTS_KEY } from "../home-queries";
 import { revealWhenSettled } from "../launch-splash";
 import { LibraryLinkRow } from "../library-link-row";
 import {
-  IMPORT_ACTIONS,
+  DOWNLOAD_ACTION,
   LIBRARY_ROWS,
+  openImport,
   openLibraryScreen,
   openNewPlaylist,
+  VIDEO_IMPORT,
 } from "../links";
 import { useLibraryQuery } from "../queries";
 import { usePopToRootOnErase } from "../use-pop-to-root-on-erase";
@@ -116,15 +118,40 @@ function LibraryToolbar() {
     <Stack.Toolbar placement="right">
       <Stack.Toolbar.Menu icon="plus" accessibilityLabel="Add Music">
         <Stack.Toolbar.Menu inline>
-          {IMPORT_ACTIONS.map((action) => (
+          <Stack.Toolbar.MenuAction
+            icon="folder"
+            onPress={() => openImport("files")}
+          >
+            Import Files
+          </Stack.Toolbar.MenuAction>
+          <Stack.Toolbar.MenuAction
+            icon="folder.badge.plus"
+            onPress={() => openImport("folder")}
+          >
+            Import Folder
+          </Stack.Toolbar.MenuAction>
+          {VIDEO_IMPORT ? (
             <Stack.Toolbar.MenuAction
-              key={action.key}
-              icon={action.icon}
-              onPress={action.onPress}
+              icon="video"
+              onPress={() => openImport("video")}
             >
-              {action.label}
+              Import from Video
             </Stack.Toolbar.MenuAction>
-          ))}
+          ) : null}
+          <Stack.Toolbar.MenuAction
+            icon="wifi"
+            onPress={() => openImport("wifi")}
+          >
+            Wi-Fi Transfer
+          </Stack.Toolbar.MenuAction>
+          {DOWNLOAD_ACTION !== null ? (
+            <Stack.Toolbar.MenuAction
+              icon="arrow.down.circle"
+              onPress={DOWNLOAD_ACTION.onPress}
+            >
+              {DOWNLOAD_ACTION.label}
+            </Stack.Toolbar.MenuAction>
+          ) : null}
         </Stack.Toolbar.Menu>
         <Stack.Toolbar.MenuAction
           icon="music.note.list"
@@ -232,8 +259,8 @@ function LibraryHome() {
 }
 
 /**
- * The Library tab (docs/ui.md → Library). With no music yet, the way to add
- * some. Erasing the library brings the tab back here.
+ * The Library tab (docs/ui.md → Library). With no music yet, a pointer to
+ * the `plus`. Erasing the library brings the tab back here.
  */
 export default function LibraryScreen() {
   usePopToRootOnErase();

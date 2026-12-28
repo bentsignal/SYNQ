@@ -10,14 +10,13 @@ import {
   listRecents,
 } from "@synq/db";
 
-import { EmptyState } from "~/components/empty-state";
 import { HeaderGlass } from "~/components/header-glass";
 import { ScreenList } from "~/components/screen-list";
-import { ScreenScroll } from "~/components/screen-scroll";
 import { RootTabTitle } from "~/components/tab-title";
 import { Text, useTypeScale } from "~/components/text";
 import { playsArrive, playsLeave } from "~/features/player/record-play";
 import { useCollectionRowHeight } from "../collection-row";
+import { EmptyLibrary } from "../empty-library";
 import { HomeCard } from "../home-card";
 import { CARD_GAP, CARD_PADDING, cardHeight } from "../home-layout";
 import { RECENTS_KEY } from "../home-queries";
@@ -260,8 +259,8 @@ function LibraryHome() {
 }
 
 /**
- * The Library tab (docs/ui.md → Library). With no music yet, an invitation to
- * import. Erasing the library brings the tab back here.
+ * The Library tab (docs/ui.md → Library). With no music yet, a pointer to
+ * the `plus`. Erasing the library brings the tab back here.
  */
 export default function LibraryScreen() {
   usePopToRootOnErase();
@@ -274,14 +273,7 @@ export default function LibraryScreen() {
     <>
       <RootTabTitle title="Library" />
       <LibraryToolbar />
-      {hasMusic ? (
-        <LibraryHome />
-      ) : (
-        <>
-          <ScreenScroll onLayout={revealWhenSettled} />
-          <EmptyState icon="music.note.house" title="No Music Yet" centered />
-        </>
-      )}
+      {hasMusic ? <LibraryHome /> : <EmptyLibrary />}
       <HeaderGlass />
     </>
   );

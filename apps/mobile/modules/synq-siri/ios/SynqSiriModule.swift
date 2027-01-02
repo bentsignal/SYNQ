@@ -7,7 +7,8 @@ public final class SynqSiriModule: Module {
   public func definition() -> ModuleDefinition {
     Name("SynqSiri")
 
-    AsyncFunction("simulate") { (type: String, name: String?, artist: String?, shuffle: Bool?) -> String? in
+    // `liked`: "my liked songs", which Siri sends as fields and never as a name.
+    AsyncFunction("simulate") { (type: String, name: String?, artist: String?, shuffle: Bool?, liked: Bool) -> String? in
       let mediaType: INMediaItemType
       switch type {
       case "song": mediaType = .song
@@ -19,12 +20,13 @@ public final class SynqSiriModule: Module {
       }
       let search =
         type == "resume"
-        ? nil : INMediaSearch(mediaType: mediaType, sortOrder: .unknown, mediaName: name, artistName: artist,
-          albumName: nil, genreNames: nil, moodNames: nil, releaseDate: nil, reference: .unknown, mediaIdentifier: nil)
+        ? nil : INMediaSearch(mediaType: mediaType, sortOrder: liked ? .recommended : .unknown, mediaName: name,
+          artistName: artist, albumName: nil, genreNames: nil, moodNames: nil, releaseDate: nil,
+          reference: liked ? .my : .unknown, mediaIdentifier: nil)
       return MainActor.assumeIsolated {
-        guard let library = Library(), let match = MediaResolver.resolve(search, in: library) else { return nil }
+        guard let library = Library(), let match = MediaResolver.resolve(search, shuffle: shuffle, in: library).match else { return nil }
         let played = SiriPlayback.play(match.selection, shuffle: shuffle, repeatMode: .unknown)
-        return played ? match.selection.identifier : nil
+        return played ? match.selection.shuffled(shuffle).identifier : nil
       }
     }.runOnQueue(.main)
 
@@ -71,6 +73,7 @@ public final class SynqSiriModule: Module {
         case "next": return String(HandsFree.next())
         case "previous": return String(HandsFree.previous())
         case "shuffle": return String(HandsFree.play(.library, shuffle: true))
+        case "liked": return String(HandsFree.play(.liked, shuffle: value == "shuffle"))
         case "current": return String(describing: HandsFree.currentSong())
         default: return "unknown action \(action)"
         }

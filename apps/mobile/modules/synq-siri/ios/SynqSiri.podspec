@@ -16,6 +16,8 @@ Pod::Spec.new do |s|
   s.dependency 'SynqLibrary'
 
   s.source_files = '**/*.swift'
+  # `swift test` on macOS (Package.swift).
+  s.exclude_files = 'Tests/**/*'
   s.frameworks = 'Intents'
   s.pod_target_xcconfig = {
     'DEFINES_MODULE' => 'YES',

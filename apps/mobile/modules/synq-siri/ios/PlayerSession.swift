@@ -1,5 +1,4 @@
 import Foundation
-import SynqLibrary
 
 /// The player's stored session (`apps/mobile/src/features/player/session.ts`,
 /// `StoredSession`), which JavaScript keeps in the kv store
@@ -15,8 +14,8 @@ struct PlayerSession {
   var shuffle: Bool
   var repeatMode: String
 
-  static func stored() -> PlayerSession? {
-    guard let json = SessionStore.read() else { return nil }
+  /// The session `json` describes, checked field by field.
+  static func decoded(_ json: [String: Any]) -> PlayerSession {
     let songIds = Self.indices(json["songIds"])
     let index = json["index"] as? Int ?? -1
     return PlayerSession(
@@ -79,6 +78,43 @@ struct PlayerSession {
       shuffle: true,
       repeatMode: repeatMode
     )
+  }
+
+  /// The queue a request plays: `selection` once `shuffled(_:)` has settled
+  /// it, from the stored session to resume, or a new one of `songIds` (what a
+  /// selection holds, in its own order). Only songs that still exist; nil when
+  /// that leaves nothing to play.
+  static func requested(
+    _ selection: MediaSelection,
+    shuffle: Bool?,
+    repeatMode: String?,
+    stored: PlayerSession?,
+    songIds: (MediaSelection) -> [Int],
+    exists: (Int) -> Bool
+  ) -> PlayerSession? {
+    let repeatMode = repeatMode ?? stored?.repeatMode ?? "off"
+    func fresh(_ selection: MediaSelection, start: Int? = nil, shuffle: Bool) -> PlayerSession? {
+      let ids = songIds(selection).filter(exists)
+      guard !ids.isEmpty else { return nil }
+      return playing(
+        ids, start: start.flatMap { ids.firstIndex(of: $0) }, shuffle: shuffle,
+        source: selection.source, repeatMode: repeatMode)
+    }
+    switch selection {
+    case .resume:
+      // The stored session, else the library.
+      guard var resumed = stored?.keeping(exists) else {
+        return fresh(.library(songId: nil), shuffle: true)
+      }
+      resumed.repeatMode = repeatMode
+      return resumed
+    case .library(nil):
+      return fresh(selection, shuffle: shuffle ?? true)
+    case .library(let songId):
+      return fresh(selection, start: songId, shuffle: shuffle ?? stored?.shuffle ?? false)
+    case .liked, .playlist, .album, .artist:
+      return fresh(selection, shuffle: shuffle ?? false)
+    }
   }
 
   var json: [String: Any] {

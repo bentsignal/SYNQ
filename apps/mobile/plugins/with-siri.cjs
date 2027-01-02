@@ -15,6 +15,10 @@ const {
  * their handler (Expo's AppDelegate subscribers don't forward it), and the
  * App Intents (`app/SynqAppIntents.swift`), compiled into the app target:
  * iOS reads App Intents' metadata from the app's own code.
+ *
+ * `spokenName` is how the app's name is said, since nobody reads "SYNQ" as
+ * "sync" without being told, Siri included. Each variant needs its own, so
+ * Siri can tell SYNQ from SYNQ Dev beside it.
  */
 
 const IMPORTS = "internal import Intents\ninternal import SynqSiri\n";
@@ -44,6 +48,25 @@ const INTENTS = [
   "INUpdateMediaAffinityIntent",
   "INAddMediaIntent",
 ];
+
+/**
+ * What Siri calls the app, and hears it called: `CFBundleSpokenName` is how
+ * Siri and VoiceOver say it, and `INAlternativeAppNames` (up to three) is
+ * what else people can say for it, in SiriKit's requests and wherever an App
+ * Shortcut phrase has `\(.applicationName)`. The hint is Apple's "sounds
+ * like" spelling. The app's own name can't be one of them (Apple's QA1950).
+ */
+function spokenNameKeys({ name, soundsLike }) {
+  return {
+    CFBundleSpokenName: name,
+    INAlternativeAppNames: [
+      {
+        INAlternativeAppName: name,
+        INAlternativeAppNamePronunciationHint: soundsLike,
+      },
+    ],
+  };
+}
 
 const APP_INTENTS_SOURCE = path.join(
   __dirname,
@@ -102,7 +125,7 @@ function withAppIntentsSource(config) {
   });
 }
 
-function withSiri(config) {
+function withSiri(config, { spokenName }) {
   const entitled = withEntitlementsPlist(config, (mod) => {
     mod.modResults["com.apple.developer.siri"] = true;
     return mod;
@@ -111,6 +134,7 @@ function withSiri(config) {
     mod.modResults.INIntentsSupported = INTENTS;
     mod.modResults.INSupportedMediaCategories = ["INMediaCategoryMusic"];
     mod.modResults.NSSiriUsageDescription = "Siri can play your music in SYNQ.";
+    Object.assign(mod.modResults, spokenNameKeys(spokenName));
     return mod;
   });
   const delegated = withAppDelegate(described, (mod) => {
@@ -122,4 +146,5 @@ function withSiri(config) {
 
 module.exports = withSiri;
 module.exports.addSiriToAppDelegate = addSiriToAppDelegate;
+module.exports.spokenNameKeys = spokenNameKeys;
 module.exports.INTENTS = INTENTS;

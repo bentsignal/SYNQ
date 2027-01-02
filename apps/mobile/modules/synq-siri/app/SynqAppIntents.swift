@@ -229,6 +229,45 @@ struct PlaySongIntent: AudioPlaybackIntent {
   }
 }
 
+/// "Play Playlist" can shuffle too, but a Siri phrase can't set that, so
+/// shuffling has its own actions here and for Liked Songs.
+struct ShufflePlaylistIntent: AudioPlaybackIntent {
+  static let title: LocalizedStringResource = "Shuffle Playlist"
+  static let description = IntentDescription("Shuffles a playlist in SYNQ.")
+
+  @Parameter(title: "Playlist")
+  var playlist: PlaylistEntity
+
+  static var parameterSummary: some ParameterSummary {
+    Summary("Shuffle \(\.$playlist)")
+  }
+
+  @MainActor
+  func perform() async throws -> some IntentResult & ProvidesDialog {
+    try play(.playlist(playlist.id), shuffle: true, name: playlist.name)
+  }
+}
+
+struct PlayLikedSongsIntent: AudioPlaybackIntent {
+  static let title: LocalizedStringResource = "Play Liked Songs"
+  static let description = IntentDescription("Plays your Liked Songs in SYNQ.")
+
+  @MainActor
+  func perform() async throws -> some IntentResult & ProvidesDialog {
+    try play(.liked, shuffle: false, name: "Liked Songs")
+  }
+}
+
+struct ShuffleLikedSongsIntent: AudioPlaybackIntent {
+  static let title: LocalizedStringResource = "Shuffle Liked Songs"
+  static let description = IntentDescription("Shuffles your Liked Songs in SYNQ.")
+
+  @MainActor
+  func perform() async throws -> some IntentResult & ProvidesDialog {
+    try play(.liked, shuffle: true, name: "Liked Songs")
+  }
+}
+
 struct ShuffleAllIntent: AudioPlaybackIntent {
   static let title: LocalizedStringResource = "Shuffle All Songs"
   static let description = IntentDescription("Shuffles every song in SYNQ.")
@@ -425,11 +464,56 @@ struct SynqShortcuts: AppShortcutsProvider {
       intent: PlayPlaylistIntent(),
       phrases: [
         "Play \(\.$playlist) in \(.applicationName)",
+        "Play \(\.$playlist) on \(.applicationName)",
         "Play my \(\.$playlist) playlist in \(.applicationName)",
+        "Play my \(\.$playlist) playlist on \(.applicationName)",
+        "Play my \(.applicationName) playlist \(\.$playlist)",
         "Play a playlist in \(.applicationName)",
       ],
       shortTitle: "Play Playlist",
       systemImageName: "music.note.list"
+    )
+    // Siri matches phrases loosely, so without these "Shuffle my liked
+    // songs" can land on "Shuffle my songs", which plays everything. "On" and
+    // "using" are here because "in Sync" is easily heard as *NSYNC.
+    AppShortcut(
+      intent: ShuffleLikedSongsIntent(),
+      phrases: [
+        "Shuffle my liked songs in \(.applicationName)",
+        "Shuffle my liked songs on \(.applicationName)",
+        "Shuffle my liked songs with \(.applicationName)",
+        "Shuffle my liked songs using \(.applicationName)",
+        "Shuffle liked songs in \(.applicationName)",
+        "Shuffle liked songs on \(.applicationName)",
+        "Shuffle my favorites on \(.applicationName)",
+      ],
+      shortTitle: "Shuffle Liked Songs",
+      systemImageName: "shuffle"
+    )
+    AppShortcut(
+      intent: PlayLikedSongsIntent(),
+      phrases: [
+        "Play my liked songs in \(.applicationName)",
+        "Play my liked songs on \(.applicationName)",
+        "Play my liked songs with \(.applicationName)",
+        "Play my liked songs using \(.applicationName)",
+        "Play liked songs in \(.applicationName)",
+        "Play liked songs on \(.applicationName)",
+        "Play my favorites on \(.applicationName)",
+      ],
+      shortTitle: "Play Liked Songs",
+      systemImageName: "heart.fill"
+    )
+    AppShortcut(
+      intent: ShufflePlaylistIntent(),
+      phrases: [
+        "Shuffle \(\.$playlist) in \(.applicationName)",
+        "Shuffle \(\.$playlist) on \(.applicationName)",
+        "Shuffle my \(\.$playlist) playlist in \(.applicationName)",
+        "Shuffle my \(.applicationName) playlist \(\.$playlist)",
+      ],
+      shortTitle: "Shuffle Playlist",
+      systemImageName: "shuffle"
     )
     AppShortcut(
       intent: ShuffleAllIntent(),
@@ -438,6 +522,9 @@ struct SynqShortcuts: AppShortcutsProvider {
         "Shuffle my music in \(.applicationName)",
         "Shuffle all songs in \(.applicationName)",
         "Shuffle my songs in \(.applicationName)",
+        "Shuffle my music on \(.applicationName)",
+        "Shuffle all songs on \(.applicationName)",
+        "Shuffle my songs on \(.applicationName)",
       ],
       shortTitle: "Shuffle All",
       systemImageName: "shuffle"
@@ -447,6 +534,7 @@ struct SynqShortcuts: AppShortcutsProvider {
       phrases: [
         "Resume \(.applicationName)",
         "Resume my music in \(.applicationName)",
+        "Resume my music on \(.applicationName)",
         "Continue playing in \(.applicationName)",
       ],
       shortTitle: "Resume",
